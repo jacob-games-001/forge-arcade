@@ -275,3 +275,10 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
                      border-radius: 999px; background: #0e0c1f; font-weight: 500 !important; cursor: pointer; min-height: 44px; }
 .acct-gender label:has(input:checked) { border-color: var(--ember); background: #2a1f14; }
 .acct-gender input { width: 18px; height: 18px; margin: 0; accent-color: var(--ember); }
+
+.acct textarea, .me-move textarea { width: 100%; font: 13px ui-monospace, Menlo, monospace; border-radius: 10px; border: 1px solid var(--line); background: #0e0c1f; color: var(--ink); padding: 10px 12px; resize: vertical; word-break: break-all; }
+.acct-intro { color: var(--soft); margin: -6px 0 14px; }
+.me-move { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+.me-move summary { cursor: pointer; font-weight: 700; color: var(--gold); }
+.me-move p { color: var(--soft); }
+.me-move .btn { margin-top: 10px; }

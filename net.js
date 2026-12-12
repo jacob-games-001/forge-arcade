@@ -16,7 +16,8 @@
   }
   function whoAmI() {
     const A = window.ForgeAccount;
-    if (A && A.configured && A.loggedIn) return { id: A.profile.id, name: A.profile.username, color: colorFor(A.profile.id) };
+    if (A && A.online && A.loggedIn) return { id: A.profile.id, name: A.profile.username, color: colorFor(A.profile.id) };
+    if (A && A.loggedIn && testMode) return { id: A.profile.id + '-' + (sessionStorage.getItem('nettest-id') || (sessionStorage.setItem('nettest-id', Math.random().toString(36).slice(2, 6)), sessionStorage.getItem('nettest-id'))), name: A.profile.username, color: colorFor(A.profile.id + sessionStorage.getItem('nettest-id')) };
     if (!testMode) return null;
     let id = sessionStorage.getItem('nettest-id');
     if (!id) { id = 't' + Math.random().toString(36).slice(2, 8); sessionStorage.setItem('nettest-id', id); }
@@ -28,7 +29,7 @@
   // ---- Connections: Supabase Realtime, or a same-computer test channel ----
   function connect(gameId, code, me, onMessage, onPeers) {
     const A = window.ForgeAccount;
-    if (A && A.configured && A.client && !testMode) {
+    if (A && A.online && A.client && !testMode) {
       const ch = A.client.channel(`forge-${gameId}-${code}`, { config: { broadcast: { self: false }, presence: { key: me.id } } });
       ch.on('broadcast', { event: 'm' }, ({ payload }) => onMessage(payload.e, payload.d));
       ch.on('presence', { event: 'sync' }, () => onPeers(Object.values(ch.presenceState()).map((list) => list[0])));
@@ -79,9 +80,9 @@
       $('#lb-solo').onclick = () => { panel.hidden = true; playSolo(); };
       if (!available()) {
         $('#lb-multi').disabled = true;
-        $('#lb-why').textContent = (window.ForgeAccount && window.ForgeAccount.configured)
+        $('#lb-why').textContent = (window.ForgeAccount && window.ForgeAccount.online)
           ? 'Log in to play multiplayer.'
-          : 'Multiplayer is coming soon. It switches on with Forge Arcade accounts.';
+          : 'Online multiplayer is coming soon. It needs online accounts, which work on every device.';
       } else $('#lb-multi').onclick = multiMenu;
       $('#lb-solo').focus();
     }

@@ -1,18 +1,19 @@
 // Forge Arcade accounts (like Roblox): username + password + birthday, no email.
-// Works once config.js has the Supabase details. Until then, Forge Arcade runs without accounts.
+//  • Online accounts (work on every device): once config.js has the Supabase details.
+//  • Device accounts (until then): saved on this device, and can be moved to another
+//    device with an account code + password.
 (() => {
   'use strict';
   const cfg = window.FORGE_CONFIG || {};
-  const configured = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
+  const ONLINE = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
   const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-  const listeners = [];
-  let client = null;
-  let profile = null;
-
-  // Players never give an email. Supabase needs one behind the scenes, so each username gets a private placeholder.
-  const emailFor = (username) => `${username.toLowerCase()}@players.forge-arcade.app`;
   const USERNAME = /^[A-Za-z0-9_]{3,20}$/;
   const BANNED = ['admin', 'moderator', 'forgeengine', 'forge_engine', 'official', 'staff', 'support'];
+  const FREE_ITEMS = ['avatar-flame', 'theme-ember', 'paint-red'];
+  const FREE_EQUIPPED = { avatar: 'avatar-flame', theme: 'theme-ember', 'pixel-highway-paint': 'paint-red' };
+  const DAILY_CAP = 10;
+  const listeners = [];
+  let profile = null;
 
   function ageFrom(birthdate) {
     const [y, m, d] = String(birthdate).split('-').map(Number);
@@ -22,128 +23,236 @@
     if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age--;
     return age;
   }
+  const today = () => new Date().toISOString().slice(0, 10);
   const emit = () => listeners.forEach((fn) => { try { fn(profile); } catch (e) { /* ignore */ } });
-
-  function loadLibrary() {
-    if (window.supabase && window.supabase.createClient) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = SUPABASE_JS;
-      s.onload = resolve;
-      s.onerror = () => reject(new Error("Couldn't reach the account server. Check your internet connection."));
-      document.head.appendChild(s);
-    });
+  const cleanGender = (g) => (g === 'girl' || g === 'boy' ? g : null);
+  function checkForm({ username, password, birthdate }) {
+    if (!USERNAME.test(username || '')) return 'Usernames are 3–20 letters, numbers or _ (no spaces).';
+    if (BANNED.some((b) => username.toLowerCase().includes(b))) return "That username isn't allowed. Try another one.";
+    if (!password || password.length < 8) return 'Choose a password with at least 8 characters.';
+    const age = ageFrom(birthdate);
+    if (!(age >= 0 && age <= 120)) return 'Please enter your real birthday.';
+    return '';
   }
-  async function loadProfile() {
-    const { data: { session } } = await client.auth.getSession();
-    if (!session) { profile = null; return null; }
-    const { data, error } = await client.from('profiles').select('*').eq('id', session.user.id).single();
-    profile = error ? null : data;
-    return profile;
+
+  // =================================================================
+  // Device accounts
+  // =================================================================
+  function deviceBackend() {
+    const KEY = 'forge-accounts-v1';
+    let store = { users: {}, current: null };
+    try { store = Object.assign(store, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* storage blocked */ }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* ignore */ } };
+    const key = (name) => String(name || '').trim().toLowerCase();
+    const enc = new TextEncoder();
+    const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    async function hash(password, salt) {
+      const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+      const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 120000 }, base, 256);
+      return hex(bits);
+    }
+    const load = () => { profile = store.current && store.users[store.current] ? store.users[store.current].profile : null; };
+    load();
+    const mine = () => store.users[store.current];
+    const touch = () => { mine().profile.updated_at = new Date().toISOString(); save(); load(); emit(); };
+    // Code format: "FA1-" + base64(JSON) + "-" + checksum
+    const checksum = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); };
+    return {
+      mode: 'device',
+      ready: Promise.resolve(),
+      client: null,
+      async checkUsername(name) {
+        if (!USERNAME.test(name)) return 'Usernames are 3–20 letters, numbers or _ (no spaces).';
+        if (BANNED.some((b) => name.toLowerCase().includes(b))) return "That username isn't allowed. Try another one.";
+        return store.users[key(name)] ? 'That username is already used on this device. Try another one.' : '';
+      },
+      async signUp({ username, password, birthdate, gender }) {
+        const problem = checkForm({ username, password, birthdate }) || (store.users[key(username)] ? 'That username is already used on this device. Try another one.' : '');
+        if (problem) throw new Error(problem);
+        const salt = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+        const now = new Date().toISOString();
+        const p = { id: 'd-' + salt, username, birthdate, gender: cleanGender(gender), forgebucks: 0, owned: FREE_ITEMS.slice(), equipped: { ...FREE_EQUIPPED },
+          earned_day: today(), earned_today: 0, created_at: now, updated_at: now };
+        // Bring along ForgeBucks and items earned on this device before accounts existed (only once)
+        try {
+          const old = JSON.parse(localStorage.getItem('forgebucks-v1') || 'null');
+          if (old && !localStorage.getItem('forgebucks-v1-moved')) {
+            p.forgebucks += Math.max(0, old.balance | 0);
+            for (const id of old.owned || []) if (!p.owned.includes(id)) p.owned.push(id);
+            Object.assign(p.equipped, old.equipped || {});
+            localStorage.setItem('forgebucks-v1-moved', username);
+            p.moved = Math.max(0, old.balance | 0);
+          }
+        } catch (e) { /* ignore */ }
+        store.users[key(username)] = { salt, hash: await hash(password, salt), profile: p };
+        store.current = key(username);
+        save(); load(); emit();
+        return profile;
+      },
+      async logIn(username, password) {
+        const u = store.users[key(username)];
+        if (!u || (await hash(password, u.salt)) !== u.hash) {
+          throw new Error(u ? "That username and password don't match." : "There's no account called that on this device. If you made it on another device, use \"I have an account code\".");
+        }
+        store.current = key(username);
+        save(); load(); emit();
+        return profile;
+      },
+      async logOut() { store.current = null; save(); load(); emit(); },
+      async refresh() { load(); emit(); return profile; },
+      async deleteAccount() { delete store.users[store.current]; store.current = null; save(); load(); emit(); },
+      async earn(amount) {
+        const p = mine().profile;
+        if (p.earned_day !== today()) { p.earned_day = today(); p.earned_today = 0; }
+        const add = Math.max(0, Math.min(Math.floor(amount) || 0, 50, DAILY_CAP - p.earned_today));
+        p.forgebucks += add; p.earned_today += add;
+        touch();
+        return add;
+      },
+      async buy(item) {
+        const p = mine().profile, it = (window.ForgeBucks ? window.ForgeBucks.SHOP : []).find((i) => i.id === item);
+        if (!it || p.owned.includes(item) || p.forgebucks < it.price) return false;
+        p.forgebucks -= it.price; p.owned.push(item); p.equipped[it.slot] = item;
+        touch();
+        return true;
+      },
+      async equip(item) {
+        const p = mine().profile, it = (window.ForgeBucks ? window.ForgeBucks.SHOP : []).find((i) => i.id === item);
+        if (!it || !p.owned.includes(item)) return false;
+        p.equipped[it.slot] = item;
+        touch();
+        return true;
+      },
+      // ---- Moving an account to another device ----
+      makeCode() {
+        const u = mine();
+        const body = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, salt: u.salt, hash: u.hash, profile: u.profile }))));
+        return 'FA1-' + body + '-' + checksum(body);
+      },
+      async useCode(code, password) {
+        const m = /^FA1-([A-Za-z0-9+/=]+)-([a-z0-9]+)$/.exec(String(code).replace(/\s+/g, ''));
+        if (!m || checksum(m[1]) !== m[2]) throw new Error("That account code isn't right. Copy the whole code again.");
+        let data;
+        try { data = JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) { throw new Error("That account code isn't right. Copy the whole code again."); }
+        if (!data.profile || !USERNAME.test(data.profile.username || '')) throw new Error("That account code isn't right.");
+        if ((await hash(password, data.salt)) !== data.hash) throw new Error("That password doesn't match this account.");
+        const k = key(data.profile.username);
+        const here = store.users[k];
+        if (here && here.profile.id !== data.profile.id) throw new Error(`A different account called ${data.profile.username} is already on this device.`);
+        store.users[k] = { salt: data.salt, hash: data.hash, profile: data.profile };
+        store.current = k;
+        save(); load(); emit();
+        return profile;
+      },
+    };
   }
-  const friendly = (error) => {
-    const m = (error && (error.message || error.error_description)) || String(error);
-    if (/invalid login credentials/i.test(m)) return "That username and password don't match.";
-    if (/already registered|already exists|duplicate/i.test(m)) return 'That username is taken. Try another one.';
-    if (/password/i.test(m) && /6|8|short|weak/i.test(m)) return 'Choose a longer password (at least 8 characters).';
-    if (/fetch|network/i.test(m)) return "Couldn't reach the account server. Check your internet connection.";
-    return m;
-  };
 
-  const ready = (async () => {
-    if (!configured) return null;
-    try {
-      await loadLibrary();
-      client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
-      await loadProfile();
-      client.auth.onAuthStateChange(() => { loadProfile().then(emit); });
-    } catch (e) { console.warn(e); }
-    emit();
-    return profile;
-  })();
+  // =================================================================
+  // Online accounts (Supabase)
+  // =================================================================
+  function onlineBackend() {
+    let client = null;
+    const emailFor = (username) => `${username.toLowerCase()}@players.forge-arcade.app`;
+    function loadLibrary() {
+      if (window.supabase && window.supabase.createClient) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = SUPABASE_JS;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error("Couldn't reach the account server. Check your internet connection."));
+        document.head.appendChild(s);
+      });
+    }
+    async function loadProfile() {
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) { profile = null; return null; }
+      const { data, error } = await client.from('profiles').select('*').eq('id', session.user.id).single();
+      profile = error ? null : data;
+      return profile;
+    }
+    const friendly = (error) => {
+      const m = (error && (error.message || error.error_description)) || String(error);
+      if (/invalid login credentials/i.test(m)) return "That username and password don't match.";
+      if (/already registered|already exists|duplicate/i.test(m)) return 'That username is taken. Try another one.';
+      if (/password/i.test(m) && /6|8|short|weak/i.test(m)) return 'Choose a longer password (at least 8 characters).';
+      if (/fetch|network/i.test(m)) return "Couldn't reach the account server. Check your internet connection.";
+      return m;
+    };
+    const ready = (async () => {
+      try {
+        await loadLibrary();
+        client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+        await loadProfile();
+        client.auth.onAuthStateChange(() => { loadProfile().then(emit); });
+      } catch (e) { console.warn(e); }
+      emit();
+    })();
+    const rpc = async (name, args) => {
+      const { data, error } = await client.rpc(name, args);
+      if (error) throw new Error(friendly(error));
+      await loadProfile(); emit();
+      return data;
+    };
+    return {
+      mode: 'online',
+      ready,
+      get client() { return client; },
+      async checkUsername(name) {
+        if (!USERNAME.test(name)) return 'Usernames are 3–20 letters, numbers or _ (no spaces).';
+        if (BANNED.some((b) => name.toLowerCase().includes(b))) return "That username isn't allowed. Try another one.";
+        if (!client) return '';
+        const { data, error } = await client.rpc('username_available', { name });
+        if (error) return friendly(error);
+        return data ? '' : 'That username is taken. Try another one.';
+      },
+      async signUp({ username, password, birthdate, gender }) {
+        await ready;
+        if (!client) throw new Error("Couldn't reach the account server. Check your internet connection.");
+        const problem = checkForm({ username, password, birthdate }) || (await this.checkUsername(username));
+        if (problem) throw new Error(problem);
+        const { data, error } = await client.auth.signUp({ email: emailFor(username), password, options: { data: { username, birthdate, gender: cleanGender(gender) } } });
+        if (error) throw new Error(friendly(error));
+        if (!data.session) throw new Error('Account made, but it needs "Confirm email" switched off in Supabase (see the setup guide).');
+        await loadProfile(); emit();
+        return profile;
+      },
+      async logIn(username, password) {
+        await ready;
+        if (!client) throw new Error("Couldn't reach the account server. Check your internet connection.");
+        const { error } = await client.auth.signInWithPassword({ email: emailFor(username.trim()), password });
+        if (error) throw new Error(friendly(error));
+        await loadProfile(); emit();
+        return profile;
+      },
+      async logOut() { if (client) await client.auth.signOut(); profile = null; emit(); },
+      async refresh() { if (client) { await loadProfile(); emit(); } return profile; },
+      async deleteAccount() { await rpc('delete_my_account'); await client.auth.signOut(); profile = null; emit(); },
+      async earn(amount) { return (await rpc('earn_forgebucks', { amount })) || 0; },
+      async buy(item) { return !!(await rpc('buy_item', { item })); },
+      async equip(item) { return !!(await rpc('equip_item', { item })); },
+      makeCode: null,
+      useCode: null,
+    };
+  }
 
-  window.ForgeAccount = {
-    configured,
-    ready,
-    get profile() { return profile; },
-    get loggedIn() { return !!profile; },
-    get client() { return client; },
+  const backend = ONLINE ? onlineBackend() : deviceBackend();
+  // (getters are added with defineProperties so they stay live)
+  Object.defineProperties(backend, {
+    profile: { get: () => profile },
+    loggedIn: { get: () => !!profile },
+  });
+  window.ForgeAccount = Object.assign(backend, {
+    configured: true,        // accounts are always on (device accounts until Supabase is set up)
+    online: ONLINE,
     age: () => (profile ? ageFrom(profile.birthdate) : NaN),
     ageFrom,
     onChange(fn) { listeners.push(fn); },
-    // Checks a username before signing up. Returns an error message, or '' if it's fine.
-    async checkUsername(name) {
-      if (!USERNAME.test(name)) return 'Usernames are 3–20 letters, numbers or _ (no spaces).';
-      if (BANNED.some((b) => name.toLowerCase().includes(b))) return "That username isn't allowed. Try another one.";
-      if (!client) return '';
-      const { data, error } = await client.rpc('username_available', { name });
-      if (error) return friendly(error);
-      return data ? '' : 'That username is taken. Try another one.';
-    },
-    async signUp({ username, password, birthdate, gender = '' }) {
-      await ready;
-      if (!client) throw new Error('Accounts are not switched on yet.');
-      const problem = await this.checkUsername(username);
-      if (problem) throw new Error(problem);
-      if (!password || password.length < 8) throw new Error('Choose a password with at least 8 characters.');
-      const age = ageFrom(birthdate);
-      if (!(age >= 0 && age <= 120)) throw new Error('Please enter your real birthday.');
-      const { data, error } = await client.auth.signUp({ email: emailFor(username), password, options: { data: { username, birthdate, gender: gender === 'girl' || gender === 'boy' ? gender : null } } });
-      if (error) throw new Error(friendly(error));
-      if (!data.session) throw new Error('Account made, but it needs "Confirm email" switched off in Supabase (see the setup guide).');
-      await loadProfile();
-      emit();
-      return profile;
-    },
-    async logIn(username, password) {
-      await ready;
-      if (!client) throw new Error('Accounts are not switched on yet.');
-      const { error } = await client.auth.signInWithPassword({ email: emailFor(username.trim()), password });
-      if (error) throw new Error(friendly(error));
-      await loadProfile();
-      emit();
-      return profile;
-    },
-    async logOut() {
-      if (client) await client.auth.signOut();
-      profile = null;
-      emit();
-    },
-    async refresh() { if (client) { await loadProfile(); emit(); } return profile; },
-    // Permanently deletes the player's account and everything in it
-    async deleteAccount() {
-      const { error } = await client.rpc('delete_my_account');
-      if (error) throw new Error(friendly(error));
-      await client.auth.signOut();
-      profile = null;
-      emit();
-    },
-    // ForgeBucks on the server (the server checks every rule)
-    async earn(amount) {
-      const { data, error } = await client.rpc('earn_forgebucks', { amount });
-      if (error) throw new Error(friendly(error));
-      await loadProfile(); emit();
-      return data || 0;
-    },
-    async buy(item) {
-      const { data, error } = await client.rpc('buy_item', { item });
-      if (error) throw new Error(friendly(error));
-      await loadProfile(); emit();
-      return !!data;
-    },
-    async equip(item) {
-      const { data, error } = await client.rpc('equip_item', { item });
-      if (error) throw new Error(friendly(error));
-      await loadProfile(); emit();
-      return !!data;
-    },
-    // Send players to log in first (only when accounts are switched on)
+    // Send players to log in first
     async requireLogin() {
-      if (!configured) return true;
-      await ready;
+      await backend.ready;
       if (profile) return true;
       location.href = 'account.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.hash);
       return false;
     },
-  };
+  });
 })();

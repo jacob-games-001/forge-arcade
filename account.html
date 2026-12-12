@@ -39,6 +39,17 @@
       <p class="acct-error" id="li-err" role="alert"></p>
       <button class="btn" type="submit">Log in</button>
       <p class="acct-small">New to Forge Arcade? <a href="#" id="go-signup">Make an account</a></p>
+      <p class="acct-small" id="code-link-row"><a href="#" id="go-code">I have an account code from another device</a></p>
+    </form>
+
+    <form id="usecode" novalidate hidden>
+      <h1>Bring your account here</h1>
+      <p class="acct-intro">On the device where you made your account, open <b>Your account → Use on another device</b> and copy the code. Paste it here.</p>
+      <label>Account code<textarea id="uc-code" rows="4" autocapitalize="off" spellcheck="false" placeholder="FA1-…"></textarea></label>
+      <label>Your password<input id="uc-pass" type="password" autocomplete="current-password"></label>
+      <p class="acct-error" id="uc-err" role="alert"></p>
+      <button class="btn" type="submit">Bring my account here</button>
+      <p class="acct-small"><a href="#" id="uc-back">← Back to log in</a></p>
     </form>
 
     <form id="signup" novalidate hidden>
@@ -73,6 +84,13 @@
       <div><b id="me-today">0</b><small>earned today (max 10)</small></div>
     </div>
     <p class="acct-note" id="me-young" hidden>Your account has extra safety settings because you're under 13.</p>
+    <p class="acct-note" id="me-device" hidden>This account is saved on this device. To play it on another device, use <b>Use on another device</b> below.</p>
+    <details class="me-move" id="me-move" hidden><summary>Use on another device</summary>
+      <p>Copy this code and send it to your other device (for example with AirDrop, Notes or Messages). On that device, tap <b>Log in → I have an account code</b>, paste it, and type your password.</p>
+      <textarea id="me-code" rows="4" readonly></textarea>
+      <button class="btn ghost" type="button" id="me-copy">Copy code</button>
+      <p class="acct-small">The code copies your account as it is right now. If you earn ForgeBucks on the other device, move it back the same way. Don't share it with anyone else.</p>
+    </details>
     <div class="me-actions"><a class="btn" id="me-continue" href="index.html#games">Play games</a><a class="btn ghost" href="shop.html">Shop</a><button class="btn ghost" type="button" id="logout">Log out</button></div>
     <details class="me-danger"><summary>Delete my account</summary>
       <p>This permanently deletes your account, your ForgeBucks and everything you own. It can't be undone.</p>
@@ -101,16 +119,36 @@
 
   function tab(which) {
     const login = which === 'login';
-    $('login').hidden = !login; $('signup').hidden = login;
+    $('login').hidden = !login; $('signup').hidden = login; $('usecode').hidden = true;
     $('tab-login').setAttribute('aria-selected', String(login)); $('tab-signup').setAttribute('aria-selected', String(!login));
     (login ? $('li-user') : $('su-user')).focus();
   }
   $('tab-login').onclick = () => tab('login'); $('tab-signup').onclick = () => tab('signup');
+  // Account codes (device accounts): bring an account from another device
+  if (!A.useCode) $('code-link-row').hidden = true;
+  $('go-code').onclick = (e) => { e.preventDefault(); $('login').hidden = true; $('usecode').hidden = false; $('uc-code').focus(); };
+  $('uc-back').onclick = (e) => { e.preventDefault(); tab('login'); };
+  $('usecode').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('uc-err').textContent = '';
+    if (!$('uc-code').value.trim() || !$('uc-pass').value) { $('uc-err').textContent = 'Paste your account code and type your password.'; return; }
+    const btn = $('usecode').querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = 'Bringing your account…';
+    try { await A.useCode($('uc-code').value, $('uc-pass').value); FB.toast('Welcome back, ' + A.profile.username + '!'); if (next) location.href = safeNext; }
+    catch (ex) { $('uc-err').textContent = ex.message; }
+    btn.disabled = false; btn.textContent = 'Bring my account here';
+  });
+  $('me-move').addEventListener('toggle', () => { if ($('me-move').open) $('me-code').value = A.makeCode(); });
+  $('me-copy').onclick = async () => {
+    $('me-code').value = A.makeCode();
+    try { await navigator.clipboard.writeText($('me-code').value); FB.toast('Account code copied'); }
+    catch (err) { $('me-code').select(); FB.toast('Select the code and copy it'); }
+  };
   $('go-signup').onclick = (e) => { e.preventDefault(); tab('signup'); };
   $('go-login').onclick = (e) => { e.preventDefault(); tab('login'); };
 
   function draw() {
-    if (!A || !A.configured) { $('acct-off').hidden = false; return; }
+    if (!A) { $('acct-off').hidden = false; return; }
     const p = A.profile;
     $('acct-forms').hidden = !!p; $('acct-me').hidden = !p;
     if (!p) return;
@@ -123,6 +161,8 @@
     $('me-items').textContent = p.owned.length;
     $('me-today').textContent = FB.earnedToday();
     $('me-young').hidden = !(A.age() < 13);
+    $('me-device').hidden = $('me-move').hidden = !A.makeCode;
+    if (p.moved) { FB.toast(`Your ${p.moved} ForgeBucks were moved into your account`); delete p.moved; }
   }
 
   // Sign-up: check the username as you type, and ask for a parent's OK under 13
