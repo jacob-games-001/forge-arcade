@@ -80,7 +80,7 @@
       if (error) return friendly(error);
       return data ? '' : 'That username is taken. Try another one.';
     },
-    async signUp({ username, password, birthdate }) {
+    async signUp({ username, password, birthdate, gender = '' }) {
       await ready;
       if (!client) throw new Error('Accounts are not switched on yet.');
       const problem = await this.checkUsername(username);
@@ -88,7 +88,7 @@
       if (!password || password.length < 8) throw new Error('Choose a password with at least 8 characters.');
       const age = ageFrom(birthdate);
       if (!(age >= 0 && age <= 120)) throw new Error('Please enter your real birthday.');
-      const { data, error } = await client.auth.signUp({ email: emailFor(username), password, options: { data: { username, birthdate } } });
+      const { data, error } = await client.auth.signUp({ email: emailFor(username), password, options: { data: { username, birthdate, gender: gender === 'girl' || gender === 'boy' ? gender : null } } });
       if (error) throw new Error(friendly(error));
       if (!data.session) throw new Error('Account made, but it needs "Confirm email" switched off in Supabase (see the setup guide).');
       await loadProfile();

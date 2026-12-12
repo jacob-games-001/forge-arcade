@@ -50,6 +50,11 @@
         <small>At least 8 characters. Don't share it with anyone.</small></label>
       <label>Birthday<input id="su-bday" type="date" required>
         <small>We use this to keep younger players safe. It isn't shown to anyone.</small></label>
+      <fieldset class="acct-gender"><legend>Girl or boy <small>(optional)</small></legend>
+        <label><input type="radio" name="gender" value="" checked> Prefer not to say</label>
+        <label><input type="radio" name="gender" value="girl"> Girl</label>
+        <label><input type="radio" name="gender" value="boy"> Boy</label>
+      </fieldset>
       <label class="acct-check" id="su-parent-row" hidden><input type="checkbox" id="su-parent">
         <span>I'm under 13, and my parent or guardian is helping me sign up and agrees to the <a href="terms.html" target="_blank">Terms</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</span></label>
       <label class="acct-check"><input type="checkbox" id="su-terms">
@@ -146,7 +151,10 @@
     const btn = e.submitter || $('signup').querySelector('button[type=submit]');
     btn.disabled = true; btn.textContent = 'Making your account…';
     try {
-      await A.signUp({ username: $('su-user').value.trim(), password: $('su-pass').value, birthdate: $('su-bday').value });
+      const gender = (document.querySelector('input[name=gender]:checked') || {}).value || '';
+      await A.signUp({ username: $('su-user').value.trim(), password: $('su-pass').value, birthdate: $('su-bday').value, gender });
+      $('signup').reset();   // clear the form (back to 'Prefer not to say')
+      $('su-user-hint').textContent = '';
       FB.toast('Welcome to Forge Arcade!');
       if (next) location.href = safeNext;
     } catch (ex) { err.textContent = ex.message; }

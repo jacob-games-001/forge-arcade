@@ -33,6 +33,7 @@ create table if not exists public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
   username     citext unique not null check (username ~ '^[A-Za-z0-9_]{3,20}$'),
   birthdate    date not null,
+  gender       text check (gender in ('girl', 'boy')),   -- optional; null = prefer not to say
   forgebucks   int  not null default 0 check (forgebucks >= 0),
   owned        text[] not null default array['avatar-flame', 'theme-ember', 'paint-red'],
   equipped     jsonb not null default '{"avatar": "avatar-flame", "theme": "theme-ember", "pixel-highway-paint": "paint-red"}',
@@ -40,6 +41,7 @@ create table if not exists public.profiles (
   earned_today int  not null default 0,
   created_at   timestamptz not null default now()
 );
+alter table public.profiles add column if not exists gender text check (gender in ('girl', 'boy'));
 alter table public.profiles enable row level security;
 drop policy if exists "players read their own profile" on public.profiles;
 create policy "players read their own profile" on public.profiles for select using (auth.uid() = id);
@@ -53,10 +55,12 @@ language plpgsql security definer set search_path = public as $$
 declare
   uname text := new.raw_user_meta_data ->> 'username';
   bday  date := (new.raw_user_meta_data ->> 'birthdate')::date;
+  gend  text := nullif(new.raw_user_meta_data ->> 'gender', '');
 begin
   if uname is null or uname !~ '^[A-Za-z0-9_]{3,20}$' then raise exception 'Usernames are 3-20 letters, numbers or _'; end if;
   if bday is null or bday > current_date or bday < current_date - interval '120 years' then raise exception 'Please enter a real birthday'; end if;
-  insert into public.profiles (id, username, birthdate) values (new.id, uname, bday);
+  if gend is not null and gend not in ('girl', 'boy') then gend := null; end if;
+  insert into public.profiles (id, username, birthdate, gender) values (new.id, uname, bday, gend);
   return new;
 end $$;
 drop trigger if exists on_auth_user_created on auth.users;

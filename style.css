@@ -267,3 +267,11 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 .gate-card p { color: var(--soft); margin: 0; }
 .gate-card .btn { width: 100%; min-height: 54px; font-size: 18px; }
 .gate-small { font-size: 14px; }
+
+.acct-gender { border: 0; padding: 0; margin: 0 0 14px; }
+.acct-gender legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.acct-gender legend small { font-weight: 400; color: var(--soft); }
+.acct-gender label { display: inline-flex !important; align-items: center; gap: 8px; margin: 0 8px 8px 0 !important; padding: 10px 14px; border: 1px solid var(--line);
+                     border-radius: 999px; background: #0e0c1f; font-weight: 500 !important; cursor: pointer; min-height: 44px; }
+.acct-gender label:has(input:checked) { border-color: var(--ember); background: #2a1f14; }
+.acct-gender input { width: 18px; height: 18px; margin: 0; accent-color: var(--ember); }
