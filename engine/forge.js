@@ -68,6 +68,18 @@
       m[14] = (2 * far * near) / (near - far);
       return m;
     },
+    // Flat 2D-style projection: no perspective, things stay the same size at any distance.
+    orthographic(left, right, bottom, top, near, far) {
+      const m = new Float32Array(16);
+      m[0] = 2 / (right - left);
+      m[5] = 2 / (top - bottom);
+      m[10] = -2 / (far - near);
+      m[12] = -(right + left) / (right - left);
+      m[13] = -(top + bottom) / (top - bottom);
+      m[14] = -(far + near) / (far - near);
+      m[15] = 1;
+      return m;
+    },
     lookAt(eye, target, up) {
       const z = Vec3.normalize(Vec3.sub(eye, target));
       const x = Vec3.normalize(Vec3.cross(up, z));
@@ -247,9 +259,12 @@
   }`;
 
   class Renderer {
-    constructor(canvas) {
+    // opts.pixelHeight: draw at this many pixels tall and scale up with crisp pixels (pixel-art look)
+    constructor(canvas, opts = {}) {
+      this.pixelHeight = opts.pixelHeight || 0;
+      if (this.pixelHeight) canvas.style.imageRendering = 'pixelated';
       this.canvas = canvas;
-      const gl = canvas.getContext('webgl2', { antialias: true });
+      const gl = canvas.getContext('webgl2', { antialias: !this.pixelHeight });
       if (!gl) throw new Error('WebGL2 is not available in this browser.');
       this.gl = gl;
       this.program = this._buildProgram(VERT_SRC, FRAG_SRC);
@@ -301,9 +316,15 @@
     }
 
     resize() {
-      const dpr = Math.min(global.devicePixelRatio || 1, 2);
-      const w = Math.floor(this.canvas.clientWidth * dpr);
-      const h = Math.floor(this.canvas.clientHeight * dpr);
+      let w, h;
+      if (this.pixelHeight) {
+        h = this.pixelHeight;
+        w = Math.max(1, Math.round((h * this.canvas.clientWidth) / Math.max(1, this.canvas.clientHeight)));
+      } else {
+        const dpr = Math.min(global.devicePixelRatio || 1, 2);
+        w = Math.floor(this.canvas.clientWidth * dpr);
+        h = Math.floor(this.canvas.clientHeight * dpr);
+      }
       if (this.canvas.width !== w || this.canvas.height !== h) {
         this.canvas.width = w;
         this.canvas.height = h;
@@ -316,7 +337,10 @@
       this.resize();
       const cam = scene.camera;
       const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-      const viewProj = Mat4.multiply(Mat4.perspective(cam.fov, aspect, cam.near, cam.far), cam.viewMatrix());
+      const proj = cam.ortho
+        ? Mat4.orthographic(-cam.ortho * aspect, cam.ortho * aspect, -cam.ortho, cam.ortho, cam.near, cam.far)
+        : Mat4.perspective(cam.fov, aspect, cam.near, cam.far);
+      const viewProj = Mat4.multiply(proj, cam.viewMatrix());
 
       const fog = scene.fogColor;
       gl.clearColor(Math.pow(fog[0], 1 / 2.2), Math.pow(fog[1], 1 / 2.2), Math.pow(fog[2], 1 / 2.2), 1);
@@ -429,13 +453,15 @@
       this.fov = (70 * Math.PI) / 180;
       this.near = 0.05;
       this.far = 500;
+      this.ortho = 0;       // > 0 switches to a flat 2D view: how many world units fit from the centre to the top edge
+      this.up = [0, 1, 0];  // which way is "up" on screen; for a camera looking straight down use [0, 0, -1]
     }
     forward() {
       const cp = Math.cos(this.pitch);
       return [Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp];
     }
     viewMatrix() {
-      return Mat4.lookAt(this.position, Vec3.add(this.position, this.forward()), [0, 1, 0]);
+      return Mat4.lookAt(this.position, Vec3.add(this.position, this.forward()), this.up);
     }
   }
 
@@ -654,7 +680,7 @@
   class Engine {
     constructor(canvas, opts = {}) {
       this.canvas = canvas;
-      this.renderer = new Renderer(canvas);
+      this.renderer = new Renderer(canvas, opts);
       this.input = new Input(canvas);
       this.scene = new Scene();
       this.step = 1 / (opts.tickRate || 60);
@@ -833,10 +859,38 @@
     }
   }
 
-  const VERSION = '0.2.0';
+  // ===================================================================
+  // Forge Arcade connection: ForgeBucks and shop items
+  // ===================================================================
+  // Games on Forge Arcade run in a safe sandbox. These send messages to the arcade page around them.
+  // Outside the arcade (e.g. testing on your own computer) they quietly do nothing.
+  const Arcade = {
+    items: {},        // things the player owns and has equipped in the ForgeBucks Shop, e.g. { 'pixel-highway-paint': 'gold' }
+    _listeners: [],
+    // Reward the player with ForgeBucks. Up to 50 per call; the arcade also limits how many one game can give per day.
+    earn(amount, reason = '') {
+      const n = Math.max(0, Math.min(50, Math.floor(amount) || 0));
+      if (!n || !global.parent || global.parent === global) return;
+      global.parent.postMessage({ type: 'forgebucks:earn', amount: n, reason: String(reason).slice(0, 40) }, '*');
+    },
+    // Run fn now and whenever the player's equipped shop items arrive or change.
+    onItems(fn) {
+      this._listeners.push(fn);
+      fn(this.items);
+    },
+  };
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('message', (e) => {
+      if (e.source !== global.parent || !e.data || e.data.type !== 'forgebucks:items') return;
+      Arcade.items = Object.assign({}, e.data.items);
+      Arcade._listeners.forEach((fn) => fn(Arcade.items));
+    });
+  }
+
+  const VERSION = '0.4.0';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
-    Spinner, Mover, FirstPersonController,
+    Spinner, Mover, FirstPersonController, Arcade,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

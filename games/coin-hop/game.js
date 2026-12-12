@@ -89,9 +89,11 @@ engine.onUpdate = () => {
   for (const c of Physics.overlapping(player, scene, 'coin')) {
     c.destroy();
     coins++;
+    Forge.Arcade.earn(2, 'coin');   // ForgeBucks on Forge Arcade
     Audio.tone({ freq: 880, to: 1760, duration: 0.15, volume: 0.5 });
     if (coins === totalCoins) {
       won = true;
+      Forge.Arcade.earn(20, 'all coins');
       showMessage('You win!', 'You collected every coin');
     }
   }

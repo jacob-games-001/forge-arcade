@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code helper · Forge Arcade</title>
+<meta name="description" content="Scan your Forge Engine game code for bugs and get help building your game.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22M16%202c2%206%209%208%209%2017a9%209%200%200%201-18%200c0-5%203-7%204-11%201%203%202%204%203%205%201-4%200-8%202-11z%22%20fill%3D%22%23ff7a2f%22/%3E%3Cpath%20d%3D%22M16%2014c1%203%205%205%205%209a5%205%200%200%201-10%200c0-3%202-4%203-7%201%202%201%202%202%203%200-2-1-3%200-5z%22%20fill%3D%22%23ffd23a%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<meta name="robots" content="index">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
+  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="helper.html" aria-current="page">Code helper</a><a href="shop.html">Shop</a><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a></nav>
+</div></header>
+
+<style>
+  .helper { max-width: 1240px; margin: 0 auto; padding: 28px 20px 56px; }
+  .helper h1 { font-size: clamp(30px, 4.5vw, 44px); line-height: 1.05; margin: 0 0 8px; font-weight: 800; }
+  .helper .lead { color: var(--soft); font-size: 18px; margin: 0 0 24px; max-width: 70ch; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .panel h2 { margin: 0 0 4px; font-size: 22px; } .panel .sub { color: var(--soft); margin: 0 0 12px; font-size: 15px; }
+  .ed { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #0e0c1f; height: 360px; }
+  #gutter { margin: 0; padding: 10px 8px 10px 12px; color: #5b5f78; text-align: right; font: 14px/22px ui-monospace, Menlo, monospace; overflow: hidden; user-select: none; white-space: pre; }
+  #code { width: 100%; height: 100%; resize: none; border: 0; outline: none; padding: 10px 12px; background: transparent; color: #e8e6f5; font: 14px/22px ui-monospace, Menlo, monospace; white-space: pre; overflow: auto; tab-size: 2; }
+  #code:focus-visible { box-shadow: inset 0 0 0 2px var(--gold); }
+  .tools { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .tools label.btn { cursor: pointer; } .tools input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .summary { margin: 16px 0 8px; font-weight: 700; font-size: 17px; } .summary:empty { display: none; }
+  .summary.ok { color: #7ee08a; } .summary.warn { color: var(--gold); } .summary.bad { color: #ff7b6b; }
+  #results { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .issue { border-radius: 10px; padding: 12px 14px; background: #1a1733; border-left: 4px solid; }
+  .issue.error { border-color: #ff6b5a; } .issue.warning { border-color: var(--gold); } .issue.tip { border-color: #6aa8ff; }
+  .issue .head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .issue .tag { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; color: #14101f; }
+  .issue.error .tag { background: #ff6b5a; } .issue.warning .tag { background: var(--gold); } .issue.tip .tag { background: #6aa8ff; }
+  .issue .line { font: 600 13px Rubik, sans-serif; color: var(--ink); background: var(--line); border: 0; border-radius: 6px; padding: 4px 8px; cursor: pointer; min-height: 28px; }
+  .issue .line:hover { background: #4a4380; }
+  .issue p { margin: 6px 0 0; color: var(--soft); font-size: 15px; } .issue .fix { color: var(--ink); }
+  #chatlog { height: 430px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
+  .msg { max-width: 92%; border-radius: 14px; padding: 10px 14px; font-size: 15px; }
+  .msg p { margin: 0; white-space: pre-wrap; }
+  .msg.bot { background: #2a2552; align-self: flex-start; border-top-left-radius: 4px; }
+  .msg.bot.refused { background: #3a2433; border: 1px solid #6b3a4a; }
+  .msg.you { background: var(--ember); color: #1a0d05; align-self: flex-end; border-top-right-radius: 4px; font-weight: 500; }
+  .codebox { position: relative; margin-top: 8px; }
+  .codebox pre { margin: 0; background: #0e0c1f; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; overflow-x: auto; color: #e8e6f5; }
+  .codebox button { position: absolute; right: 6px; top: 6px; background: var(--line); color: var(--ink); border: 0; border-radius: 6px; font: 600 12px Rubik, sans-serif; padding: 4px 10px; cursor: pointer; }
+  #ask { display: flex; gap: 8px; margin-top: 10px; }
+  #question { flex: 1; min-width: 0; min-height: 48px; border-radius: 10px; border: 1px solid var(--line); background: #0e0c1f; color: var(--ink); font: 16px Rubik, sans-serif; padding: 0 14px; }
+  #question:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chips button { background: transparent; color: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font: 14px Rubik, sans-serif; cursor: pointer; min-height: 34px; }
+  .chips button:hover { color: var(--ink); border-color: var(--soft); }
+  .note { color: var(--soft); font-size: 13px; margin: 10px 0 0; }
+  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<main class="helper">
+  <h1>Code helper</h1>
+  <p class="lead">Scan your game for bugs before you submit it, and ask how to build things with Forge Engine.</p>
+  <div class="cols">
+    <section class="panel" aria-labelledby="scan-h">
+      <h2 id="scan-h">Bug scanner</h2>
+      <p class="sub">Paste your <code>game.js</code>, open the file, or drop it in the box. Your code is only read, never run.</p>
+      <div class="ed"><pre id="gutter" aria-hidden="true">1</pre><textarea id="code" spellcheck="false" aria-label="Your game code" placeholder="// Paste your game.js here"></textarea></div>
+      <div class="tools">
+        <button class="btn" id="scan" type="button">Scan for bugs</button>
+        <label class="btn ghost" for="file">Open game.js</label><input type="file" id="file" accept=".js,.txt,text/javascript">
+        <button class="btn ghost" id="example" type="button">Load an example with bugs</button>
+      </div>
+      <div class="summary" id="summary" role="status"></div>
+      <ul id="results"></ul>
+    </section>
+    <section class="panel" aria-labelledby="ask-h">
+      <h2 id="ask-h">Ask the Forge helper</h2>
+      <p class="sub">Questions about Forge Engine and coding only.</p>
+      <div id="chatlog" aria-live="polite"></div>
+      <form id="ask"><input id="question" autocomplete="off" placeholder="e.g. how do I make a moving platform?" aria-label="Your question"><button class="btn" type="submit">Ask</button></form>
+      <div class="chips"><button type="button">How do I make a coin?</button><button type="button">How do I make a moving platform?</button><button type="button">How do I jump higher?</button><button type="button">How do I add a win screen?</button><button type="button">My game won't start</button></div>
+      <p class="note">The helper and scanner follow built-in rules written for Forge Engine. They aren't AI, so they only know what they've been taught.</p>
+    </section>
+  </div>
+</main>
+<footer><div class="wrap">
+  <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
+  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a></span>
+</div></footer>
+<script src="forgebucks.js"></script>
+<script src="helper.js"></script>
+</body>
+</html>

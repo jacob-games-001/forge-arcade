@@ -42,6 +42,16 @@
     Pink pads bounce you · Blue pads are checkpoints · Orange platforms move
   </div>
 </div>
+<script>
+  // Show any error on screen instead of failing silently.
+  addEventListener('error', (e) => {
+    const o = document.getElementById('overlay');
+    if (!o) return;
+    o.hidden = false; o.classList.remove('hidden');
+    const p = o.querySelector('p') || o;
+    p.textContent = 'Something went wrong: ' + e.message + ' (line ' + e.lineno + ')';
+  });
+</script>
 <script src="forge.js"></script>
 <script src="game.js"></script>
 </body>

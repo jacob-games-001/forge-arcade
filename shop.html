@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForgeBucks Shop · Forge Arcade</title>
+<meta name="description" content="Spend the ForgeBucks you earn playing Forge Arcade games on avatars, themes and car paint.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22M16%202c2%206%209%208%209%2017a9%209%200%200%201-18%200c0-5%203-7%204-11%201%203%202%204%203%205%201-4%200-8%202-11z%22%20fill%3D%22%23ff7a2f%22/%3E%3Cpath%20d%3D%22M16%2014c1%203%205%205%205%209a5%205%200%200%201-10%200c0-3%202-4%203-7%201%202%201%202%202%203%200-2-1-3%200-5z%22%20fill%3D%22%23ffd23a%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
+  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="helper.html">Code helper</a><a href="shop.html" aria-current="page">Shop</a><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a></nav>
+</div></header>
+
+<main class="shop">
+  <div class="shop-head">
+    <div>
+      <h1>ForgeBucks Shop</h1>
+      <p class="lead">Earn ForgeBucks by playing games on Forge Arcade, then spend them on avatars, arcade themes and car paint.</p>
+    </div>
+    <div class="wallet"><span class="fb-coin" id="wallet-coin"></span><div><b id="wallet-balance">0</b><small>ForgeBucks · earned today <span id="today">0</span> / <span id="cap2">10</span></small></div></div>
+  </div>
+
+  <section class="packs" aria-labelledby="packs-h">
+    <h2 id="packs-h">Get more ForgeBucks</h2>
+    <p>Buying ForgeBucks uses real money, so you must be 18 or older, or have a parent or guardian do it with you. Payments are coming soon; until then, earn up to 10 a day by playing.</p>
+    <div class="items" id="packs"></div>
+  </section>
+
+  <dialog id="agecheck" aria-labelledby="age-title">
+    <form method="dialog" id="ageform">
+      <h2 id="age-title"></h2>
+      <div id="age-body"></div>
+      <div class="age-actions" id="age-actions"></div>
+    </form>
+  </dialog>
+
+  <div id="shelves"></div>
+
+  <h2>How to earn ForgeBucks</h2>
+  <p>Every game pays out differently. You can earn up to <b id="cap">10</b> ForgeBucks a day in total.</p>
+  <ul class="earn" id="earn"></ul>
+
+  <p class="fine">Buying ForgeBucks with real money requires being 18 or older, or a parent or guardian giving permission and completing the purchase. Right now ForgeBucks are earned only by playing. They can't be swapped for money or anything outside Forge Arcade.
+  They're saved in this browser, so they won't follow you to another computer, and clearing your browser data resets them.</p>
+</main>
+<footer><div class="wrap">
+  <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
+  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a></span>
+</div></footer>
+<script src="forgebucks.js"></script>
+<script>
+{
+  const FB = window.ForgeBucks;
+  const $ = (id) => document.getElementById(id);
+  const SECTIONS = [
+    ['avatar', 'Avatars', 'Shown next to your ForgeBucks at the top of every page.'],
+    ['theme', 'Arcade themes', 'Change the colour of buttons and highlights across Forge Arcade.'],
+    ['pixel-highway-paint', 'Pixel Highway paint', 'Repaint your race car in Pixel Highway.'],
+  ];
+  const EARN = [
+    ['Pixel Highway', '1 per coin you grab, plus a bonus for your score when you crash'],
+    ['Coin Hop', '2 per coin, plus 20 for collecting them all'],
+    ['Sky Orbs', '2 per orb, plus 30 for collecting them all'],
+    ['Balloon Pop', '1 for every 10 points when the timer runs out'],
+    ['Maze Escape', '15 on Easy, 25 on Normal, 40 on Hard when you escape'],
+    ['Lava Rise', '1 for every 4 metres you climb, plus 50 for reaching the top'],
+  ];
+  $('wallet-coin').innerHTML = FB.COIN;
+  $('cap').textContent = FB.DAILY_CAP;
+  $('cap2').textContent = FB.DAILY_CAP;
+  $('earn').innerHTML = EARN.map(([g, how]) => `<li><b></b><span></span></li>`).join('');
+  [...$('earn').children].forEach((li, i) => { li.querySelector('b').textContent = EARN[i][0]; li.querySelector('span').textContent = EARN[i][1]; });
+
+  // Real-money packs: shown but switched off until payments are set up by the account owner (an adult)
+  const PACKS = [
+    { fb: 80, price: '$0.99' },
+    { fb: 400, price: '$4.99' },
+    { fb: 850, price: '$9.99', tag: 'Best value' },
+  ];
+  $('packs').innerHTML = PACKS.map((p, i) => `<div class="item pack"><div class="art">${FB.COIN}</div><h3>${p.fb} ForgeBucks</h3>` +
+    `<div class="price">${p.price}${p.tag ? ` · ${p.tag}` : ''}</div><button class="btn" type="button" data-pack="${i}">Buy</button></div>`).join('');
+
+  // ---- Age check: 18+ to buy, or a parent/guardian does it with you. Nothing is saved. ----
+  const dlg = $('agecheck'), title = $('age-title'), body = $('age-body'), actions = $('age-actions');
+  const ageFrom = (value) => {
+    const [y, m, d] = value.split('-').map(Number);
+    if (!y || !m || !d) return NaN;
+    const now = new Date();
+    let age = now.getFullYear() - y;
+    if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age--;
+    return age;
+  };
+  const button = (text, cls, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ' + (cls || ''); b.textContent = text; b.onclick = onClick;
+    actions.append(b);
+    return b;
+  };
+  let pack = null;
+  function step(name) {
+    actions.textContent = '';
+    body.textContent = '';
+    const p = (text) => { const el = document.createElement('p'); el.textContent = text; body.append(el); return el; };
+    if (name === 'start') {
+      title.textContent = `Buy ${pack.fb} ForgeBucks for ${pack.price}`;
+      p('Buying ForgeBucks uses real money. Are you 18 or older?');
+      button("I'm 18 or older", '', () => step('adult'));
+      button("I'm under 18", 'ghost', () => step('kid'));
+      button('Cancel', 'ghost', () => dlg.close());
+    }
+    if (name === 'adult' || name === 'guardian') {
+      const guardian = name === 'guardian';
+      title.textContent = guardian ? 'For the parent or guardian' : 'Confirm your age';
+      p(guardian ? 'Please enter YOUR date of birth (the adult), and confirm you give permission.' : 'Please enter your date of birth.');
+      const label = document.createElement('label');
+      label.className = 'age-field';
+      label.innerHTML = '<span>Date of birth</span><input type="date" id="dob" required max="${new Date().toISOString().slice(0, 10)}">';
+      body.append(label);
+      let ok = null;
+      if (guardian) {
+        const c = document.createElement('label');
+        c.className = 'age-check';
+        c.innerHTML = '<input type="checkbox" id="perm"> <span>I\'m this player\'s parent or legal guardian, I\'m 18 or older, and I give permission for this purchase.</span>';
+        body.append(c);
+      }
+      const err = p(''); err.className = 'age-error'; err.setAttribute('role', 'alert');
+      button('Continue', '', () => {
+        const age = ageFrom($('dob').value);
+        if (isNaN(age) || age < 0 || age > 120) { err.textContent = 'Please enter a real date of birth.'; return; }
+        if (age < 18) { step(guardian ? 'guardianTooYoung' : 'kid'); return; }
+        if (guardian && !$('perm').checked) { err.textContent = 'Please tick the box to give permission.'; return; }
+        step('pay');
+      });
+      button('Back', 'ghost', () => step('start'));
+    }
+    if (name === 'kid') {
+      title.textContent = 'Ask a parent or guardian';
+      p("You need to be 18 or older to buy ForgeBucks. Ask a parent or guardian to come and do this with you. They'll confirm their age and give permission.");
+      p('Remember: you can still earn up to 10 ForgeBucks a day for free by playing games.');
+      button('My parent or guardian is here', '', () => step('guardian'));
+      button('Not now', 'ghost', () => dlg.close());
+    }
+    if (name === 'guardianTooYoung') {
+      title.textContent = 'An adult needs to do this';
+      p('The person giving permission must be 18 or older. Please ask a parent or legal guardian.');
+      button('Close', '', () => dlg.close());
+    }
+    if (name === 'pay') {
+      title.textContent = 'Payments are coming soon';
+      p(`Thanks! Buying ForgeBucks isn't switched on yet, so nothing was charged. When it is, this step will take you to a secure payment page to pay ${pack.price}.`);
+      button('OK', '', () => dlg.close());
+    }
+    const first = dlg.querySelector('input, .btn');
+    if (first) first.focus();
+  }
+  $('packs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pack]');
+    if (!b) return;
+    pack = PACKS[+b.dataset.pack];
+    step('start');
+    dlg.showModal();
+  });
+
+  function draw() {
+    $('wallet-balance').textContent = FB.balance.toLocaleString();
+    $('today').textContent = FB.earnedToday();
+    $('shelves').textContent = '';
+    for (const [slot, title, sub] of SECTIONS) {
+      const h = document.createElement('h2'); h.textContent = title;
+      const p = document.createElement('p'); p.textContent = sub;
+      const grid = document.createElement('div'); grid.className = 'items';
+      for (const item of FB.SHOP.filter((i) => i.slot === slot)) {
+        const owned = FB.owns(item.id), on = FB.isEquipped(item.id);
+        const card = document.createElement('div');
+        card.className = 'item' + (on ? ' equipped' : '');
+        card.innerHTML = `<div class="art">${item.icon}</div><h3></h3><div class="price"></div>`;
+        card.querySelector('h3').textContent = item.name;
+        const price = card.querySelector('.price');
+        if (owned) price.textContent = on ? 'Equipped' : 'Owned';
+        else price.innerHTML = `<span class="fb-coin">${FB.COIN}</span><span>${item.price}</span>`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn' + (owned ? ' ghost' : '');
+        if (on) { btn.textContent = 'Equipped ✓'; btn.disabled = true; }
+        else if (owned) { btn.textContent = 'Equip'; btn.onclick = () => { FB.equip(item.id); draw(); }; }
+        else if (FB.balance >= item.price) { btn.textContent = 'Buy'; btn.onclick = () => { if (FB.buy(item.id)) { FB.toast(`Bought ${item.name}!`); draw(); } }; }
+        else { btn.textContent = `Need ${item.price - FB.balance} more`; btn.disabled = true; }
+        card.append(btn);
+        grid.append(card);
+      }
+      $('shelves').append(h, p, grid);
+    }
+  }
+  draw();
+}
+</script>
+</body>
+</html>

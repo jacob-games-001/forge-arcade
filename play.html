@@ -11,17 +11,18 @@
 <body>
 <header><div class="wrap">
   <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
-  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="https://github.com/jacob-games-001/forge-arcade" aria-current="page">GitHub</a></nav>
+  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="helper.html">Code helper</a><a href="shop.html">Shop</a><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a></nav>
 </div></header>
 
 <div class="player"><div class="frame">
   <iframe id="game" title="Game" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" allowfullscreen></iframe>
+  <video id="vid" controls playsinline preload="metadata" hidden></video>
 </div></div>
 <div class="gamebar"><div class="wrap">
   <div><h1 id="title">Loading…</h1><div class="by" id="by"></div></div>
   <div class="actions">
     <button class="btn" id="fs" type="button">Fullscreen</button>
-    <a class="btn ghost" href="index.html#games">More games</a>
+    <a class="btn ghost" id="more" href="index.html#games">More games</a>
   </div>
 </div></div>
 <section style="padding-top:0"><div class="wrap"><p class="about" id="about"></p></div></section>
@@ -29,11 +30,24 @@
   <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
   <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a></span>
 </div></footer>
+<script src="forgebucks.js"></script>
 <script src="games.js"></script>
 <script>
 {
   const games = window.FORGE_GAMES || [];
   const frame = document.getElementById('game');
+  const vid = document.getElementById('vid');
+  let current = null;
+  // ForgeBucks: games ask for them with Forge.Arcade.earn(amount). Only messages from the game frame count.
+  let capWarned = false;
+  addEventListener('message', (e) => {
+    if (!current || e.source !== frame.contentWindow || !e.data || e.data.type !== 'forgebucks:earn') return;
+    const got = window.ForgeBucks.earn(current, e.data.amount);
+    if (got > 0) window.ForgeBucks.toast(`+${got} ForgeBucks`);
+    else if (!capWarned) { capWarned = true; window.ForgeBucks.toast(`You've earned today's ${window.ForgeBucks.DAILY_CAP} ForgeBucks. Come back tomorrow!`); }
+  });
+  // Send the game the player's equipped shop items (e.g. car paint) once it has loaded
+  frame.addEventListener('load', () => { if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'forgebucks:items', items: window.ForgeBucks.gameItems() }, '*'); });
   function load() {
     const id = decodeURIComponent(location.hash.slice(1));
     const g = games.find((x) => x.id === id) || games[0];
@@ -41,13 +55,29 @@
     document.title = g.title + ' · Forge Arcade';
     document.getElementById('title').textContent = g.title;
     document.getElementById('by').textContent = 'by ' + g.creator + ' · ' + g.genre;
+    document.getElementById('more').textContent = 'More games';
     document.getElementById('about').textContent = g.description;
+    if (g.type === 'video') {
+      frame.hidden = true;
+      frame.removeAttribute('src');
+      vid.hidden = false;
+      vid.poster = 'videos/' + encodeURIComponent(g.id) + '/' + encodeURIComponent(g.cover || 'cover.jpg');
+      vid.src = 'videos/' + encodeURIComponent(g.id) + '/video.mp4';
+      document.getElementById('more').textContent = 'Back to games';
+      return;
+    }
+    vid.pause();
+    vid.hidden = true;
+    vid.removeAttribute('src');
+    frame.hidden = false;
     // Each game runs sandboxed: it can't touch the arcade, other games, or players' data.
+    current = g.id;
     frame.src = 'games/' + encodeURIComponent(g.id) + '/index.html';
     frame.focus();
   }
   document.getElementById('fs').addEventListener('click', () => {
-    const p = frame.requestFullscreen && frame.requestFullscreen();
+    const el = vid.hidden ? frame : vid;
+    const p = el.requestFullscreen && el.requestFullscreen();
     if (p && p.catch) p.catch(() => {});
     frame.focus();
   });

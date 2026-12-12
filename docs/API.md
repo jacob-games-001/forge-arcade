@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.2.0)
+# Forge Engine API reference (v0.4.0)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -12,6 +12,7 @@ Everything lives in one global, `Forge`, created by `engine/forge.js`.
 - [Input](#input)
 - [Audio](#audio)
 - [Math](#math)
+- [Forge Arcade: ForgeBucks](#forge-arcade-forgebucks)
 - [Ready-made components](#ready-made-components)
 
 Conventions: vectors are plain arrays `[x, y, z]`, colors are `[r, g, b]` from 0 to 1, angles are in radians, and **+Y is up**. With yaw 0 the camera looks toward **−Z**.
@@ -24,6 +25,11 @@ Conventions: vectors are plain arrays `[x, y, z]`, colors are `[r, g, b]` from 0
 const engine = new Forge.Engine(canvas, { tickRate: 60 });
 engine.start();
 ```
+
+| Option | Description |
+|---|---|
+| `tickRate` | Simulation updates per second (default 60) |
+| `pixelHeight` | Pixel-art mode: draws the game this many pixels tall (e.g. `200`) and scales it up with crisp, chunky pixels |
 
 | Member | Description |
 |---|---|
@@ -118,6 +124,25 @@ Inside a component, `this.entity` is the owner and `this.entity.scene` is its sc
 | `pitch` | `0` | Look up/down; positive looks up |
 | `fov` | 70° | Vertical field of view in radians |
 | `near`, `far` | `0.05`, `500` | Clip distances |
+| `ortho` | `0` | Above 0 switches to a flat 2D view with no perspective. The number is how many world units fit from the centre of the screen to the top edge |
+| `up` | `[0, 1, 0]` | Which way is "up" on screen. For a camera looking straight down, use `[0, 0, -1]` |
+
+### Making a 2D game
+
+Put the camera above the world looking straight down, switch to the flat view, and turn on pixel-art mode. Then build your sprites from flat boxes with `emissive: 1` so the colours stay crisp:
+
+```js
+const engine = new Forge.Engine(canvas, { pixelHeight: 200 });
+const cam = engine.scene.camera;
+cam.ortho = 9;                 // 18 world units from top to bottom of the screen
+cam.position = [0, 40, 0];
+cam.pitch = -Math.PI / 2;      // look straight down
+cam.up = [0, 0, -1];           // -Z is the top of the screen
+cam.near = 1; cam.far = 100;
+engine.scene.fogDensity = 0;
+```
+
+Things with a higher y are drawn on top. See `games/pixel-highway` on Forge Arcade for a full example.
 
 `forward()` returns the unit vector the camera faces.
 
@@ -164,7 +189,7 @@ Forge.Audio.tone({ freq: 440, to: 880, duration: 0.2, type: 'square', volume: 1 
 
 `Forge.Vec3`: `add`, `sub`, `scale`, `dot`, `cross`, `length`, `normalize`, `distance`, `lerp`. Every function returns a new array.
 
-`Forge.Mat4`: `identity`, `multiply`, `perspective`, `lookAt`, `rotationX/Y/Z`, `fromTRS`, `normalMatrix`. These use column-major `Float32Array`s, the same layout as WebGL.
+`Forge.Mat4`: `identity`, `multiply`, `perspective`, `orthographic`, `lookAt`, `rotationX/Y/Z`, `fromTRS`, `normalMatrix`. These use column-major `Float32Array`s, the same layout as WebGL.
 
 ## Ready-made components
 
@@ -194,3 +219,24 @@ Slides an entity smoothly between two positions. `period` is the seconds for a f
 ### `Forge.Spinner(speed = 1.5, bob = 0.25)`
 
 Spins an entity and bobs it up and down. Good for collectibles.
+
+## Forge Arcade: ForgeBucks
+
+ForgeBucks are Forge Arcade's free play currency. Players earn them by playing games and spend them in the ForgeBucks Shop. They can't be bought with real money.
+
+### `Forge.Arcade.earn(amount, reason)`
+
+Rewards the player with ForgeBucks. Up to 50 per call, and players can earn at most 10 ForgeBucks a day in total across all games. When your game runs outside Forge Arcade (for example while you test it), this does nothing.
+
+```js
+// when the player grabs a coin
+Forge.Arcade.earn(2, 'coin');
+// when they win
+Forge.Arcade.earn(20, 'win');
+```
+
+Reward real achievements rather than just time spent, and keep amounts small: a coin is usually worth 1 or 2.
+
+### `Forge.Arcade.onItems(fn)`
+
+Runs `fn(items)` straight away and again when the arcade sends the player's equipped shop items. `items` maps a slot to a value, for example `{ 'pixel-highway-paint': '#ffd23a' }`. Only games that have items in the shop receive any.

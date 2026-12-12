@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+- `Forge.Arcade.earn(amount)`: reward players with ForgeBucks on Forge Arcade
+- `Forge.Arcade.onItems(fn)`: receive the player's equipped ForgeBucks Shop items
+
+## 0.3.0
+- 2D games: `camera.ortho` for a flat view with no perspective, and `camera.up` to choose which way is up on screen
+- Pixel-art mode: `new Forge.Engine(canvas, { pixelHeight: 200 })`
+- `Mat4.orthographic`
+- New example on Forge Arcade: Pixel Highway
+
 ## 0.2.0
 - New ready-made components: `FirstPersonController`, `Mover`, `Spinner`
 - Click-and-drag look when the mouse can't be captured

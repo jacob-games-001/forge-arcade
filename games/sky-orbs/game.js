@@ -175,6 +175,7 @@
       for (const orb of Physics.overlapping(e, e.scene, 'orb')) {
         orb.destroy();
         game.collected++;
+        Forge.Arcade.earn(2, 'orb');
         burst(orb.position, orb.color);
         Audio.tone({ freq: 660, to: 1320, duration: 0.18, type: 'square', volume: 0.5 });
         if (game.collected === game.total) win();
@@ -359,6 +360,7 @@
   }
 
   function win() {
+    Forge.Arcade.earn(30, 'all orbs');
     game.won = true;
     Audio.tone({ freq: 523, duration: 0.15, type: 'triangle' });
     setTimeout(() => Audio.tone({ freq: 659, duration: 0.15, type: 'triangle' }), 150);

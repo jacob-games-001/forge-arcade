@@ -1,11 +1,58 @@
 // The Forge Arcade game list. To add an approved game:
 //   1. put its folder in games/<id>/ (index.html, game.js, forge.js, cover.svg or cover.png)
 //   2. add an entry below. Newest games go first.
+// Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
+  {
+    id: 'how-to-make-a-game',
+    type: 'video',
+    title: 'How to make a game',
+    creator: 'forge.engine',
+    description: 'A 2½-minute video walkthrough: download the starter kit, play it, change the code to make it your own, check it with the Code helper, then zip it up and submit it to Forge Arcade.',
+    genre: 'Tutorial · Video',
+    cover: 'cover.jpg',
+    added: '2026-12-11',
+  },
+  {
+    id: 'pixel-highway',
+    title: 'Pixel Highway',
+    creator: 'forge.engine',
+    description: 'A top-down pixel-art highway racer. Weave through traffic, grab coins and nitro, and drive as far as you can without crashing. Easy, Normal and Hard modes.',
+    genre: 'Racing · Pixel art',
+    cover: 'cover.svg',
+    added: '2026-12-12',
+  },
+  {
+    id: 'lava-rise',
+    title: 'Lava Rise',
+    creator: 'forge.engine',
+    description: 'Climb a spiral tower of floating platforms while lava rises below you, faster and faster. How high can you get? Easy, Normal and Hard modes.',
+    genre: 'Platformer · Survival',
+    cover: 'cover.svg',
+    added: '2026-12-11',
+  },
+  {
+    id: 'balloon-pop',
+    title: 'Balloon Pop',
+    creator: 'forge.engine',
+    description: 'Step up to the carnival booth and pop as many rising balloons as you can in 60 seconds. Golden balloons are worth 5 points.',
+    genre: 'Arcade · Aiming',
+    cover: 'cover.svg',
+    added: '2026-12-11',
+  },
+  {
+    id: 'maze-escape',
+    title: 'Maze Escape',
+    creator: 'forge.engine',
+    description: 'You wake up in a foggy stone maze, and it is different every time. Follow the green light and escape as fast as you can. Easy, Normal and Hard modes.',
+    genre: 'Puzzle · Exploration',
+    cover: 'cover.svg',
+    added: '2026-12-11',
+  },
   {
     id: 'sky-orbs',
     title: 'Sky Orbs',
-    creator: 'Jacob Burbea',
+    creator: 'forge.engine',
     description: 'Leap across floating islands high above the clouds, ride moving platforms and bounce pads, and grab every glowing orb as fast as you can.',
     genre: 'Platformer',
     cover: 'cover.svg',
@@ -14,7 +61,7 @@ window.FORGE_GAMES = [
   {
     id: 'coin-hop',
     title: 'Coin Hop',
-    creator: 'Jacob Burbea',
+    creator: 'forge.engine',
     description: 'A short sunset hop to collect five coins. This is also the starter kit: download it and turn it into your own game.',
     genre: 'Platformer · Starter kit',
     cover: 'cover.svg',

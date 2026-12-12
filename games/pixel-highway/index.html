@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Highway</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #3e8948; font-family: "Courier New", ui-monospace, monospace; }
+  #view { display: block; width: 100vw; height: 100vh; }
+  .px { color: #fff; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; text-shadow: 3px 3px 0 #121218, -1px -1px 0 #121218, 1px -1px 0 #121218, -1px 1px 0 #121218; }
+  #score { position: fixed; left: 18px; top: 14px; font-size: 26px; }
+  #best { position: fixed; right: 18px; top: 14px; font-size: 20px; color: #ffd23a; }
+  #speedbox { position: fixed; right: 18px; bottom: 16px; text-align: right; }
+  #speed { font-size: 30px; }
+  #nitrobar { width: 180px; height: 12px; border: 3px solid #121218; background: #262b44; margin-top: 6px; margin-left: auto; }
+  #nitro { height: 100%; width: 0; background: #2ce8f5; }
+  #nitrolabel { font-size: 13px; color: #2ce8f5; margin-top: 4px; }
+  #big { position: fixed; left: 0; right: 0; top: 38%; text-align: center; font-size: 72px; pointer-events: none; }
+  #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+             background: #121218cc; color: #fff; padding: 20px; }
+  #overlay[hidden] { display: none; }
+  #overlay h1 { font-size: clamp(40px, 8vw, 76px); margin: 0; color: #ffd23a; }
+  #overlay p { font-size: 18px; margin: 12px 0 18px; max-width: 44ch; font-weight: 700; }
+  #overlay small { font-size: 14px; opacity: .85; font-weight: 700; }
+  .modes { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin: 4px 0 18px; }
+  .modes[hidden] { display: none; }
+  .modes button { font: 900 20px "Courier New", monospace; text-transform: uppercase; color: #fff; background: #262b44; border: 4px solid #fff;
+                  box-shadow: 4px 4px 0 #121218; padding: 12px 20px; min-width: 150px; cursor: pointer; }
+  .modes button span { display: block; font-size: 12px; font-weight: 700; text-transform: none; margin-top: 4px; opacity: .85; max-width: 18ch; margin-inline: auto; }
+  .modes button:hover, .modes button:focus-visible { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 #121218; outline: none; }
+  .modes .easy { border-color: #63c74d; } .modes .normal { border-color: #ffd23a; } .modes .hard { border-color: #e43b44; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="score" class="px">SCORE 000000</div>
+<div id="best" class="px">BEST 000000</div>
+<div id="speedbox" class="px"><div id="speed">000 KM/H</div><div id="nitrobar"><div id="nitro"></div></div><div id="nitrolabel">NITRO</div></div>
+<div id="big" class="px"></div>
+<div id="overlay" class="px">
+  <h1>PIXEL HIGHWAY</h1>
+  <p>Weave through traffic, grab coins and nitro, and drive as far as you can. Choose a difficulty:</p>
+  <div class="modes"><button class="easy" data-mode="easy" type="button">Easy<span>Light traffic, slower speeds</span></button><button class="normal" data-mode="normal" type="button">Normal<span>Busy highway</span></button><button class="hard" data-mode="hard" type="button">Hard<span>Rush hour! Cars change lanes</span></button></div>
+  <small>← → or A D steer · ↑ or W gas · ↓ or S brake · Esc pause</small>
+</div>
+<script>
+  addEventListener('error', (e) => {
+    const o = document.getElementById('overlay');
+    if (!o) return;
+    o.hidden = false;
+    o.querySelector('p').textContent = 'Something went wrong: ' + e.message + ' (line ' + e.lineno + ')';
+  });
+</script>
+<script src="forge.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

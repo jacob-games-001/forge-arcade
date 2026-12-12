@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maze Escape</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: #000; }
+  #view { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; top: 14px; left: 16px; color: #fff; font-size: 22px; font-weight: 700; text-shadow: 0 2px 4px #000a; white-space: pre; }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 3px #000; pointer-events: none; }
+  #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+             background: #0b0f18cc; color: #fff; cursor: default; text-align: center; padding: 20px; }
+  #overlay[hidden] { display: none; }
+  #overlay h1 { font-size: clamp(36px, 7vw, 60px); margin: 0; }
+  #overlay p { font-size: 18px; margin: 10px 0 20px; max-width: 40ch; }
+  #overlay small { opacity: .8; }
+  .modes { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin: 4px 0 18px; }
+  .modes[hidden] { display: none; }
+  .modes button { font: 700 20px system-ui, sans-serif; color: #fff; border: 2px solid #ffffff66; border-radius: 12px; padding: 14px 22px; min-width: 150px; cursor: pointer; background: #ffffff1a; }
+  .modes button span { display: block; font-size: 12px; font-weight: 400; opacity: .85; margin-top: 4px; max-width: 16ch; margin-inline: auto; }
+  .modes button:hover, .modes button:focus-visible { background: #ffffff33; border-color: #fff; outline: none; }
+  .modes .easy { border-color: #6fdc7a; } .modes .normal { border-color: #ffd23a; } .modes .hard { border-color: #ff5a4a; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud"></div>
+<div id="crosshair"></div>
+<div id="overlay">
+  <h1>Maze Escape</h1>
+  <p>A new random maze every time. Find the green light and escape. Choose a difficulty:</p>
+  <div class="modes"><button class="easy" data-mode="easy" type="button">Easy<span>Small maze, compass and map</span></button><button class="normal" data-mode="normal" type="button">Normal<span>Bigger maze, compass and map</span></button><button class="hard" data-mode="hard" type="button">Hard<span>Huge maze, no compass, no map</span></button></div>
+  <small>WASD move · mouse or drag to look · Shift sprint · M map · Esc pause</small>
+</div>
+<script>
+  // Show any error on screen instead of failing silently.
+  addEventListener('error', (e) => {
+    const o = document.getElementById('overlay');
+    if (!o) return;
+    o.hidden = false; o.classList.remove('hidden');
+    const p = o.querySelector('p') || o;
+    p.textContent = 'Something went wrong: ' + e.message + ' (line ' + e.lineno + ')';
+  });
+</script>
+<script src="forge.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
