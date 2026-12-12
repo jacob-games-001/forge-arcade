@@ -55,8 +55,10 @@
 </div></div>
 <footer><div class="wrap">
   <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
-  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a></span>
+  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></span>
 </div></footer>
+<script src="config.js"></script>
+<script src="accounts.js"></script>
 <script src="forgebucks.js"></script>
 <script src="intro.js"></script>
 <script src="games.js"></script>
@@ -103,6 +105,8 @@
     const a = e.target.closest('a[href^="play.html"]');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
+    const A = window.ForgeAccount;
+    if (A && A.configured && !A.loggedIn) { location.href = 'account.html?next=' + encodeURIComponent(a.getAttribute('href')); return; }
     const title = (a.querySelector('h3, b') || {}).textContent || 'game';
     try { sessionStorage.setItem('forge-launch', '1'); } catch (err) { /* ignore */ }
     ForgeIntro.show({ label: `Starting ${title}…`, minTime: 2300 }).then(() => { location.href = a.href; });

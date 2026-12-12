@@ -33,9 +33,12 @@
 <section style="padding-top:0"><div class="wrap"><p class="about" id="about"></p></div></section>
 <footer><div class="wrap">
   <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
-  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a></span>
+  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></span>
 </div></footer>
+<script src="config.js"></script>
+<script src="accounts.js"></script>
 <script src="forgebucks.js"></script>
+<script>window.ForgeAccount && window.ForgeAccount.requireLogin();</script>
 <script src="intro.js"></script>
 <script src="games.js"></script>
 <script>
@@ -48,9 +51,11 @@
   let capWarned = false;
   addEventListener('message', (e) => {
     if (!current || e.source !== frame.contentWindow || !e.data || e.data.type !== 'forgebucks:earn') return;
-    const got = window.ForgeBucks.earn(current, e.data.amount);
-    if (got > 0) window.ForgeBucks.toast(`+${got} ForgeBucks`);
-    else if (!capWarned) { capWarned = true; window.ForgeBucks.toast(`You've earned today's ${window.ForgeBucks.DAILY_CAP} ForgeBucks. Come back tomorrow!`); }
+    const game = current;
+    window.ForgeBucks.earn(game, e.data.amount).then((got) => {
+      if (got > 0) window.ForgeBucks.toast(`+${got} ForgeBucks`);
+      else if (!capWarned) { capWarned = true; window.ForgeBucks.toast(`You've earned today's ${window.ForgeBucks.DAILY_CAP} ForgeBucks. Come back tomorrow!`); }
+    });
   });
   // Send the game the player's equipped shop items (e.g. car paint) once it has loaded
   frame.addEventListener('load', () => { if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'forgebucks:items', items: window.ForgeBucks.gameItems() }, '*'); });

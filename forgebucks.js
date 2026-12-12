@@ -64,15 +64,30 @@
     render();
   }
 
+  // With accounts switched on, ForgeBucks live on the server (in the player's account).
+  // Without accounts, they're kept in this browser like before.
+  const ACC = window.ForgeAccount;
+  const online = !!(ACC && ACC.configured);
+  const prof = () => (online ? ACC.profile : null);
+  if (online) ACC.onChange(() => { listeners.forEach((fn) => fn(wallet)); render(); });
+
   const ForgeBucks = {
-    SHOP, COIN, DAILY_CAP,
-    get balance() { return wallet.balance; },
+    SHOP, COIN, DAILY_CAP, online,
+    get balance() { return online ? (prof() ? prof().forgebucks : 0) : wallet.balance; },
     get wallet() { return wallet; },
-    owns: (id) => wallet.owned.includes(id),
-    isEquipped: (id) => { const i = byId(id); return !!i && wallet.equipped[i.slot] === id; },
+    owns: (id) => (online ? !!prof() && prof().owned.includes(id) : wallet.owned.includes(id)),
+    isEquipped: (id) => {
+      const i = byId(id);
+      if (!i) return false;
+      return (online ? (prof() ? prof().equipped : {}) : wallet.equipped)[i.slot] === id;
+    },
     onChange(fn) { listeners.push(fn); },
-    // Called when a game sends ForgeBucks. Returns how many were actually added.
-    earn(gameId, amount) {
+    // Called when a game sends ForgeBucks. Resolves to how many were actually added.
+    async earn(gameId, amount) {
+      if (online) { if (!prof()) return 0; try { return await ACC.earn(amount); } catch (e) { return 0; } }
+      return this.earnLocal(gameId, amount);
+    },
+    earnLocal(gameId, amount) {
       const n = Math.max(0, Math.min(50, Math.floor(amount) || 0));
       const day = today();
       if (!wallet.earned[day]) wallet.earned = { [day]: {} };   // forget older days
@@ -85,8 +100,12 @@
       save();
       return add;
     },
-    earnedToday: () => Object.values(wallet.earned[today()] || {}).reduce((a, b) => a + b, 0),
-    buy(id) {
+    earnedToday: () => {
+      if (online) { const p = prof(); return p && p.earned_day === new Date().toISOString().slice(0, 10) ? p.earned_today : 0; }
+      return Object.values(wallet.earned[today()] || {}).reduce((a, b) => a + b, 0);
+    },
+    async buy(id) {
+      if (online) { try { return await ACC.buy(id); } catch (e) { return false; } }
       const item = byId(id);
       if (!item || ForgeBucks.owns(id) || wallet.balance < item.price) return false;
       wallet.balance -= item.price;
@@ -95,7 +114,8 @@
       save();
       return true;
     },
-    equip(id) {
+    async equip(id) {
+      if (online) { try { return await ACC.equip(id); } catch (e) { return false; } }
       const item = byId(id);
       if (!item || !ForgeBucks.owns(id)) return false;
       wallet.equipped[item.slot] = id;
@@ -105,15 +125,17 @@
     // What games receive: { 'pixel-highway-paint': '#ffd23a', ... }
     gameItems() {
       const out = {};
-      for (const [slot, id] of Object.entries(wallet.equipped)) { const item = byId(id); if (item && item.game) out[slot] = item.value; }
+      const eq = online ? (prof() ? prof().equipped : {}) : wallet.equipped;
+      for (const [slot, id] of Object.entries(eq)) { const item = byId(id); if (item && item.game) out[slot] = item.value; }
       return out;
     },
   };
   window.ForgeBucks = ForgeBucks;
 
   // ---- Page: theme colour + balance in the header ----
+  const equippedNow = () => (online ? (prof() ? prof().equipped : {}) : wallet.equipped);
   function applyTheme() {
-    const t = byId(wallet.equipped.theme) || byId('theme-ember');
+    const t = byId(equippedNow().theme) || byId('theme-ember');
     document.documentElement.style.setProperty('--ember', t.colors[0]);
     document.documentElement.style.setProperty('--ember-dark', t.colors[1]);
   }
@@ -129,10 +151,19 @@
       pill.href = 'shop.html';
       nav.after(pill);
     }
-    const avatar = byId(wallet.equipped.avatar) || byId('avatar-flame');
-    pill.title = 'Your ForgeBucks: open the shop';
-    pill.innerHTML = `<span class="fb-avatar">${avatar.icon}</span><span class="fb-coin">${COIN}</span><b></b>`;
-    pill.querySelector('b').textContent = wallet.balance.toLocaleString();
+    const avatar = byId(equippedNow().avatar) || byId('avatar-flame');
+    if (online && !prof()) {
+      // Accounts on, but not logged in
+      pill.href = 'account.html';
+      pill.title = 'Log in or sign up';
+      pill.innerHTML = '<b>Log in</b>';
+      return;
+    }
+    pill.href = online ? 'account.html' : 'shop.html';
+    pill.title = online ? 'Your account' : 'Your ForgeBucks: open the shop';
+    pill.innerHTML = `<span class="fb-avatar">${avatar.icon}</span>${online ? '<span class="fb-name"></span>' : ''}<span class="fb-coin">${COIN}</span><b></b>`;
+    if (online) pill.querySelector('.fb-name').textContent = prof().username;
+    pill.querySelector('b').textContent = ForgeBucks.balance.toLocaleString();
   }
   applyTheme();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();

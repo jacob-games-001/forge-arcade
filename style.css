@@ -195,3 +195,40 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 .os-note { color: var(--soft); font-size: 14px; margin: 14px 0 0; }
 .os-note.warn { color: #ffb4a8; margin: 6px 0 0; }
 #install-dlg form { margin-top: 18px; }
+
+/* Accounts */
+.fb-name { font-weight: 700; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
+.acct { max-width: 560px; margin: 0 auto; padding: 36px 20px 64px; }
+.acct-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px; }
+.acct-card h1 { font-size: 30px; margin: 0 0 16px; line-height: 1.1; }
+.acct-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #0e0c1f; padding: 5px; border-radius: 12px; margin-bottom: 22px; }
+.acct-tabs button { font: 700 16px Rubik, sans-serif; color: var(--soft); background: transparent; border: 0; border-radius: 9px; min-height: 44px; cursor: pointer; }
+.acct-tabs button[aria-selected="true"] { background: var(--ember); color: #1a0d05; }
+.acct form label { display: grid; gap: 6px; font-weight: 600; margin-bottom: 14px; }
+.acct form label small { font-weight: 400; color: var(--soft); font-size: 13px; }
+.acct form input:not([type=checkbox]) { min-height: 48px; font: 16px Rubik, sans-serif; border-radius: 10px; border: 1px solid var(--line); background: #0e0c1f; color: var(--ink); padding: 0 14px; color-scheme: dark; }
+.acct form input:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+.acct .acct-check { display: flex !important; grid-template-columns: none; align-items: flex-start; gap: 10px; font-weight: 400 !important; line-height: 1.45; }
+.acct .acct-check input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.acct-error { color: #ff7b6b; font-weight: 600; min-height: 1.2em; margin: 4px 0 12px; }
+.acct-hint { margin: -8px 0 12px; font-size: 14px; min-height: 1.2em; } .acct-hint.good { color: #7ee08a; } .acct-hint.bad { color: #ff9b8f; }
+.acct-small { color: var(--soft); margin: 16px 0 0; }
+.acct form .btn { width: 100%; }
+.me-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.me-head h1 { margin: 0 !important; } .me-head p { margin: 4px 0 0; color: var(--soft); }
+.me-avatar svg { width: 72px; height: 72px; display: block; background: #0e0c1f; border-radius: 50%; padding: 10px; image-rendering: pixelated; }
+.me-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.me-stats div { background: #0e0c1f; border-radius: 12px; padding: 12px; display: grid; gap: 2px; justify-items: start; }
+.me-stats b { font-size: 24px; } .me-stats small { color: var(--soft); font-size: 13px; }
+.me-stats .fb-coin svg { width: 20px; height: 20px; }
+.acct-note { color: var(--soft); background: #0e0c1f; border-left: 3px solid var(--gold); padding: 10px 12px; border-radius: 0 10px 10px 0; }
+.me-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+
+.me-danger { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--soft); }
+.me-danger summary { cursor: pointer; color: #ff9b8f; font-weight: 600; }
+.me-danger p { margin: 10px 0; }
+.btn.danger { background: #d8433a; color: #fff; } .btn.danger:hover { background: #b8342c; }
+.legal { max-width: 760px; margin: 0 auto; padding: 36px 20px 64px; line-height: 1.65; }
+.legal h1 { font-size: 40px; margin: 0 0 6px; line-height: 1.1; } .legal h2 { margin: 28px 0 6px; font-size: 22px; }
+.legal .draft { background: #3a2433; border: 1px solid #6b3a4a; border-radius: 12px; padding: 12px 16px; color: #ffd0c8; }
+.legal li { margin: 4px 0; } .legal .updated { color: var(--soft); margin: 0 0 18px; }
