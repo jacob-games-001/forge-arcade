@@ -44,6 +44,10 @@
     { id: 'paint-midnight', slot: 'pixel-highway-paint', game: 'Pixel Highway', name: 'Midnight', price: 200, icon: carIcon('#262b44'), value: '#262b44' },
     { id: 'paint-gold', slot: 'pixel-highway-paint', game: 'Pixel Highway', name: 'Solid Gold', price: 400, icon: carIcon('#ffd23a'), value: '#ffd23a' },
   ];
+  // The old pixel icons are now "buddies" that float next to your avatar (slot name kept so purchases still count)
+  SHOP.filter((i) => i.slot === 'avatar').forEach((i) => { i.buddy = true; });
+  // Avatar clothes, accessories and boosts (from avatar.js)
+  if (window.ForgeAvatar) window.ForgeAvatar.ITEMS.forEach((it) => SHOP.push({ ...it, icon: it.slot === 'boost' ? null : window.ForgeAvatar.itemSvg(it) }));
   const byId = (id) => SHOP.find((i) => i.id === id);
 
   // ---- Wallet (saved in this browser) ----
@@ -75,7 +79,9 @@
     SHOP, COIN, DAILY_CAP, online,
     get balance() { return online ? (prof() ? prof().forgebucks : 0) : wallet.balance; },
     get wallet() { return wallet; },
-    owns: (id) => (online ? !!prof() && prof().owned.includes(id) : wallet.owned.includes(id)),
+    owns: (id) => { const it = byId(id); if (it && it.price === 0 && it.slot !== 'boost') return true; return online ? !!prof() && prof().owned.includes(id) : wallet.owned.includes(id); },
+    boosts: (id) => ((online && prof() && prof().boosts) || {})[id] || 0,
+    async useBoost(id) { if (!online || !prof()) return false; try { return await ACC.useBoost(id); } catch (e) { return false; } },
     isEquipped: (id) => {
       const i = byId(id);
       if (!i) return false;
@@ -127,6 +133,7 @@
       const out = {};
       const eq = online ? (prof() ? prof().equipped : {}) : wallet.equipped;
       for (const [slot, id] of Object.entries(eq)) { const item = byId(id); if (item && item.game) out[slot] = item.value; }
+      out.boosts = online && prof() ? { ...(prof().boosts || {}) } : {};
       return out;
     },
   };
@@ -161,7 +168,8 @@
     }
     pill.href = online ? 'account.html' : 'shop.html';
     pill.title = online ? 'Your account' : 'Your ForgeBucks: open the shop';
-    pill.innerHTML = `<span class="fb-avatar">${avatar.icon}</span>${online ? '<span class="fb-name"></span>' : ''}<span class="fb-coin">${COIN}</span><b></b>`;
+    const face = window.ForgeAvatar && online ? window.ForgeAvatar.headSvg(equippedNow()) : avatar.icon;
+    pill.innerHTML = `<span class="fb-avatar">${face}</span>${online ? '<span class="fb-name"></span>' : ''}<span class="fb-coin">${COIN}</span><b></b>`;
     if (online) pill.querySelector('.fb-name').textContent = prof().username;
     pill.querySelector('b').textContent = ForgeBucks.balance.toLocaleString();
   }

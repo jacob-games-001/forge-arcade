@@ -7,7 +7,9 @@
   const { Engine, Entity, Component, Mesh, Physics, Vec3, Audio } = Forge;
 
   const canvas = document.getElementById('view');
-  const engine = new Engine(canvas);
+  let jumpBoost = 1;   // Super Jump boost from the Forge Arcade shop (Solo only)
+  Forge.Arcade.onItems((items) => { jumpBoost = items.activeBoost === 'boost-super-jump' && !Forge.Multiplayer.active ? 1.3 : 1; });
+const engine = new Engine(canvas);
   const scene = engine.scene;
   const input = engine.input;
 
@@ -128,7 +130,7 @@
       this.coyote = this.grounded ? 0.1 : this.coyote - dt;
       this.jumpBuffer = input.wasPressed('Space') ? 0.12 : this.jumpBuffer - dt;
       if (this.jumpBuffer > 0 && this.coyote > 0) {
-        this.velocity[1] = 9;
+        this.velocity[1] = 9 * jumpBoost;
         this.jumpBuffer = this.coyote = 0;
         Audio.tone({ freq: 300, to: 600, duration: 0.12, type: 'triangle', volume: 0.6 });
       }

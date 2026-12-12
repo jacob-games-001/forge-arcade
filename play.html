@@ -16,7 +16,7 @@
 <body>
 <header><div class="wrap">
   <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
-  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="helper.html">Code helper</a><a href="shop.html">Shop</a><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a></nav>
+  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="helper.html">Code helper</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a></nav>
 </div></header>
 
 <div class="player"><div class="frame">
@@ -37,6 +37,7 @@
   <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></span>
 </div></footer>
 <script src="config.js"></script>
+<script src="avatar.js"></script>
 <script src="accounts.js"></script>
 <script src="forgebucks.js"></script>
 <script>window.ForgeAccount && window.ForgeAccount.requireLogin();</script>
@@ -62,7 +63,38 @@
     });
   });
   // Send the game the player's equipped shop items (e.g. car paint) once it has loaded
-  frame.addEventListener('load', () => { if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'forgebucks:items', items: window.ForgeBucks.gameItems() }, '*'); });
+  // A boost the player chose for this one Solo game (used up, so it's only sent once)
+  let activeBoost = null;
+  frame.addEventListener('load', () => {
+    if (!frame.contentWindow) return;
+    const items = window.ForgeBucks.gameItems();
+    if (activeBoost) items.activeBoost = activeBoost;
+    activeBoost = null;
+    frame.contentWindow.postMessage({ type: 'forgebucks:items', items }, '*');
+  });
+  // Before a Solo game: offer any boosts the player has for this game
+  function chooseBoost(g, go) {
+    const AV = window.ForgeAvatar, FB = window.ForgeBucks;
+    const mine = AV ? AV.BOOSTS.filter((b) => b.gameIds.includes(g.id) && FB.boosts(b.id) > 0) : [];
+    if (!mine.length) return go();
+    lobbyPanel.hidden = false;
+    lobbyPanel.innerHTML = `<div class="lb-card"><h2>Use a boost?</h2><p>Boosts last for one game.</p><div class="lb-boosts"></div><button class="btn ghost" type="button" id="lb-noboost">No thanks</button></div>`;
+    const box = lobbyPanel.querySelector('.lb-boosts');
+    mine.forEach((b) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn';
+      btn.textContent = `${b.name} (${FB.boosts(b.id)} left)`;
+      btn.title = b.desc;
+      btn.onclick = async () => {
+        btn.disabled = true;
+        if (await FB.useBoost(b.id)) { activeBoost = b.id; FB.toast(`${b.name} on!`); }
+        lobbyPanel.hidden = true; go();
+      };
+      box.append(btn);
+    });
+    lobbyPanel.querySelector('#lb-noboost').onclick = () => { lobbyPanel.hidden = true; go(); };
+    box.firstChild.focus();
+  }
   // Loading screen while a game opens. Coming from the arcade's intro it's quick and silent.
   function loading(g, ready) {
     let launched = false;
@@ -106,8 +138,8 @@
     };
     if (g.multiplayer && window.ForgeNet) {
       frame.removeAttribute('src');
-      activeLobby = window.ForgeNet.lobby({ game: g, frame, panel: lobbyPanel, startGame: (onReady) => launch(onReady), playSolo: () => launch() });
-    } else launch();
+      activeLobby = window.ForgeNet.lobby({ game: g, frame, panel: lobbyPanel, startGame: (onReady) => { activeBoost = null; launch(onReady); }, playSolo: () => chooseBoost(g, () => launch()) });
+    } else chooseBoost(g, () => launch());
   }
   document.getElementById('fs').addEventListener('click', () => {
     const el = vid.hidden ? frame : vid;

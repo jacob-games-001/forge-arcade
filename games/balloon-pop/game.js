@@ -85,6 +85,8 @@ function pop(b) {
 
 // ---- Game state ----
 let score = 0, timeLeft = GAME_TIME, spawnTimer = 0, playing = false, finished = false;
+// Extra Time boost from the Forge Arcade shop (Solo only)
+Forge.Arcade.onItems((items) => { if (items.activeBoost === 'boost-extra-time' && !Forge.Multiplayer.active && !playing) timeLeft = GAME_TIME + 15; });
 const hud = document.getElementById('hud');
 const overlay = document.getElementById('overlay');
 let best = 0;

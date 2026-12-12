@@ -194,6 +194,8 @@ function explode(x, z) {
 let mode = null, cfg = null;
 let state = 'menu';        // menu → countdown → driving → crashed
 let speed = 0, roadSpeed = 0, steer = 0, distance = 0, coins = 0, nitro = 0;
+let nitroStart = false;   // Nitro Start boost from the Forge Arcade shop
+Forge.Arcade.onItems((items) => { if (items.activeBoost === 'boost-nitro-start') nitroStart = true; });
 let countdown = 0, spawnTimer = 0, pickupTimer = 2, shake = 0, engineTone = 0, best = 0, blinkClock = 0;
 const traffic = [], pickups = [];
 const hud = { score: document.getElementById('score'), best: document.getElementById('best'), speed: document.getElementById('speed'),
@@ -239,7 +241,7 @@ engine.onUpdate = (dt) => {
     const now = Math.ceil(countdown);
     hud.big.textContent = now > 0 ? String(now) : 'GO!';
     if (now !== before) Audio.tone({ freq: now > 0 ? 440 : 880, duration: now > 0 ? 0.15 : 0.35, type: 'square', volume: 0.35 });
-    if (countdown <= 0) { state = 'driving'; setTimeout(() => { if (state === 'driving') hud.big.textContent = ''; }, 600); }
+    if (countdown <= 0) { state = 'driving'; if (nitroStart) { nitroStart = false; nitro = 3; } setTimeout(() => { if (state === 'driving') hud.big.textContent = ''; }, 600); }
   }
 
   // Player controls

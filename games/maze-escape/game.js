@@ -133,10 +133,11 @@ function build(c) {
   scene.camera.yaw = isOpen(2, 1) ? Math.PI / 2 : Math.PI; // face the open corridor
 
   // HUD extras for this mode
-  compass.style.display = c.compass ? '' : 'none';
+  const boosted = mapBoost && !Forge.Multiplayer.active;   // Maze Map boost from the Forge Arcade shop
+  compass.style.display = c.compass || boosted ? '' : 'none';
   map.width = map.height = W * 8;
-  showMap = c.map;
-  map.style.display = mapHint.style.display = c.map ? '' : 'none';
+  showMap = c.map || boosted;
+  map.style.display = mapHint.style.display = showMap ? '' : 'none';
 }
 
 // ---- HUD: compass arrow + mini map that fills in as you explore ----
@@ -164,6 +165,8 @@ mapHint.textContent = 'M: hide map';
 document.body.appendChild(mapHint);
 const mctx = map.getContext('2d');
 let showMap = false;
+let mapBoost = false;
+Forge.Arcade.onItems((items) => { if (items.activeBoost === 'boost-maze-map') mapBoost = true; });
 
 function drawMap() {
   const c = 8;

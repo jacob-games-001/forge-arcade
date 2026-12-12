@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your avatar · Forge Arcade</title>
+<meta name="description" content="Dress up your Forge Arcade avatar with clothes, hats and accessories, and get boosts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22M16%202c2%206%209%208%209%2017a9%209%200%200%201-18%200c0-5%203-7%204-11%201%203%202%204%203%205%201-4%200-8%202-11z%22%20fill%3D%22%23ff7a2f%22/%3E%3Cpath%20d%3D%22M16%2014c1%203%205%205%205%209a5%205%200%200%201-10%200c0-3%202-4%203-7%201%202%201%202%202%203%200-2-1-3%200-5z%22%20fill%3D%22%23ffd23a%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15122b">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Forge Arcade">
+
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
+  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="helper.html">Code helper</a><a href="avatar.html" aria-current="page">Avatar</a><a href="shop.html">Shop</a><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a></nav>
+</div></header>
+
+<main class="av">
+  <section class="av-stage">
+    <div class="av-preview"><div class="av-figure" id="av-figure"></div><div class="av-buddy" id="av-buddy"></div><div class="av-floor"></div></div>
+    <h1 id="av-name">Your avatar</h1>
+    <p class="av-balance"><span class="fb-coin" id="av-coin"></span><b id="av-fb">0</b> ForgeBucks</p>
+    <div class="av-try" id="av-try" hidden>
+      <p id="av-try-text"></p>
+      <div class="av-try-btns"><button class="btn" type="button" id="av-buy">Buy</button><button class="btn ghost" type="button" id="av-cancel">Take it off</button></div>
+      <p class="acct-error" id="av-err" role="alert"></p>
+    </div>
+  </section>
+  <section class="av-closet">
+    <div class="av-tabs" role="tablist" id="av-tabs"></div>
+    <div class="av-filter" id="av-filter"></div>
+    <div class="av-items" id="av-items"></div>
+    <p class="av-note" id="av-note"></p>
+  </section>
+</main>
+<footer><div class="wrap">
+  <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
+  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></span>
+</div></footer>
+<script src="config.js"></script>
+<script src="avatar.js"></script>
+<script src="accounts.js"></script>
+<script src="forgebucks.js"></script>
+<script>window.ForgeAccount && window.ForgeAccount.requireLogin();</script>
+<script>
+{
+  const A = window.ForgeAccount, FB = window.ForgeBucks, AV = window.ForgeAvatar;
+  const $ = (id) => document.getElementById(id);
+  const TABS = [['skin', 'Skin'], ['hair', 'Hair'], ['shirt', 'Shirts'], ['pants', 'Pants'], ['shoes', 'Shoes'], ['hat', 'Hats'], ['face', 'Face'], ['back', 'Back'], ['avatar', 'Buddies'], ['boost', 'Boosts']];
+  let tab = 'shirt', hairStyle = 'short', trying = null;   // trying: an item you're trying on but don't own yet
+  $('av-coin').innerHTML = FB.COIN;
+  $('av-tabs').innerHTML = TABS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join('');
+  $('av-tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; draw(); } };
+
+  const eq = () => ({ ...AV.DEFAULT_LOOK, ...((A.profile && A.profile.equipped) || {}) });
+  function preview() {
+    const look = eq();
+    if (trying && trying.slot !== 'avatar') look[trying.slot] = trying.id;
+    $('av-figure').innerHTML = AV.svg(look);
+    const buddy = FB.SHOP.find((i) => i.id === (trying && trying.slot === 'avatar' ? trying.id : look.avatar)) || FB.SHOP.find((i) => i.id === 'avatar-flame');
+    $('av-buddy').innerHTML = buddy.icon;
+    $('av-try').hidden = !trying;
+    if (trying) {
+      $('av-try-text').textContent = `Trying on: ${trying.name}`;
+      $('av-buy').textContent = FB.balance >= trying.price ? `Buy for ${trying.price} ForgeBucks` : `Need ${trying.price - FB.balance} more ForgeBucks`;
+      $('av-buy').disabled = FB.balance < trying.price;
+    }
+  }
+  function card(item) {
+    const owned = FB.owns(item.id), on = FB.isEquipped(item.id), boost = item.slot === 'boost';
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'av-card' + (on ? ' on' : '') + (trying && trying.id === item.id ? ' trying' : '');
+    el.innerHTML = `<span class="av-pic">${item.icon || FB.COIN}</span><b></b><small></small>`;
+    el.querySelector('b').textContent = item.name;
+    el.querySelector('small').textContent = boost ? `${item.price} for ${item.uses} uses · you have ${FB.boosts(item.id)}` : on ? 'Wearing' : owned ? (item.price ? 'Owned' : 'Free') : `${item.price} ForgeBucks`;
+    el.onclick = async () => {
+      $('av-err').textContent = '';
+      if (boost) { trying = item; preview(); $('av-try-text').textContent = `${item.name}: ${item.desc} Works in ${item.games} (Solo only).`; return; }
+      if (owned) { trying = null; await FB.equip(item.id); draw(); return; }
+      trying = item; draw();
+    };
+    return el;
+  }
+  function draw() {
+    if (!A.profile) return;
+    $('av-name').textContent = A.profile.username;
+    $('av-fb').textContent = FB.balance.toLocaleString();
+    document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    let list = FB.SHOP.filter((i) => i.slot === tab);
+    $('av-filter').innerHTML = '';
+    if (tab === 'hair') {
+      const styles = [...new Set(list.map((i) => i.group))];
+      $('av-filter').innerHTML = styles.map((s) => `<button type="button" data-style="${s}" aria-pressed="${s === hairStyle}">${list.find((i) => i.group === s).name.split(' (')[0]}</button>`).join('');
+      $('av-filter').onclick = (e) => { const b = e.target.closest('[data-style]'); if (b) { hairStyle = b.dataset.style; draw(); } };
+      list = list.filter((i) => i.group === hairStyle);
+    }
+    $('av-items').textContent = '';
+    list.forEach((it) => $('av-items').append(card(it)));
+    $('av-note').textContent = tab === 'boost' ? 'Boosts are used one at a time. Choose to use one on a game\'s start screen. They only work in Solo, so multiplayer stays fair.'
+      : tab === 'avatar' ? 'Buddies float next to your avatar.' : 'Tap anything to try it on. Free and owned items are worn straight away.';
+    preview();
+  }
+  $('av-buy').onclick = async () => {
+    if (!trying) return;
+    $('av-buy').disabled = true;
+    const ok = await FB.buy(trying.id);
+    if (ok) { FB.toast(trying.slot === 'boost' ? `+${trying.uses} ${trying.name}` : `You got ${trying.name}!`); if (trying.slot !== 'boost') trying = null; }
+    else $('av-err').textContent = "Couldn't buy that. Do you have enough ForgeBucks?";
+    draw();
+  };
+  $('av-cancel').onclick = () => { trying = null; draw(); };
+  A.onChange(draw);
+  A.ready.then(draw);
+}
+</script>
+<script src="app.js"></script>
+</body>
+</html>

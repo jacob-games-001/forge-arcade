@@ -13,6 +13,11 @@
   const testMode = /[?&]nettest\b/.test(location.search);
   const debug = { last: null, sent: 0, received: 0 };   // for testing
 
+  // Your shirt colour from the Avatar page, so friends recognise you in multiplayer
+  function outfitColor(p) {
+    if (!window.ForgeAvatar || !p.equipped) return null;
+    return window.ForgeAvatar.colors(p.equipped).shirt;
+  }
   function colorFor(id) {
     let h = 0;
     for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -28,7 +33,7 @@
   const codeLength = () => (publicBeta() ? 6 : 4);
   function whoAmI() {
     const A = window.ForgeAccount;
-    if (A && A.loggedIn && !testMode) return { id: A.profile.id + '-' + tabId(), name: A.profile.username, color: colorFor(A.profile.id) };
+    if (A && A.loggedIn && !testMode) return { id: A.profile.id + '-' + tabId(), name: A.profile.username, color: outfitColor(A.profile) || colorFor(A.profile.id) };
     if (A && A.loggedIn && testMode) return { id: A.profile.id + '-' + (sessionStorage.getItem('nettest-id') || (sessionStorage.setItem('nettest-id', Math.random().toString(36).slice(2, 6)), sessionStorage.getItem('nettest-id'))), name: A.profile.username, color: colorFor(A.profile.id + sessionStorage.getItem('nettest-id')) };
     if (!testMode) return null;
     let id = sessionStorage.getItem('nettest-id');

@@ -18,6 +18,11 @@ scene.light = { direction: [-0.3, -1, 0.2], color: [1, 0.6, 0.4] };
 let mode = null, cfg = null;
 let rnd = Math.random;   // the tower's random numbers (shared in multiplayer)
 let lava, lavaGlow, player, controls;
+let jumpBoost = 1, lavaBoost = 1;   // boosts from the Forge Arcade shop (Solo only)
+Forge.Arcade.onItems((items) => {
+  if (!Forge.Multiplayer.active && items.activeBoost === 'boost-super-jump') jumpBoost = 1.3;
+  if (!Forge.Multiplayer.active && items.activeBoost === 'boost-lava-slow') lavaBoost = 0.7;
+});
 let lavaTop = -3;
 
 // Embers drifting up out of the lava
@@ -84,7 +89,8 @@ const hud = document.getElementById('hud');
 engine.onUpdate = (dt) => {
   if (over || !mode) return;
   time += dt;
-  const speed = time < cfg.headStart ? 0 : cfg.lavaSpeed + time * cfg.speedUp;
+  const speed = (time < cfg.headStart ? 0 : cfg.lavaSpeed + time * cfg.speedUp) * lavaBoost;
+  controls.jumpSpeed = 9 * jumpBoost;
   lavaTop += speed * dt;
   lava.position[1] = lavaTop - 5;
   lavaGlow.position[1] = lavaTop + 0.05;

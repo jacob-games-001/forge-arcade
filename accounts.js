@@ -11,7 +11,7 @@
   const USERNAME = /^(?=.*[A-Za-z0-9])[A-Za-z0-9_.\/!?@#$&*+=~^-]{3,20}$/;
   const BANNED = ['admin', 'moderator', 'forgeengine', 'forge_engine', 'official', 'staff', 'support'];
   const FREE_ITEMS = ['avatar-flame', 'theme-ember', 'paint-red'];
-  const FREE_EQUIPPED = { avatar: 'avatar-flame', theme: 'theme-ember', 'pixel-highway-paint': 'paint-red' };
+  const FREE_EQUIPPED = { avatar: 'avatar-flame', theme: 'theme-ember', 'pixel-highway-paint': 'paint-red', ...((window.ForgeAvatar && window.ForgeAvatar.DEFAULT_LOOK) || {}) };
   const DAILY_CAP = 10;
   const listeners = [];
   let profile = null;
@@ -52,7 +52,10 @@
       const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 120000 }, base, 256);
       return hex(bits);
     }
-    const load = () => { profile = store.current && store.users[store.current] ? store.users[store.current].profile : null; };
+    const load = () => {
+      profile = store.current && store.users[store.current] ? store.users[store.current].profile : null;
+      if (profile) { for (const [slot, id] of Object.entries(FREE_EQUIPPED)) if (!profile.equipped[slot]) profile.equipped[slot] = id; profile.boosts = profile.boosts || {}; }
+    };
     load();
     const mine = () => store.users[store.current];
     const touch = () => { mine().profile.updated_at = new Date().toISOString(); save(); load(); emit(); };
@@ -112,15 +115,28 @@
       },
       async buy(item) {
         const p = mine().profile, it = (window.ForgeBucks ? window.ForgeBucks.SHOP : []).find((i) => i.id === item);
-        if (!it || p.owned.includes(item) || p.forgebucks < it.price) return false;
+        if (!it || p.forgebucks < it.price) return false;
+        if (it.slot === 'boost') {   // boosts: buy more uses any time
+          p.forgebucks -= it.price; p.boosts = p.boosts || {}; p.boosts[item] = (p.boosts[item] || 0) + (it.uses || 1);
+          touch();
+          return true;
+        }
+        if (p.owned.includes(item) || it.price === 0) return false;
         p.forgebucks -= it.price; p.owned.push(item); p.equipped[it.slot] = item;
         touch();
         return true;
       },
       async equip(item) {
         const p = mine().profile, it = (window.ForgeBucks ? window.ForgeBucks.SHOP : []).find((i) => i.id === item);
-        if (!it || !p.owned.includes(item)) return false;
+        if (!it || it.slot === 'boost' || (!p.owned.includes(item) && it.price !== 0)) return false;
         p.equipped[it.slot] = item;
+        touch();
+        return true;
+      },
+      async useBoost(item) {
+        const p = mine().profile;
+        if (!p.boosts || !(p.boosts[item] > 0)) return false;
+        p.boosts[item]--;
         touch();
         return true;
       },
@@ -231,6 +247,7 @@
       async earn(amount) { return (await rpc('earn_forgebucks', { amount })) || 0; },
       async buy(item) { return !!(await rpc('buy_item', { item })); },
       async equip(item) { return !!(await rpc('equip_item', { item })); },
+      async useBoost(item) { return !!(await rpc('use_boost', { item })); },
       makeCode: null,
       useCode: null,
     };

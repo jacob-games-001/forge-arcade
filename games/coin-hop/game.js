@@ -71,12 +71,15 @@ block(-4, 5, -6, 3, 3, [0.4, 0.6, 0.95]);   coin(-4, 6.2, -6);
 // 4. THE PLAYER — a ready-made first-person player from Forge Engine
 // ---------------------------------------------------------------------
 const player = scene.spawn({ position: [0, 1, 2] });
-player.add(new Forge.FirstPersonController(engine.input, {
+const controls = player.add(new Forge.FirstPersonController(engine.input, {
   speed: 6.5,       // walking speed
   jumpSpeed: 9,     // how high you jump
   onJump: () => Audio.tone({ freq: 300, to: 600, duration: 0.12, type: 'triangle', volume: 0.6 }),
   onFall: () => Audio.tone({ freq: 400, to: 90, duration: 0.4, volume: 0.4 }),
 }));
+
+// Boost from the Forge Arcade shop (Solo only)
+Forge.Arcade.onItems((items) => { if (items.activeBoost === 'boost-super-jump' && !Forge.Multiplayer.active) controls.jumpSpeed = 11.7; });
 
 // ---------------------------------------------------------------------
 // 5. THE RULES — runs 60 times every second
