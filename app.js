@@ -1,32 +1,167 @@
-// Forge Arcade as an app: registers the service worker and powers the "Get the app" section.
+// Forge Arcade as an app: registers the service worker and powers the Install buttons.
+// Chrome/Edge: Install opens the browser's real install prompt.
+// Safari/iPhone/iPad: websites can't install themselves, so Install shows the exact steps.
 (() => {
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
-  const box = document.getElementById('app-band');
-  if (!box) return;
-  const btn = document.getElementById('app-install'), how = document.getElementById('app-how');
   const ua = navigator.userAgent;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  if (standalone) { box.hidden = true; return; }   // already using the app
-  const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes('Mac') && navigator.maxTouchPoints > 1);
-  const safari = /Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua);
-  if (ios) how.textContent = 'On iPhone or iPad: tap the Share button, then "Add to Home Screen".';
-  else if (safari) how.textContent = 'In Safari on a Mac: open the File menu and choose "Add to Dock".';
-  else how.textContent = 'In Chrome or Edge: click the install icon at the right of the address bar, or open the browser menu and choose "Install Forge Arcade".';
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const firefox = /Firefox/.test(ua);
+  const chromium = /Chrome|Chromium|Edg\//.test(ua);
+  const safari = !ios && !firefox && !chromium;   // Safari on a Mac (or another WebKit browser)
   let promptEvent = null;
-  addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    promptEvent = e;
-    btn.hidden = false;
-    how.textContent = 'Install it to get Forge Arcade in its own window, with its own icon.';
+
+  const SHARE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v11M8 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 11H5v9h14v-9h-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const INSTALL_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6M9 10l3 3 3-3M8 21h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const DOTS = '<b>⋮</b>';
+  const chromeSteps = (where) => [
+    `Open this page in <b>Chrome</b>${where ? ' ' + where : ''}.`,
+    `Click the install icon ${INSTALL_ICON} at the right of the address bar.`,
+    `Or open the ${DOTS} menu → <b>Cast, save, and share</b> → <b>Install page as app</b>.`,
+    'Click <b>Install</b>.',
+  ];
+  const edgeSteps = [
+    'Open this page in <b>Microsoft Edge</b>.',
+    'Click the <b>App available</b> icon in the address bar, or open the <b>⋯</b> menu → <b>Apps</b> → <b>Install this site as an app</b>.',
+    'Click <b>Install</b>.',
+  ];
+  // Every device, and the browsers that can install Forge Arcade on it
+  const GUIDES = [
+    { id: 'ios', name: 'iPhone & iPad', note: 'Games show touch controls on screen, and you can also connect a game controller.', browsers: [
+      { name: 'Safari', steps: [`Tap the Share button ${SHARE} (at the bottom on iPhone, at the top on iPad).`, 'Scroll down and tap <b>Add to Home Screen</b>.', 'Make sure <b>Open as Web App</b> is on (if you see it), then tap <b>Add</b>.'] },
+      { name: 'Chrome', steps: [`Tap the Share button ${SHARE} in the address bar.`, 'Tap <b>Add to Home Screen</b>, then <b>Add</b>.'] },
+    ] },
+    { id: 'mac', name: 'Mac', browsers: [
+      { name: 'Safari', steps: [`Click the Share button ${SHARE} at the top right of Safari, or open the <b>File</b> menu at the very top of your screen.`, 'Click <b>Add to Dock…</b>', 'Click <b>Add</b>. Forge Arcade appears in your Dock and Launchpad.'] },
+      { name: 'Chrome', steps: chromeSteps() },
+      { name: 'Edge', steps: edgeSteps },
+    ] },
+    { id: 'windows', name: 'Windows', browsers: [
+      { name: 'Edge', steps: edgeSteps.concat('Forge Arcade appears in your Start menu. Right-click it to pin it to the taskbar.') },
+      { name: 'Chrome', steps: chromeSteps().concat('Forge Arcade appears in your Start menu.') },
+    ] },
+    { id: 'chromeos', name: 'Chromebook', browsers: [
+      { name: 'Chrome', steps: chromeSteps().concat('Forge Arcade appears in your Launcher. Right-click it to pin it to the shelf.') },
+    ] },
+    { id: 'android', name: 'Android', note: 'Games show touch controls on screen, and you can also connect a game controller.', browsers: [
+      { name: 'Chrome', steps: [`Tap the ${DOTS} menu at the top right.`, 'Tap <b>Add to Home screen</b>, then <b>Install</b>.'] },
+      { name: 'Samsung Internet', steps: ['Tap the <b>☰</b> menu at the bottom right.', 'Tap <b>Add page to</b> → <b>Home screen</b>, then <b>Add</b>.'] },
+      { name: 'Firefox', steps: [`Tap the ${DOTS} menu.`, 'Tap <b>Add app to Home screen</b> (or <b>Install</b>), then <b>Add</b>.'] },
+    ] },
+    { id: 'linux', name: 'Linux', browsers: [
+      { name: 'Chrome or Chromium', steps: chromeSteps().concat('Forge Arcade appears in your apps menu.') },
+      { name: 'Edge', steps: edgeSteps },
+    ] },
+    { id: 'steamdeck', name: 'Steam Deck', browsers: [
+      { name: 'Chrome (Desktop Mode)', steps: ['Hold the power button and choose <b>Switch to Desktop</b>.', 'Install <b>Google Chrome</b> from the Discover store if you don\'t have it.', 'Open this page in Chrome and click the install icon in the address bar, then <b>Install</b>.', 'Tip: in Steam, choose <b>Add a Non-Steam Game</b> and pick Forge Arcade to play it from Gaming Mode.'] },
+    ] },
+  ];
+  const FIREFOX_NOTE = 'Firefox on computers can\'t install website apps. Use Safari, Chrome or Edge instead.';
+  function detect() {
+    if (ios) return 'ios';
+    if (/Android/.test(ua)) return 'android';
+    if (/CrOS/.test(ua)) return 'chromeos';
+    if (/Windows/.test(ua)) return 'windows';
+    if (/Macintosh/.test(ua)) return 'mac';
+    if (/Linux/.test(ua)) return 'linux';
+    return 'windows';
+  }
+  // Which browser to list first on this device
+  function browserFirst(guide) {
+    const mine = /SamsungBrowser/.test(ua) ? 'Samsung' : /Edg\//.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS|Chromium/.test(ua) ? 'Chrom' : 'Safari';
+    return guide.browsers.slice().sort((a, b) => (b.name.startsWith(mine) ? 1 : 0) - (a.name.startsWith(mine) ? 1 : 0));
+  }
+
+  // The install guide: a menu of devices with the steps for each
+  let dlg = null;
+  function showSteps(deviceId) {
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'install-dlg';
+      dlg.setAttribute('aria-labelledby', 'install-title');
+      dlg.innerHTML = `<div class="install-head"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><h2 id="install-title">Install Forge Arcade</h2><p>Choose your device</p></div></div>
+        <div class="install-now" hidden><button class="btn" type="button" id="install-now">Install now</button><span>One click in this browser</span></div>
+        <div class="os-tabs" role="tablist" aria-label="Devices"></div>
+        <div class="os-panel" role="tabpanel" tabindex="0"></div>
+        <form method="dialog"><button class="btn ghost" type="submit">Close</button></form>`;
+      document.body.append(dlg);
+      dlg.querySelector('#install-now').addEventListener('click', () => { dlg.close(); install(); });
+      const tabs = dlg.querySelector('.os-tabs');
+      tabs.innerHTML = GUIDES.map((g) => `<button type="button" role="tab" data-os="${g.id}">${g.name}</button>`).join('');
+      tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-os]'); if (b) pick(b.dataset.os); });
+      tabs.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const list = [...tabs.children], i = list.indexOf(document.activeElement);
+        const next = list[(i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
+        next.focus(); pick(next.dataset.os); e.preventDefault();
+      });
+    }
+    function pick(id) {
+      const g = GUIDES.find((x) => x.id === id) || GUIDES[0];
+      dlg.querySelectorAll('[data-os]').forEach((b) => { b.setAttribute('aria-selected', String(b.dataset.os === g.id)); b.tabIndex = b.dataset.os === g.id ? 0 : -1; });
+      const firefoxDesktop = /Firefox/.test(ua) && !/Android/.test(ua) && g.id === detect() && g.id !== 'ios' && g.id !== 'android';
+      dlg.querySelector('.os-panel').innerHTML =
+        (firefoxDesktop ? `<p class="os-note warn">${FIREFOX_NOTE}</p>` : '') +
+        browserFirst(g).map((b) => `<h3>${b.name}</h3><ol>${b.steps.map((t) => `<li>${t}</li>`).join('')}</ol>`).join('') +
+        (g.note ? `<p class="os-note">${g.note}</p>` : '');
+    }
+    dlg.querySelector('.install-now').hidden = !promptEvent;
+    pick(deviceId || detect());
+    dlg.showModal();
+    const sel = dlg.querySelector('[aria-selected="true"]');
+    if (sel) sel.focus();
+  }
+
+  async function install() {
+    if (promptEvent) {
+      promptEvent.prompt();
+      await promptEvent.userChoice.catch(() => {});
+      promptEvent = null;
+      return;
+    }
+    showSteps();
+  }
+
+  // Install buttons: one in the top menu of every page, one in the homepage section
+  const buttons = [];
+  function addHeaderButton() {
+    const nav = document.querySelector('header nav');
+    if (!nav || document.getElementById('install-btn')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'install-btn';
+    b.className = 'install-btn';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Install</span>';
+    b.addEventListener('click', install);
+    const gh = [...nav.querySelectorAll('a')].find((x) => x.textContent === 'GitHub');
+    nav.insertBefore(b, gh || null);   // in the menu, just before GitHub
+    buttons.push(b);
+  }
+  const band = document.getElementById('app-band');
+  const bandBtn = document.getElementById('app-install');
+  function setup() {
+    const foot = document.querySelector('footer .wrap span:last-child');
+    if (foot && !document.getElementById('install-help')) {
+      const a = document.createElement('a');
+      a.href = '#'; a.id = 'install-help'; a.textContent = 'Install the app';
+      a.addEventListener('click', (e) => { e.preventDefault(); showSteps(); });
+      foot.append(' · ', a);
+    }
+    if (standalone) { if (band) band.hidden = true; return; }   // already the app: no Install buttons
+    addHeaderButton();
+    if (bandBtn) { bandBtn.hidden = false; bandBtn.textContent = 'Install app'; bandBtn.addEventListener('click', install); buttons.push(bandBtn); }
+    const how = document.getElementById('app-how');
+    if (how) how.textContent = 'Get Forge Arcade in its own window, with its own icon. Click Install.';
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup); else setup();
+
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptEvent = e; });
+  addEventListener('appinstalled', () => {
+    buttons.forEach((b) => { b.hidden = true; });
+    const how = document.getElementById('app-how');
+    if (how) how.textContent = 'Installed! Open Forge Arcade from your apps.';
   });
-  btn.addEventListener('click', async () => {
-    if (!promptEvent) return;
-    promptEvent.prompt();
-    await promptEvent.userChoice.catch(() => {});
-    promptEvent = null;
-    btn.hidden = true;
-  });
-  addEventListener('appinstalled', () => { how.textContent = 'Installed! Open Forge Arcade from your apps.'; btn.hidden = true; });
+  window.ForgeApp = { install, showSteps, GUIDES, detect };   // for testing
 })();

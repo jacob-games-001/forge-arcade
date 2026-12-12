@@ -588,16 +588,36 @@
   // ===================================================================
   // Input
   // ===================================================================
+  // Keyboard + mouse, game controllers, and on-screen touch controls all feed the same
+  // key codes, so a game written for the keyboard works everywhere.
+  const PAD_BUTTONS = {
+    0: ['Space'],                    // A / Cross: jump, confirm
+    1: ['KeyE'],                     // B / Circle
+    2: ['ShiftLeft'],                // X / Square: sprint
+    3: ['KeyM'],                     // Y / Triangle: map
+    4: ['KeyQ'], 5: ['KeyE'],        // shoulder buttons
+    6: ['KeyS', 'ArrowDown'],        // left trigger: brake / back
+    7: ['KeyW', 'ArrowUp'],          // right trigger: gas / forward
+    9: ['Escape'],                   // Start / Options: pause
+    12: ['ArrowUp'], 13: ['ArrowDown'], 14: ['ArrowLeft'], 15: ['ArrowRight'],   // D-pad
+  };
+  const STICK_DEAD = 0.25;
+
   class Input {
     constructor(canvas) {
       this.canvas = canvas;
-      this.down = new Set();
-      this.pressed = new Set();
+      this.down = new Set();         // keyboard keys held
+      this.pressed = new Set();      // keys that went down this tick (any device)
+      this.padKeys = new Set();      // keys held on a game controller
+      this.touchKeys = new Set();    // keys held with on-screen touch controls
       this.mouseDX = 0;
       this.mouseDY = 0;
       this.mouseButtons = new Set();
       this.mousePressed = new Set();
       this.locked = false;
+      this.gamepad = null;           // the connected controller, if any
+      this.touch = null;             // on-screen touch controls, if shown
+      this._padPrev = new Set();
       addEventListener('keydown', (e) => {
         if (!this.down.has(e.code)) this.pressed.add(e.code);
         this.down.add(e.code);
@@ -619,13 +639,16 @@
       document.addEventListener('pointerlockchange', () => {
         this.locked = document.pointerLockElement === canvas;
       });
+      // Show touch controls automatically on touch screens (or add ?touch to the address to test)
+      const touchScreen = (global.matchMedia && global.matchMedia('(pointer: coarse)').matches) || /[?&]touch\b/.test(global.location ? global.location.search : '');
+      if (touchScreen) this.setTouchControls({ stick: 'move', look: true, buttons: [{ label: 'Jump', key: 'Space' }, { label: 'Sprint', key: 'ShiftLeft' }] });
     }
-    isDown(code) { return this.down.has(code); }
+    isDown(code) { return this.down.has(code) || this.padKeys.has(code) || this.touchKeys.has(code); }
     wasPressed(code) { return this.pressed.has(code); }
     wasClicked(button = 0) { return this.mousePressed.has(button); }
     // -1..1 along an axis from two keys sets, e.g. axis(['KeyA'], ['KeyD'])
     axis(neg, pos) {
-      return (pos.some((k) => this.down.has(k)) ? 1 : 0) - (neg.some((k) => this.down.has(k)) ? 1 : 0);
+      return (pos.some((k) => this.isDown(k)) ? 1 : 0) - (neg.some((k) => this.isDown(k)) ? 1 : 0);
     }
     consumeMouse() {
       const d = [this.mouseDX, this.mouseDY];
@@ -633,7 +656,7 @@
       return d;
     }
     lockPointer() {
-      if (this.locked || !this.canvas.requestPointerLock) return;
+      if (this.locked || this.touch || !this.canvas.requestPointerLock) return;
       try {
         const p = this.canvas.requestPointerLock();
         if (p && p.catch) p.catch(() => {}); // refused (e.g. sandboxed page): drag-to-look still works
@@ -642,6 +665,193 @@
     endFrame() {
       this.pressed.clear();
       this.mousePressed.clear();
+    }
+
+    // ---- Game controllers (called by the engine every frame) ----
+    pollGamepad(dt) {
+      const pads = global.navigator && global.navigator.getGamepads ? Array.from(global.navigator.getGamepads()).filter(Boolean) : [];
+      const gp = pads[0] || null;
+      this.gamepad = gp;
+      const now = new Set();
+      if (gp) {
+        const ax = (i) => (gp.axes && Math.abs(gp.axes[i]) > STICK_DEAD ? gp.axes[i] : 0);
+        const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
+        if (ly < 0) now.add('KeyW').add('ArrowUp');
+        if (ly > 0) now.add('KeyS').add('ArrowDown');
+        if (lx < 0) now.add('KeyA').add('ArrowLeft');
+        if (lx > 0) now.add('KeyD').add('ArrowRight');
+        this.mouseDX += rx * 900 * dt;   // right stick looks around
+        this.mouseDY += ry * 700 * dt;
+        (gp.buttons || []).forEach((b, i) => { if (b && (b.pressed || b.value > 0.5) && PAD_BUTTONS[i]) PAD_BUTTONS[i].forEach((k) => now.add(k)); });
+      }
+      for (const k of now) if (!this.padKeys.has(k) && !this.down.has(k)) this.pressed.add(k);
+      // Menus: D-pad moves between buttons on the start screen, A presses them, Start resumes
+      const edge = (k) => now.has(k) && !this._padPrev.has(k);
+      const menu = this._menu();
+      if (menu) {
+        if (edge('ArrowLeft') || edge('ArrowUp')) this._moveFocus(menu, -1);
+        if (edge('ArrowRight') || edge('ArrowDown')) this._moveFocus(menu, 1);
+        if (edge('Space') || edge('Escape')) {
+          const active = global.document.activeElement;
+          if (active && menu.contains(active) && active.tagName === 'BUTTON') active.click();
+          else if (this._menuButtons(menu).length) this._moveFocus(menu, 0);
+          else menu.click();
+        }
+      } else if (edge('Escape')) this._tapKey('Escape');   // Start pauses the game like the Esc key
+      
+      this._padPrev = now;
+      this.padKeys = now;
+    }
+    // Send a real key press, for games that listen for keys themselves (like Esc to pause)
+    _tapKey(code) {
+      const opts = { code, key: code, bubbles: true };
+      global.dispatchEvent(new global.KeyboardEvent('keydown', opts));
+      global.dispatchEvent(new global.KeyboardEvent('keyup', opts));
+    }
+    _menu() {
+      const o = global.document && global.document.getElementById('overlay');
+      if (!o || o.hidden) return null;
+      const st = global.getComputedStyle ? global.getComputedStyle(o) : null;
+      return st && st.display === 'none' ? null : o;
+    }
+    _menuButtons(menu) {
+      return Array.from(menu.querySelectorAll('button')).filter((b) => b.offsetParent !== null && !b.disabled);
+    }
+    _moveFocus(menu, step) {
+      const list = this._menuButtons(menu);
+      if (!list.length) return;
+      const i = list.indexOf(global.document.activeElement);
+      const next = list[i < 0 ? 0 : (i + step + list.length) % list.length];
+      next.focus();
+    }
+
+    // ---- On-screen touch controls ----
+    // layout: { stick: 'move' | 'horizontal' | false, look: true/false,
+    //           left: [{ label, key }], buttons: [{ label, key }] }
+    // Buttons hold their key down while touched. Use key 'Click' for a tap that counts as a mouse click.
+    setTouchControls(layout) {
+      if (this.touch) { this.touch.root.remove(); this.touch = null; }
+      if (global.document && global.document.body) global.document.body.classList.remove('forge-touch-on');
+      this.touchKeys.clear();
+      if (!layout || !global.document) return;
+      const doc = global.document;
+      if (!doc.getElementById('forge-touch-style')) {
+        const css = doc.createElement('style');
+        css.id = 'forge-touch-style';
+        css.textContent = `
+          .forge-touch { position: fixed; inset: 0; z-index: 5; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+          .forge-touch > * { pointer-events: auto; touch-action: none; }
+          .forge-touch .look { position: absolute; top: 0; bottom: 0; right: 0; width: 55%; }
+          .forge-touch .stick { position: absolute; left: 28px; bottom: 28px; width: 132px; height: 132px; border-radius: 50%; background: #ffffff1f; border: 2px solid #ffffff55; }
+          .forge-touch .stick.h { height: 84px; border-radius: 42px; width: 170px; }
+          .forge-touch .knob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: #ffffffcc; box-shadow: 0 2px 8px #0006; }
+          .forge-touch .pad { position: absolute; bottom: 24px; display: flex; gap: 14px; align-items: flex-end; }
+          .forge-touch .pad.r { right: 24px; flex-direction: row-reverse; }
+          .forge-touch .pad.l { left: 24px; }
+          .forge-touch .tb { min-width: 76px; height: 76px; padding: 0 14px; border-radius: 38px; border: 2px solid #ffffff88; background: #00000055; color: #fff;
+                             font: 800 17px system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
+          .forge-touch .tb.on { background: #ffffff55; transform: scale(.94); }
+          .forge-touch .pause { position: absolute; top: 12px; right: 50%; transform: translateX(50%); width: 52px; height: 52px; border-radius: 50%;
+                                border: 2px solid #ffffff88; background: #00000055; color: #fff; font: 800 18px system-ui, sans-serif; }`;
+        doc.head.appendChild(css);
+      }
+      const root = doc.createElement('div');
+      root.className = 'forge-touch';
+      const hold = (el, key) => {
+        const on = (e) => {
+          e.preventDefault();
+          el.classList.add('on');
+          if (key === 'Click') { this.mousePressed.add(0); return; }
+          if (!this.touchKeys.has(key)) this.pressed.add(key);
+          this.touchKeys.add(key);
+        };
+        const off = () => { el.classList.remove('on'); this.touchKeys.delete(key); };
+        el.addEventListener('pointerdown', on);
+        el.addEventListener('pointerup', off);
+        el.addEventListener('pointercancel', off);
+        el.addEventListener('pointerleave', off);
+      };
+      if (layout.look) {
+        const look = doc.createElement('div');
+        look.className = 'look';
+        let last = null;
+        look.addEventListener('pointerdown', (e) => { last = [e.clientX, e.clientY]; look.setPointerCapture && look.setPointerCapture(e.pointerId); });
+        look.addEventListener('pointermove', (e) => {
+          if (!last) return;
+          this.mouseDX += (e.clientX - last[0]) * 1.6;
+          this.mouseDY += (e.clientY - last[1]) * 1.6;
+          last = [e.clientX, e.clientY];
+        });
+        const end = () => { last = null; };
+        look.addEventListener('pointerup', end);
+        look.addEventListener('pointercancel', end);
+        root.appendChild(look);
+      }
+      if (layout.stick) {
+        const horizontal = layout.stick === 'horizontal';
+        const base = doc.createElement('div');
+        base.className = 'stick' + (horizontal ? ' h' : '');
+        const knob = doc.createElement('div');
+        knob.className = 'knob';
+        base.appendChild(knob);
+        const R = horizontal ? 55 : 46;
+        const keysFor = (x, y) => {
+          const k = [];
+          if (x < -0.35) k.push('KeyA', 'ArrowLeft');
+          if (x > 0.35) k.push('KeyD', 'ArrowRight');
+          if (!horizontal && y < -0.35) k.push('KeyW', 'ArrowUp');
+          if (!horizontal && y > 0.35) k.push('KeyS', 'ArrowDown');
+          return k;
+        };
+        let held = [];
+        const move = (e) => {
+          const r = base.getBoundingClientRect();
+          let x = (e.clientX - (r.left + r.width / 2)) / R, y = horizontal ? 0 : (e.clientY - (r.top + r.height / 2)) / R;
+          const len = Math.hypot(x, y);
+          if (len > 1) { x /= len; y /= len; }
+          knob.style.transform = `translate(${x * R}px, ${y * R}px)`;
+          const want = keysFor(x, y);
+          held.filter((k) => !want.includes(k)).forEach((k) => this.touchKeys.delete(k));
+          want.filter((k) => !held.includes(k)).forEach((k) => { if (!this.touchKeys.has(k)) this.pressed.add(k); this.touchKeys.add(k); });
+          held = want;
+        };
+        const release = () => { held.forEach((k) => this.touchKeys.delete(k)); held = []; knob.style.transform = ''; };
+        base.addEventListener('pointerdown', (e) => { e.preventDefault(); base.setPointerCapture && base.setPointerCapture(e.pointerId); move(e); });
+        base.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') move(e); });
+        base.addEventListener('pointerup', release);
+        base.addEventListener('pointercancel', release);
+        root.appendChild(base);
+      }
+      for (const [side, list] of [['l', layout.left], ['r', layout.buttons]]) {
+        if (!list || !list.length) continue;
+        const pad = doc.createElement('div');
+        pad.className = 'pad ' + side;
+        for (const b of list) {
+          const el = doc.createElement('button');
+          el.type = 'button';
+          el.className = 'tb';
+          el.textContent = b.label;
+          hold(el, b.key);
+          pad.appendChild(el);
+        }
+        root.appendChild(pad);
+      }
+      if (layout.pause !== false) {
+        const pause = doc.createElement('button');
+        pause.type = 'button';
+        pause.className = 'pause';
+        pause.setAttribute('aria-label', 'Pause');
+        pause.textContent = 'II';
+        pause.addEventListener('pointerdown', (e) => { e.preventDefault(); this._tapKey('Escape'); });
+        root.appendChild(pause);
+      }
+      (doc.body || doc.documentElement).appendChild(root);
+      if (doc.body) doc.body.classList.add('forge-touch-on');   // lets games move their HUD out of the way
+      this.touch = { root, layout };
+    }
+    // Hide touch controls while the start/pause screen (#overlay) is showing
+    updateTouch() {
+      if (this.touch) this.touch.root.style.display = this._menu() ? 'none' : '';
     }
   }
 
@@ -716,6 +926,8 @@
           this._frames = 0;
           this._fpsTimer = 0;
         }
+        this.input.pollGamepad(elapsed);
+        this.input.updateTouch();
         if (!this.paused) {
           this._acc += elapsed * this.timeScale;
           let steps = 0;
@@ -887,7 +1099,7 @@
     });
   }
 
-  const VERSION = '0.4.0';
+  const VERSION = '0.5.0';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

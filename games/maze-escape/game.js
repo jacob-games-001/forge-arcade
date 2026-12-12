@@ -2,6 +2,8 @@
 const engine = new Forge.Engine(document.getElementById('view'));
 const scene = engine.scene;
 const { Mesh, Physics, Audio, Component } = Forge;
+// Touch screens: joystick to walk, swipe to look, plus Sprint and Map buttons
+if (engine.input.touch) engine.input.setTouchControls({ stick: 'move', look: true, buttons: [{ label: 'Sprint', key: 'ShiftLeft' }, { label: 'Map', key: 'KeyM' }] });
 
 // ---- Difficulty modes ----
 const MODES = {

@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.4.0)
+# Forge Engine API reference (v0.5.0)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -176,6 +176,39 @@ Key names are [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/
 | `consumeMouse()` | `[dx, dy]` mouse movement since the last call (while the pointer is locked) |
 | `lockPointer()` | Capture the mouse for FPS controls; call it from a click |
 | `locked` | Whether the pointer is captured |
+
+### Controllers
+
+Game controllers (Xbox, PlayStation, Switch Pro, Steam Deck) work automatically and press the same key names, so keyboard games need no changes:
+
+| Controller | Acts like |
+|---|---|
+| Left stick | `KeyW` `KeyA` `KeyS` `KeyD` and the arrow keys |
+| Right stick | Mouse movement (look around) |
+| A / Cross | `Space` |
+| X / Square | `ShiftLeft` |
+| Y / Triangle | `KeyM` |
+| Right / left trigger | `KeyW` + `ArrowUp` / `KeyS` + `ArrowDown` |
+| D-pad | Arrow keys |
+| Start | `Escape` (pause) |
+
+On a start screen with the id `overlay`, the D-pad moves between its buttons and A presses them.
+
+### Touch controls
+
+On touch screens, Forge shows on-screen controls automatically: a joystick, swipe-to-look, **Jump** and **Sprint** buttons, and a pause button. They hide while `#overlay` is showing. Change them for your game:
+
+```js
+if (engine.input.touch) engine.input.setTouchControls({
+  stick: 'move',          // 'move' (4 directions), 'horizontal', or false
+  look: true,             // swipe on the right side to look around
+  left: [],               // extra buttons on the left: { label, key }
+  buttons: [{ label: 'Jump', key: 'Space' }],   // buttons on the right; key 'Click' acts like a mouse click
+  pause: true,            // show the pause button (sends Escape)
+});
+```
+
+Add `?touch` to the end of your game's address to see touch controls on a computer. While they're showing, the page body has the class `forge-touch-on`, so you can move your HUD out of the way.
 
 ## Audio
 

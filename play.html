@@ -36,6 +36,7 @@
   <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a></span>
 </div></footer>
 <script src="forgebucks.js"></script>
+<script src="intro.js"></script>
 <script src="games.js"></script>
 <script>
 {
@@ -53,6 +54,12 @@
   });
   // Send the game the player's equipped shop items (e.g. car paint) once it has loaded
   frame.addEventListener('load', () => { if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'forgebucks:items', items: window.ForgeBucks.gameItems() }, '*'); });
+  // Loading screen while a game opens. Coming from the arcade's intro it's quick and silent.
+  function loading(g, ready) {
+    let launched = false;
+    try { launched = sessionStorage.getItem('forge-launch') === '1'; sessionStorage.removeItem('forge-launch'); } catch (e) { /* ignore */ }
+    ForgeIntro.show({ label: `Loading ${g.title}…`, sound: false, minTime: launched ? 500 : 1400, until: ready });
+  }
   function load() {
     const id = decodeURIComponent(location.hash.slice(1));
     const g = games.find((x) => x.id === id) || games[0];
@@ -67,6 +74,7 @@
       frame.removeAttribute('src');
       vid.hidden = false;
       vid.poster = 'videos/' + encodeURIComponent(g.id) + '/' + encodeURIComponent(g.cover || 'cover.jpg');
+      loading(g, new Promise((r) => { vid.addEventListener('loadeddata', r, { once: true }); setTimeout(r, 5000); }));
       vid.src = 'videos/' + encodeURIComponent(g.id) + '/video.mp4';
       document.getElementById('more').textContent = 'Back to games';
       return;
@@ -77,6 +85,7 @@
     frame.hidden = false;
     // Each game runs sandboxed: it can't touch the arcade, other games, or players' data.
     current = g.id;
+    loading(g, new Promise((r) => { frame.addEventListener('load', r, { once: true }); setTimeout(r, 8000); }));
     frame.src = 'games/' + encodeURIComponent(g.id) + '/index.html';
     frame.focus();
   }

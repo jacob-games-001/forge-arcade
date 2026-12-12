@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+- Game controller support (Xbox, PlayStation, Switch Pro, Steam Deck), including menus
+- Automatic on-screen touch controls, customisable with `input.setTouchControls()`
+
 ## 0.4.0
 - `Forge.Arcade.earn(amount)`: reward players with ForgeBucks on Forge Arcade
 - `Forge.Arcade.onItems(fn)`: receive the player's equipped ForgeBucks Shop items

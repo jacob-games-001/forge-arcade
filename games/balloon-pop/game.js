@@ -3,6 +3,8 @@ const engine = new Forge.Engine(document.getElementById('view'));
 const scene = engine.scene;
 const input = engine.input;
 const { Mesh, Physics, Audio, Component, Vec3 } = Forge;
+// Touch screens: swipe to aim, tap Pop to fire
+if (input.touch) input.setTouchControls({ stick: false, look: true, buttons: [{ label: 'Pop', key: 'Space' }] });
 
 scene.fogColor = [0.36, 0.25, 0.5];
 scene.fogDensity = 0.018;

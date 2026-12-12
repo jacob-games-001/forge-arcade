@@ -163,3 +163,35 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 .app-band img { width: 72px; height: 72px; border-radius: 18px; box-shadow: 0 6px 18px #0008; }
 .app-band h2 { margin: 0; font-size: 24px; } .app-band p { margin: 4px 0 0; color: var(--soft); max-width: 60ch; }
 .app-band .btn { margin-left: auto; }
+
+/* Install button + steps */
+/* Looks exactly like the other menu items */
+.install-btn { display: inline-flex; align-items: center; gap: 6px; background: transparent; color: var(--soft); border: 0; border-radius: 8px;
+               font: 500 16px Rubik, sans-serif; padding: 10px 14px; cursor: pointer; }
+.install-btn:hover { color: var(--ink); background: var(--panel); }
+.install-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#install-dlg { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--ink); padding: 24px; max-width: 620px; width: calc(100% - 32px); max-height: calc(100vh - 40px); }
+#install-dlg::backdrop { background: #0009; }
+#install-dlg .install-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+#install-dlg img { border-radius: 14px; }
+#install-dlg h2 { margin: 0; font-size: 22px; }
+#install-dlg ol { margin: 12px 0 18px; padding-left: 22px; display: grid; gap: 12px; line-height: 1.45; }
+#install-dlg ol svg { vertical-align: -5px; color: var(--gold); }
+#install-dlg small { color: var(--soft); }
+
+#install-dlg .install-head p { margin: 2px 0 0; color: var(--soft); }
+.install-now { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #0e0c1f; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 12px 0 4px; }
+.install-now[hidden] { display: none; }
+.install-now span { color: var(--soft); font-size: 14px; }
+.os-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 6px; }
+.os-tabs button { font: 600 14px Rubik, sans-serif; color: var(--soft); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; min-height: 38px; cursor: pointer; }
+.os-tabs button:hover { color: var(--ink); border-color: var(--soft); }
+.os-tabs button[aria-selected="true"] { color: #1a0d05; background: var(--ember); border-color: var(--ember); }
+.os-tabs button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.os-panel { min-height: 160px; }
+.os-panel h3 { margin: 16px 0 6px; font-size: 17px; color: var(--gold); }
+.os-panel ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
+.os-panel svg { vertical-align: -5px; color: var(--gold); }
+.os-note { color: var(--soft); font-size: 14px; margin: 14px 0 0; }
+.os-note.warn { color: #ffb4a8; margin: 6px 0 0; }
+#install-dlg form { margin-top: 18px; }

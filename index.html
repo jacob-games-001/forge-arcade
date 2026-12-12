@@ -58,6 +58,7 @@
   <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a></span>
 </div></footer>
 <script src="forgebucks.js"></script>
+<script src="intro.js"></script>
 <script src="games.js"></script>
 <script>
 {
@@ -89,6 +90,23 @@
   };
   FB.onChange(draw);
   draw();
+}
+</script>
+<script>
+{
+  // Loading screen once per visit, when Forge Arcade opens
+  let first = false;
+  try { first = !sessionStorage.getItem('forge-intro'); sessionStorage.setItem('forge-intro', '1'); } catch (e) { /* storage blocked */ }
+  if (first) ForgeIntro.show({ label: 'Loading…', until: new Promise((r) => (document.readyState === 'complete' ? r() : addEventListener('load', r))) });
+  // Clicking a game: play the intro, then open it (like picking a show)
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="play.html"]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    const title = (a.querySelector('h3, b') || {}).textContent || 'game';
+    try { sessionStorage.setItem('forge-launch', '1'); } catch (err) { /* ignore */ }
+    ForgeIntro.show({ label: `Starting ${title}…`, minTime: 2300 }).then(() => { location.href = a.href; });
+  });
 }
 </script>
 <script src="app.js"></script>

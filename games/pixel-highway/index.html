@@ -15,6 +15,7 @@
   #nitrobar { width: 180px; height: 12px; border: 3px solid #121218; background: #262b44; margin-top: 6px; margin-left: auto; }
   #nitro { height: 100%; width: 0; background: #2ce8f5; }
   #nitrolabel { font-size: 13px; color: #2ce8f5; margin-top: 4px; }
+  body.forge-touch-on #speedbox { bottom: 118px; }   /* above the touch pedals */
   #big { position: fixed; left: 0; right: 0; top: 38%; text-align: center; font-size: 72px; pointer-events: none; }
   #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
              background: #121218cc; color: #fff; padding: 20px; }
@@ -41,7 +42,7 @@
   <h1>PIXEL HIGHWAY</h1>
   <p>Weave through traffic, grab coins and nitro, and drive as far as you can. Choose a difficulty:</p>
   <div class="modes"><button class="easy" data-mode="easy" type="button">Easy<span>Light traffic, slower speeds</span></button><button class="normal" data-mode="normal" type="button">Normal<span>Busy highway</span></button><button class="hard" data-mode="hard" type="button">Hard<span>Rush hour! Cars change lanes</span></button></div>
-  <small>← → or A D steer · ↑ or W gas · ↓ or S brake · Esc pause</small>
+  <small>← → or A D steer · ↑ or W gas · ↓ or S brake · Esc pause<br>🎮 Controller: stick to steer, triggers for gas and brake · 👆 Touch: buttons on screen</small>
 </div>
 <script>
   addEventListener('error', (e) => {

@@ -4,6 +4,8 @@ const engine = new Forge.Engine(document.getElementById('view'), { pixelHeight: 
 const scene = engine.scene;
 const input = engine.input;
 const { Mesh, Physics, Audio, Component } = Forge;
+// Touch screens: steer on the left, pedals on the right
+if (input.touch) input.setTouchControls({ stick: false, look: false, left: [{ label: '◀', key: 'ArrowLeft' }, { label: '▶', key: 'ArrowRight' }], buttons: [{ label: 'Gas', key: 'ArrowUp' }, { label: 'Brake', key: 'ArrowDown' }] });
 
 // ---- Colours: written as normal hex colours, converted for the renderer ----
 const hex = (h) => [1, 3, 5].map((i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
