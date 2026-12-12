@@ -156,3 +156,10 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 .age-check { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); line-height: 1.4; }
 .age-check input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
 #agecheck .age-error { color: #ff7b6b; font-weight: 600; min-height: 1em; margin: 8px 0 0; }
+
+/* Get the app */
+.app-band { background: #0e0c1f; border-top: 1px solid var(--line); }
+.app-band .wrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding-top: 24px; padding-bottom: 24px; }
+.app-band img { width: 72px; height: 72px; border-radius: 18px; box-shadow: 0 6px 18px #0008; }
+.app-band h2 { margin: 0; font-size: 24px; } .app-band p { margin: 4px 0 0; color: var(--soft); max-width: 60ch; }
+.app-band .btn { margin-left: auto; }
