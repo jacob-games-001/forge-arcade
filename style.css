@@ -282,3 +282,6 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 .me-move summary { cursor: pointer; font-weight: 700; color: var(--gold); }
 .me-move p { color: var(--soft); }
 .me-move .btn { margin-top: 10px; }
+
+.lb-beta { font-size: 13px; vertical-align: middle; background: var(--gold); color: #1a0d05; border-radius: 999px; padding: 3px 10px; margin-left: 6px; }
+.lb-status { font-size: 14px; margin: -6px 0 12px !important; }
