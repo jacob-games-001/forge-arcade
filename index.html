@@ -3,64 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Forge Arcade</title>
-<meta name="description" content="Play free browser games made with Forge Engine, or make and post your own.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22M16%202c2%206%209%208%209%2017a9%209%200%200%201-18%200c0-5%203-7%204-11%201%203%202%204%203%205%201-4%200-8%202-11z%22%20fill%3D%22%23ff7a2f%22/%3E%3Cpath%20d%3D%22M16%2014c1%203%205%205%205%209a5%205%200%200%201-10%200c0-3%202-4%203-7%201%202%201%202%202%203%200-2-1-3%200-5z%22%20fill%3D%22%23ffd23a%22/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<title>Forge Engine</title>
+<meta name="claude:search" content="Forge Engine, a tiny open-source 3D game engine for the web browser written from scratch on WebGL2. Landing page with playable demos (Sky Orbs platformer, Hello Cube) and API documentation. MIT licensed.">
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #12182a; color: #e8ecf5; }
+  main { max-width: 720px; margin: 0 auto; padding: 64px 24px; }
+  h1 { font-size: 44px; margin: 0; } .tag { color: #9fb0d0; font-size: 18px; margin: 8px 0 36px; }
+  a.card { display: block; padding: 18px 20px; margin: 12px 0; border-radius: 10px; background: #1d2540; color: inherit; text-decoration: none; border: 1px solid #2c3760; }
+  a.card:hover { border-color: #6f8fe0; } a.card b { font-size: 18px; } a.card span { display: block; color: #9fb0d0; margin-top: 4px; }
+  code { background: #1d2540; padding: 2px 6px; border-radius: 4px; }
+</style>
 </head>
 <body>
-<header><div class="wrap">
-  <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
-  <nav><a href="index.html#games" aria-current="page">Games</a><a href="create.html">Make a game</a><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a></nav>
-</div></header>
-
-<div class="hero"><div class="wrap">
-  <div>
-    <h1>Play games made with Forge Engine</h1>
-    <p>Free 3D games that run right in your browser, with nothing to install. Every game here was built by a creator using Forge Engine, and you can make one too.</p>
-    <div class="actions">
-      <a class="btn" href="#games">Browse games</a>
-      <a class="btn ghost" href="create.html">Make a game</a>
-    </div>
-  </div>
-  <a class="feature" id="feature" href="#"></a>
-</div></div>
-
-<section id="games"><div class="wrap">
-  <h2>All games</h2>
-  <div class="grid" id="grid"></div>
-</div></section>
-
-<div class="band"><div class="wrap">
-  <div>
-    <h2>Make your own game</h2>
-    <p>Get Forge Engine free with the starter kit, build your game, and post it here for everyone to play.</p>
-  </div>
-  <a class="btn" href="create.html">Get the starter kit</a>
-</div></div>
-<footer><div class="wrap">
-  <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
-  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a></span>
-</div></footer>
-<script src="games.js"></script>
-<script>
-{
-  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-  const games = window.FORGE_GAMES || [];
-  const cover = (g) => `games/${encodeURIComponent(g.id)}/${encodeURIComponent(g.cover || 'cover.svg')}`;
-  const link = (g) => `play.html#${encodeURIComponent(g.id)}`;
-  const f = games[0];
-  if (f) {
-    const el = document.getElementById('feature');
-    el.href = link(f);
-    el.innerHTML = `<img src="${cover(f)}" alt=""><div class="cap"><div><b>${esc(f.title)}</b><span>by ${esc(f.creator)} · ${esc(f.genre)}</span></div><span class="play-badge">▶ Play</span></div>`;
-  }
-  document.getElementById('grid').innerHTML = games.map((g) => `
-    <a class="card" href="${link(g)}">
-      <img src="${cover(g)}" alt="" loading="lazy">
-      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div></div>
-    </a>`).join('');
-}
-</script>
+<main>
+  <h1>Forge Engine</h1>
+  <p class="tag">A tiny 3D game engine for the browser. One file, no libraries, no build step.</p>
+  <a class="card" href="examples/sky-orbs/index.html"><b>▶ Sky Orbs</b><span>First-person platformer demo: moving platforms, bounce pads, checkpoints, collectibles.</span></a>
+  <a class="card" href="examples/hello-cube/index.html"><b>▶ Hello Cube</b><span>The smallest Forge program, about 30 lines. Start here.</span></a>
+  <a class="card" href="docs/API.md"><b>API reference</b><span>Everything in <code>engine/forge.js</code>.</span></a>
+</main>
 </body>
 </html>
