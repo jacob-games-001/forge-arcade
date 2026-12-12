@@ -1,6 +1,6 @@
 // Forge Arcade service worker: makes the site installable as an app and keeps copies of pages
 // so the app opens quickly. Always tries the internet first, so updates show up straight away.
-const CACHE = 'forge-arcade-v4';
+const CACHE = 'forge-arcade-v6';   // change this whenever Forge Arcade is updated
 const SHELL = ['./', './index.html', './play.html', './shop.html', './helper.html', './create.html',
   './style.css', './games.js', './forgebucks.js', './helper.js', './app.js', './intro.js', './account.html', './accounts.js', './config.js', './net.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png'];
@@ -18,7 +18,8 @@ self.addEventListener('fetch', (e) => {
   // Only our own pages and files; never videos (too big) or partial downloads
   if (req.method !== 'GET' || url.origin !== location.origin || req.headers.has('range') || url.pathname.endsWith('.mp4')) return;
   e.respondWith(
-    fetch(req).then((res) => {
+    // 'no-cache' = always ask GitHub if there's a newer file (cheap when nothing changed)
+    fetch(req, { cache: 'no-cache' }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html')))

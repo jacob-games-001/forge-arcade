@@ -2,8 +2,22 @@
 // Chrome/Edge: Install opens the browser's real install prompt.
 // Safari/iPhone/iPad: websites can't install themselves, so Install shows the exact steps.
 (() => {
+  const VERSION = '2026.12.12-6';
+  window.FORGE_VERSION = VERSION;
   if ('serviceWorker' in navigator) {
-    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        reg.update().catch(() => {});                       // look for a new version every time the app opens
+      }).catch(() => {});
+    });
+    // When a new version takes over, reload once so you're never stuck on an old one
+    let reloaded = false;
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      location.reload();
+    });
   }
   const ua = navigator.userAgent;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -142,6 +156,13 @@
   const band = document.getElementById('app-band');
   const bandBtn = document.getElementById('app-install');
   function setup() {
+    const ver = document.querySelector('footer .wrap span:first-child');
+    if (ver && !document.getElementById('app-version')) {
+      const v = document.createElement('span');
+      v.id = 'app-version';
+      v.textContent = ' · Version ' + VERSION;
+      ver.append(v);
+    }
     const foot = document.querySelector('footer .wrap span:last-child');
     if (foot && !document.getElementById('install-help')) {
       const a = document.createElement('a');
