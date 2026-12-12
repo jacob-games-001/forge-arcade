@@ -7,7 +7,8 @@
   const cfg = window.FORGE_CONFIG || {};
   const ONLINE = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
   const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-  const USERNAME = /^[A-Za-z0-9_]{3,20}$/;
+  // Letters, numbers and these symbols: - _ . / ! ? @ # $ & * + = ~ ^  (no spaces), with at least one letter or number
+  const USERNAME = /^(?=.*[A-Za-z0-9])[A-Za-z0-9_.\/!?@#$&*+=~^-]{3,20}$/;
   const BANNED = ['admin', 'moderator', 'forgeengine', 'forge_engine', 'official', 'staff', 'support'];
   const FREE_ITEMS = ['avatar-flame', 'theme-ember', 'paint-red'];
   const FREE_EQUIPPED = { avatar: 'avatar-flame', theme: 'theme-ember', 'pixel-highway-paint': 'paint-red' };
@@ -27,7 +28,7 @@
   const emit = () => listeners.forEach((fn) => { try { fn(profile); } catch (e) { /* ignore */ } });
   const cleanGender = (g) => (g === 'girl' || g === 'boy' ? g : null);
   function checkForm({ username, password, birthdate }) {
-    if (!USERNAME.test(username || '')) return 'Usernames are 3–20 letters, numbers or _ (no spaces).';
+    if (!USERNAME.test(username || '')) return 'Usernames are 3–20 letters, numbers and symbols like - _ . / ! (no spaces), with at least one letter or number.';
     if (BANNED.some((b) => username.toLowerCase().includes(b))) return "That username isn't allowed. Try another one.";
     if (!password || password.length < 8) return 'Choose a password with at least 8 characters.';
     const age = ageFrom(birthdate);
@@ -62,7 +63,7 @@
       ready: Promise.resolve(),
       client: null,
       async checkUsername(name) {
-        if (!USERNAME.test(name)) return 'Usernames are 3–20 letters, numbers or _ (no spaces).';
+        if (!USERNAME.test(name)) return 'Usernames are 3–20 letters, numbers and symbols like - _ . / ! (no spaces), with at least one letter or number.';
         if (BANNED.some((b) => name.toLowerCase().includes(b))) return "That username isn't allowed. Try another one.";
         return store.users[key(name)] ? 'That username is already used on this device. Try another one.' : '';
       },
@@ -152,7 +153,7 @@
   // =================================================================
   function onlineBackend() {
     let client = null;
-    const emailFor = (username) => `${username.toLowerCase()}@players.forge-arcade.app`;
+    const emailFor = (username) => 'u' + [...new TextEncoder().encode(username.toLowerCase())].map((b) => b.toString(16).padStart(2, '0')).join('') + '@players.forge-arcade.app';
     function loadLibrary() {
       if (window.supabase && window.supabase.createClient) return Promise.resolve();
       return new Promise((resolve, reject) => {
@@ -198,7 +199,7 @@
       ready,
       get client() { return client; },
       async checkUsername(name) {
-        if (!USERNAME.test(name)) return 'Usernames are 3–20 letters, numbers or _ (no spaces).';
+        if (!USERNAME.test(name)) return 'Usernames are 3–20 letters, numbers and symbols like - _ . / ! (no spaces), with at least one letter or number.';
         if (BANNED.some((b) => name.toLowerCase().includes(b))) return "That username isn't allowed. Try another one.";
         if (!client) return '';
         const { data, error } = await client.rpc('username_available', { name });

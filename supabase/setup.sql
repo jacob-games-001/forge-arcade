@@ -31,7 +31,7 @@ create policy "anyone can see shop prices" on public.shop_items for select using
 -- ---------- Profiles ----------
 create table if not exists public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
-  username     citext unique not null check (username ~ '^[A-Za-z0-9_]{3,20}$'),
+  username     citext unique not null,
   birthdate    date not null,
   gender       text check (gender in ('girl', 'boy')),   -- optional; null = prefer not to say
   forgebucks   int  not null default 0 check (forgebucks >= 0),
@@ -42,6 +42,10 @@ create table if not exists public.profiles (
   created_at   timestamptz not null default now()
 );
 alter table public.profiles add column if not exists gender text check (gender in ('girl', 'boy'));
+-- Usernames: 3-20 letters, numbers and - _ . / ! ? @ # $ & * + = ~ ^ (no spaces), with at least one letter or number
+alter table public.profiles drop constraint if exists profiles_username_check;
+alter table public.profiles add constraint profiles_username_check
+  check (username::text ~ '^[A-Za-z0-9_./!?@#$&*+=~^-]{3,20}$' and username::text ~ '[A-Za-z0-9]');
 alter table public.profiles enable row level security;
 drop policy if exists "players read their own profile" on public.profiles;
 create policy "players read their own profile" on public.profiles for select using (auth.uid() = id);
@@ -57,7 +61,9 @@ declare
   bday  date := (new.raw_user_meta_data ->> 'birthdate')::date;
   gend  text := nullif(new.raw_user_meta_data ->> 'gender', '');
 begin
-  if uname is null or uname !~ '^[A-Za-z0-9_]{3,20}$' then raise exception 'Usernames are 3-20 letters, numbers or _'; end if;
+  if uname is null or uname !~ '^[A-Za-z0-9_./!?@#$&*+=~^-]{3,20}$' or uname !~ '[A-Za-z0-9]' then
+    raise exception 'Usernames are 3-20 letters, numbers and symbols like - _ . / ! (no spaces)';
+  end if;
   if bday is null or bday > current_date or bday < current_date - interval '120 years' then raise exception 'Please enter a real birthday'; end if;
   if gend is not null and gend not in ('girl', 'boy') then gend := null; end if;
   insert into public.profiles (id, username, birthdate, gender) values (new.id, uname, bday, gend);
@@ -70,7 +76,7 @@ create trigger on_auth_user_created after insert on auth.users
 -- Is a username free? (for the sign-up form)
 create or replace function public.username_available(name text) returns boolean
 language sql security definer set search_path = public stable as $$
-  select name ~ '^[A-Za-z0-9_]{3,20}$' and not exists (select 1 from public.profiles where username = name::citext);
+  select name ~ '^[A-Za-z0-9_./!?@#$&*+=~^-]{3,20}$' and name ~ '[A-Za-z0-9]' and not exists (select 1 from public.profiles where username = name::citext);
 $$;
 grant execute on function public.username_available(text) to anon, authenticated;
 
