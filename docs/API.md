@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.5.0)
+# Forge Engine API reference (v0.6.0)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -273,3 +273,38 @@ Reward real achievements rather than just time spent, and keep amounts small: a 
 ### `Forge.Arcade.onItems(fn)`
 
 Runs `fn(items)` straight away and again when the arcade sends the player's equipped shop items. `items` maps a slot to a value, for example `{ 'pixel-highway-paint': '#ffd23a' }`. Only games that have items in the shop receive any.
+
+## Multiplayer
+
+On Forge Arcade, games marked `multiplayer: true` show a **Solo / Multiplayer** choice. Players make a room, share its 4-letter code (up to 6 players), and the host presses **Start**. Your game finds out through `Forge.Multiplayer`. Players can't chat, which keeps them safe.
+
+| Member | Description |
+|---|---|
+| `active` | `true` when the game was started from a multiplayer room |
+| `on('start', fn)` | Runs when the room starts. Build your level here |
+| `random()` | Gives every player the same random numbers. Use it to build levels, so everyone gets the same one |
+| `mode` | The difficulty the host picked (if your game lists `modes`) |
+| `me`, `players` | You (`{ id, name, color }`) and a `Map` of everyone in the room, with their latest `state` and `result` |
+| `send(state)` | Share your state (at most 10 times a second). Include `pos` and `yaw` to appear in other players' worlds, and `score` for the scoreboard |
+| `ghosts(scene)` | Draws the other players as coloured figures with name tags |
+| `scoreboard(title, format)` | A live list of players. `format(state)` returns the text for each player |
+| `waitForStart(fn)` | Shows 3, 2, 1, GO! and runs `fn` when everyone starts |
+| `finish(score, label, better)` | You're done. Shows the results screen. `better` is `'higher'` or `'lower'` |
+| `on('state' / 'join' / 'leave' / 'finish', fn)` | React to other players |
+
+```js
+const MP = Forge.Multiplayer;
+MP.on('start', () => {
+  buildLevel(MP.random);
+  MP.ghosts(scene);
+  MP.scoreboard('Coins', (s) => `${s.score} / ${total}`);
+  MP.waitForStart(() => { engine.paused = false; });
+});
+engine.onUpdate = (dt) => {
+  MP.send({ pos: [...player.position], yaw: scene.camera.yaw, score: coins });
+};
+// when the player wins:
+MP.finish(time, `${time.toFixed(1)}s`, 'lower');
+```
+
+To test on one computer, open your game on Forge Arcade with `?nettest` in the address (for example `play.html?nettest#coin-hop`) in two browser tabs.

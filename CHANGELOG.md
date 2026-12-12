@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.0
+- Multiplayer: rooms with codes, shared random seed, other players with name tags, live scoreboard, 3-2-1 countdown and results
+
 ## 0.5.0
 - Game controller support (Xbox, PlayStation, Switch Pro, Steam Deck), including menus
 - Automatic on-screen touch controls, customisable with `input.setTouchControls()`

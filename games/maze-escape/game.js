@@ -19,8 +19,9 @@ scene.light = { direction: [-0.3, -1, -0.5], color: [0.6, 0.62, 0.8] };
 
 const S = 3;             // world size of one grid square
 const H = 3.2;           // wall height
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
+let R = Math.random;   // the maze's random numbers (shared in multiplayer)
+const rand = (a, b) => a + R() * (b - a);
+const pick = (list) => list[Math.floor(R() * list.length)];
 const STONE = [[0.44, 0.42, 0.46], [0.4, 0.39, 0.44], [0.47, 0.44, 0.42]];
 const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -58,6 +59,8 @@ function build(c) {
     grid[nx][nz] = 0;
     stack.push([nx, nz]);
   }
+
+  R = Math.random;   // decorations don't need to match between players
 
   // Walls: long stone blocks with a lighter cap on top
   for (let z = 0; z < W; z++) {
@@ -196,6 +199,7 @@ engine.onUpdate = (dt) => {
   if (done || !mode) return;
   time += dt;
   const dx = ex - player.position[0], dz = ez - player.position[2];
+  MP.send({ pos: [...player.position], yaw: scene.camera.yaw, score: Math.round(Math.hypot(dx, dz)) });
   hud.textContent = cfg.compass ? `${cfg.label} · ${time.toFixed(1)}s\nexit ${Math.round(Math.hypot(dx, dz))}m away` : `${cfg.label} · ${time.toFixed(1)}s`;
 
   if (cfg.compass) compass.firstChild.style.transform = `rotate(${Math.atan2(dx, -dz) - scene.camera.yaw}rad)`;
@@ -228,6 +232,7 @@ engine.onUpdate = (dt) => {
   if (Physics.overlapping(player, scene, 'exit').length) {
     done = true;
     Forge.Arcade.earn({ easy: 15, normal: 25, hard: 40 }[mode], 'escaped');
+    if (MP.active) { MP.finish(time, `${time.toFixed(1)}s`, 'lower'); if (document.exitPointerLock) document.exitPointerLock(); return; }
     const key = 'maze-escape-best-' + mode;
     let best = 0;
     try { best = +localStorage.getItem(key) || 0; } catch (e) { /* storage blocked */ }
@@ -269,6 +274,20 @@ document.addEventListener('pointerlockchange', () => {
 });
 addEventListener('keydown', (e) => {
   if ((e.code === 'Escape' || e.code === 'KeyP') && overlay.hidden && mode) show('Paused', 'Click to keep playing');
+});
+
+// ---- Multiplayer: everyone gets the same maze (shared seed) and races to the exit ----
+const MP = Forge.Multiplayer;
+MP.on('start', () => {
+  mode = MP.mode || 'normal';
+  cfg = MODES[mode];
+  R = MP.random;            // same maze for everyone in the room
+  build(cfg);
+  modeButtons.hidden = true;
+  overlay.hidden = true;
+  MP.ghosts(scene);
+  MP.scoreboard('To the exit', (s) => s.score + 'm');
+  MP.waitForStart(() => { engine.paused = false; });
 });
 
 engine.paused = true;

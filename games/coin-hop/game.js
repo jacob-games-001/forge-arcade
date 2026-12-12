@@ -83,9 +83,11 @@ player.add(new Forge.FirstPersonController(engine.input, {
 // ---------------------------------------------------------------------
 let coins = 0;
 let won = false;
+let time = 0;
 const hud = document.getElementById('hud');
 
-engine.onUpdate = () => {
+engine.onUpdate = (dt) => {
+  time += dt;
   for (const c of Physics.overlapping(player, scene, 'coin')) {
     c.destroy();
     coins++;
@@ -94,10 +96,13 @@ engine.onUpdate = () => {
     if (coins === totalCoins) {
       won = true;
       Forge.Arcade.earn(20, 'all coins');
-      showMessage('You win!', 'You collected every coin');
+      if (Forge.Multiplayer.active) Forge.Multiplayer.finish(time, `${time.toFixed(1)}s`, 'lower');   // see section 7
+      else showMessage('You win!', 'You collected every coin');
     }
   }
   hud.textContent = `Coins: ${coins} / ${totalCoins}`;
+  // Multiplayer: tell the other players where you are and how many coins you have
+  Forge.Multiplayer.send({ pos: [...player.position], yaw: scene.camera.yaw, score: coins });
 };
 
 // ---------------------------------------------------------------------
@@ -122,6 +127,18 @@ document.addEventListener('pointerlockchange', () => {
 });
 addEventListener('keydown', (e) => {
   if ((e.code === 'Escape' || e.code === 'KeyP') && overlay.hidden) showMessage('Paused', 'Click to keep playing');
+});
+
+// ---------------------------------------------------------------------
+// 7. MULTIPLAYER — on Forge Arcade, players can race each other
+// ---------------------------------------------------------------------
+// When this game is started from a multiplayer room, 'start' runs. Show the other players,
+// a scoreboard, and start everyone together after a countdown.
+Forge.Multiplayer.on('start', () => {
+  overlay.hidden = true;
+  Forge.Multiplayer.ghosts(scene);                                            // other players
+  Forge.Multiplayer.scoreboard('Coins', (s) => `${s.score} / ${totalCoins}`);  // live scores
+  Forge.Multiplayer.waitForStart(() => { engine.paused = false; });           // 3, 2, 1, GO!
 });
 
 scene.camera.position = [0, 1.65, 2];

@@ -172,6 +172,7 @@
     $('del-btn').disabled = false;
   };
 
+  if (new URLSearchParams(location.search).get('tab') === 'signup') tab('signup');
   if (A) { A.onChange(draw); A.ready.then(draw); }
   draw();
 }

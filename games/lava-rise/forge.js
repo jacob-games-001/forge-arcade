@@ -1099,10 +1099,220 @@
     });
   }
 
-  const VERSION = '0.5.0';
+  // ===================================================================
+  // Multiplayer (on Forge Arcade): rooms, other players, shared random seed, results
+  // ===================================================================
+  // The arcade page runs the room (lobby, connection). The game gets messages through it, so games
+  // never talk to the internet directly. Outside the arcade, Multiplayer.active stays false.
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const Multiplayer = {
+    active: false,      // true when this game was started from a multiplayer room
+    seed: 0,            // same number for everyone in the room: use random() to build identical levels
+    mode: null,         // difficulty the host picked, e.g. 'hard'
+    startAt: 0,         // when everyone starts (milliseconds, Date.now() clock)
+    me: null,           // { id, name, color }
+    players: new Map(), // id -> { id, name, color, state, results }
+    random: Math.random,
+    _handlers: {},
+    _lastSend: 0,
+    on(type, fn) { (this._handlers[type] = this._handlers[type] || []).push(fn); },
+    _emit(type, ...args) { (this._handlers[type] || []).forEach((fn) => fn(...args)); },
+    _post(msg) { if (global.parent && global.parent !== global) global.parent.postMessage(msg, '*'); },
+    // Share where you are and how you're doing (sent at most 10 times a second)
+    send(state, force) {
+      if (!this.active) return;
+      const now = Date.now();
+      if (!force && now - this._lastSend < 100) return;
+      this._lastSend = now;
+      this.me.state = state;
+      this._post({ type: 'forgenet:state', state });
+    },
+    // Tell everyone you've finished. better: 'higher' or 'lower' (lower is better, e.g. a time)
+    finish(score, label = '', better = 'higher') {
+      if (!this.active) return;
+      this.me.result = { score, label, better };
+      this._post({ type: 'forgenet:finish', result: this.me.result });
+      showResults();
+    },
+    backToLobby() { this._post({ type: 'forgenet:lobby' }); },
+    // Shows a big 3, 2, 1, GO! counting down to the shared start time, then runs onGo
+    waitForStart(onGo) {
+      const doc = global.document;
+      const el = doc.createElement('div');
+      el.id = 'forge-countdown';
+      el.style.cssText = 'position:fixed;inset:0;z-index:40;display:grid;place-items:center;pointer-events:none;font:900 120px system-ui,sans-serif;color:#fff;text-shadow:0 6px 0 #000,0 0 30px #000';
+      doc.body.appendChild(el);
+      const tick = () => {
+        const left = Math.ceil(this.secondsToStart());
+        el.textContent = left > 0 ? String(left) : 'GO!';
+        if (left > 0) { setTimeout(tick, 100); return; }
+        onGo();
+        setTimeout(() => el.remove(), 700);
+      };
+      tick();
+    },
+    secondsToStart() { return Math.max(0, (this.startAt - Date.now()) / 1000); },
+
+    // Draw the other players in a 3D scene as coloured figures with name tags.
+    // Call once after making the scene; positions come from each player's state.pos.
+    ghosts(scene, opts = {}) {
+      const height = opts.height || 1.8;
+      const figures = new Map();
+      const tags = global.document ? global.document.createElement('div') : null;
+      if (tags) { tags.className = 'forge-tags'; global.document.body.appendChild(tags); }
+      const mp = this;
+      class Ghosts extends Component {
+        update(dt) {
+          for (const [id, p] of mp.players) {
+            if (id === mp.me.id || !p.state || !p.state.pos) continue;
+            let f = figures.get(id);
+            if (!f) {
+              const col = hexToLinear(p.color);
+              f = {
+                body: scene.spawn({ mesh: Mesh.shared.box, scale: [0.7, height * 0.62, 0.7], color: col }),
+                head: scene.spawn({ mesh: Mesh.shared.sphere, scale: [0.6, 0.6, 0.6], color: col.map((c) => Math.min(1, c * 1.3 + 0.1)) }),
+                pos: [...p.state.pos],
+                tag: null,
+              };
+              if (tags) { f.tag = global.document.createElement('span'); f.tag.textContent = p.name; tags.appendChild(f.tag); }
+              figures.set(id, f);
+            }
+            // glide towards the latest position
+            f.pos = Vec3.lerp(f.pos, p.state.pos, Math.min(1, dt * 12));
+            const feet = f.pos[1] - (opts.eyeAbove || 0.9);
+            f.body.position = [f.pos[0], feet + height * 0.31, f.pos[2]];
+            f.head.position = [f.pos[0], feet + height * 0.62 + 0.3, f.pos[2]];
+            f.body.rotation[1] = -(p.state.yaw || 0);
+            if (f.tag) {
+              const sp = project(scene, [f.pos[0], feet + height + 0.55, f.pos[2]]);
+              f.tag.style.display = sp ? '' : 'none';
+              if (sp) f.tag.style.transform = `translate(${sp[0]}px, ${sp[1]}px) translate(-50%, -100%)`;
+            }
+          }
+          for (const [id, f] of figures) {
+            if (mp.players.has(id)) continue;
+            f.body.destroy(); f.head.destroy(); if (f.tag) f.tag.remove();
+            figures.delete(id);
+          }
+        }
+      }
+      return scene.spawn({ name: 'ghosts' }).add(new Ghosts());
+    },
+    // A live list of players and their scores, top right. format(state) turns a player's state into text.
+    scoreboard(title, format) {
+      if (!global.document) return;
+      const box = global.document.createElement('div');
+      box.className = 'forge-board';
+      global.document.body.appendChild(box);
+      const draw = () => {
+        const rows = [...this.players.values()].map((p) => ({ p, text: p.result ? '✓ ' + (p.result.label || p.result.score) : (p.state ? format(p.state) : '…') }));
+        box.innerHTML = `<b></b>` + rows.map(() => '<div><i></i><span></span><em></em></div>').join('');
+        box.firstChild.textContent = title;
+        [...box.querySelectorAll('div')].forEach((row, i) => {
+          row.querySelector('i').style.background = rows[i].p.color;
+          row.querySelector('span').textContent = rows[i].p.name + (rows[i].p.id === this.me.id ? ' (you)' : '');
+          row.querySelector('em').textContent = rows[i].text;
+          row.classList.toggle('me', rows[i].p.id === this.me.id);
+        });
+      };
+      setInterval(draw, 250);
+      draw();
+    },
+  };
+  function hexToLinear(h) { return [1, 3, 5].map((i) => Math.pow(parseInt(String(h).slice(i, i + 2), 16) / 255, 2.2)); }
+  // Where a point in the world appears on screen (CSS pixels), or null if it's behind the camera
+  function project(scene, p) {
+    const cv = global.document && global.document.querySelector('canvas');
+    if (!cv) return null;
+    const cam = scene.camera, aspect = cv.clientWidth / Math.max(1, cv.clientHeight);
+    const proj = cam.ortho ? Mat4.orthographic(-cam.ortho * aspect, cam.ortho * aspect, -cam.ortho, cam.ortho, cam.near, cam.far) : Mat4.perspective(cam.fov, aspect, cam.near, cam.far);
+    const m = Mat4.multiply(proj, cam.viewMatrix());
+    const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+    if (w <= 0.05) return null;
+    return [(x / w * 0.5 + 0.5) * cv.clientWidth, (1 - (y / w * 0.5 + 0.5)) * cv.clientHeight];
+  }
+  // Results panel: everyone's finishing scores, best first
+  function showResults() {
+    if (!global.document) return;
+    let box = global.document.getElementById('forge-results');
+    if (!box) {
+      box = global.document.createElement('div');
+      box.id = 'forge-results';
+      global.document.body.appendChild(box);
+    }
+    const list = [...Multiplayer.players.values()];
+    const better = (Multiplayer.me.result && Multiplayer.me.result.better) || 'higher';
+    list.sort((a, b) => {
+      if (!a.result !== !b.result) return a.result ? -1 : 1;
+      if (!a.result) return 0;
+      return better === 'lower' ? a.result.score - b.result.score : b.result.score - a.result.score;
+    });
+    const medals = ['🥇', '🥈', '🥉'];
+    box.innerHTML = '<h2>Results</h2><ol></ol><button type="button">Back to lobby</button>';
+    box.querySelector('ol').innerHTML = list.map(() => '<li><span></span><b></b></li>').join('');
+    [...box.querySelectorAll('li')].forEach((li, i) => {
+      const p = list[i];
+      li.querySelector('span').textContent = (p.result ? (medals[i] || `${i + 1}.`) : '⏳') + ' ' + p.name + (p.id === Multiplayer.me.id ? ' (you)' : '');
+      li.querySelector('b').textContent = p.result ? (p.result.label || p.result.score) : 'still playing…';
+      li.classList.toggle('me', p.id === Multiplayer.me.id);
+    });
+    box.querySelector('button').onclick = () => Multiplayer.backToLobby();
+  }
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('message', (e) => {
+      const d = e.data;
+      if (e.source !== global.parent || !d || typeof d.type !== 'string' || !d.type.startsWith('forgenet:')) return;
+      const mp = Multiplayer;
+      if (d.type === 'forgenet:start') {
+        mp.active = true; mp.seed = d.seed >>> 0; mp.mode = d.mode || null; mp.startAt = d.startAt;
+        mp.random = mulberry32(mp.seed);
+        mp.players = new Map(d.players.map((p) => [p.id, { ...p }]));
+        if (!mp.players.has(d.me.id)) mp.players.set(d.me.id, { ...d.me });
+        mp.me = mp.players.get(d.me.id);   // the same object, so the scoreboard and results see my score too
+        if (global.document && !global.document.getElementById('forge-mp-style')) {
+          const css = global.document.createElement('style');
+          css.id = 'forge-mp-style';
+          css.textContent = `
+            .forge-tags { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+            .forge-tags span { position: absolute; left: 0; top: 0; background: #000a; color: #fff; font: 700 13px system-ui, sans-serif; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+            .forge-board { position: fixed; right: 12px; top: 60px; z-index: 6; background: #000a; color: #fff; font: 600 14px system-ui, sans-serif; padding: 8px 10px; border-radius: 10px; min-width: 180px; pointer-events: none; }
+            .forge-board b { display: block; font-size: 12px; opacity: .8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .05em; }
+            .forge-board div { display: flex; align-items: center; gap: 8px; padding: 2px 0; } .forge-board div.me span { color: #ffd23a; }
+            .forge-board i { width: 10px; height: 10px; border-radius: 50%; flex: none; } .forge-board span { flex: 1; } .forge-board em { font-style: normal; opacity: .9; }
+            #forge-results { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; background: #15122bee; color: #fff; border: 2px solid #ffd23a; border-radius: 16px; padding: 20px 24px; min-width: 300px; font: 16px system-ui, sans-serif; box-shadow: 0 20px 60px #000a; }
+            #forge-results h2 { margin: 0 0 10px; font-size: 26px; text-align: center; } #forge-results ol { list-style: none; padding: 0; margin: 0 0 16px; }
+            #forge-results li { display: flex; justify-content: space-between; gap: 18px; padding: 6px 0; border-bottom: 1px solid #ffffff22; } #forge-results li.me { color: #ffd23a; }
+            #forge-results button { width: 100%; min-height: 44px; font: 700 16px system-ui, sans-serif; border: 0; border-radius: 10px; background: #ff7a2f; color: #1a0d05; cursor: pointer; }`;
+          global.document.head.appendChild(css);
+        }
+        mp._emit('start', mp);
+      } else if (!mp.active) {
+        return;
+      } else if (d.type === 'forgenet:join') {
+        mp.players.set(d.player.id, { ...d.player }); mp._emit('join', d.player);
+      } else if (d.type === 'forgenet:leave') {
+        mp.players.delete(d.id); mp._emit('leave', d.id);
+        if (global.document && global.document.getElementById('forge-results')) showResults();
+      } else if (d.type === 'forgenet:state') {
+        const p = mp.players.get(d.id); if (p) p.state = d.state; mp._emit('state', d.id, d.state);
+      } else if (d.type === 'forgenet:finish') {
+        const p = mp.players.get(d.id); if (p) p.result = d.result; mp._emit('finish', d.id, d.result);
+        if (global.document && global.document.getElementById('forge-results')) showResults();
+      }
+    });
+  }
+
+  const VERSION = '0.6.0';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
-    Spinner, Mover, FirstPersonController, Arcade,
+    Spinner, Mover, FirstPersonController, Arcade, Multiplayer,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

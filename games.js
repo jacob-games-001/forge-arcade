@@ -1,6 +1,7 @@
 // The Forge Arcade game list. To add an approved game:
 //   1. put its folder in games/<id>/ (index.html, game.js, forge.js, cover.svg or cover.png)
 //   2. add an entry below. Newest games go first.
+// multiplayer: true adds the Solo / Multiplayer choice; modes lists difficulties the host can pick.
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
@@ -24,6 +25,8 @@ window.FORGE_GAMES = [
   },
   {
     id: 'lava-rise',
+    multiplayer: true,
+    modes: ['easy', 'normal', 'hard'],
     title: 'Lava Rise',
     creator: 'forge.engine',
     description: 'Climb a spiral tower of floating platforms while lava rises below you, faster and faster. How high can you get? Easy, Normal and Hard modes.',
@@ -33,6 +36,7 @@ window.FORGE_GAMES = [
   },
   {
     id: 'balloon-pop',
+    multiplayer: true,
     title: 'Balloon Pop',
     creator: 'forge.engine',
     description: 'Step up to the carnival booth and pop as many rising balloons as you can in 60 seconds. Golden balloons are worth 5 points.',
@@ -42,6 +46,8 @@ window.FORGE_GAMES = [
   },
   {
     id: 'maze-escape',
+    multiplayer: true,
+    modes: ['easy', 'normal', 'hard'],
     title: 'Maze Escape',
     creator: 'forge.engine',
     description: 'You wake up in a foggy stone maze, and it is different every time. Follow the green light and escape as fast as you can. Easy, Normal and Hard modes.',
@@ -51,6 +57,7 @@ window.FORGE_GAMES = [
   },
   {
     id: 'sky-orbs',
+    multiplayer: true,
     title: 'Sky Orbs',
     creator: 'forge.engine',
     description: 'Leap across floating islands high above the clouds, ride moving platforms and bounce pads, and grab every glowing orb as fast as you can.',
@@ -60,6 +67,7 @@ window.FORGE_GAMES = [
   },
   {
     id: 'coin-hop',
+    multiplayer: true,
     title: 'Coin Hop',
     creator: 'forge.engine',
     description: 'A short sunset hop to collect five coins. This is also the starter kit: download it and turn it into your own game.',

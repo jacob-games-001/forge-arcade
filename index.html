@@ -100,6 +100,20 @@
   let first = false;
   try { first = !sessionStorage.getItem('forge-intro'); sessionStorage.setItem('forge-intro', '1'); } catch (e) { /* storage blocked */ }
   if (first) ForgeIntro.show({ label: 'Loading…', until: new Promise((r) => (document.readyState === 'complete' ? r() : addEventListener('load', r))) });
+  // Accounts on + not logged in: after the loading screen, you must sign up or log in to play (like Roblox)
+  const A = window.ForgeAccount;
+  if (A && A.configured) A.ready.then(() => {
+    if (A.loggedIn) return;
+    const gate = document.createElement('div');
+    gate.id = 'account-gate';
+    gate.innerHTML = `<div class="gate-card"><img src="icons/icon-192.png" alt="" width="88" height="88">
+      <h1>Welcome to Forge Arcade</h1><p>You need a Forge Arcade account to play. It's free and only takes a minute.</p>
+      <a class="btn" href="account.html?next=index.html&amp;tab=signup">Make an account</a>
+      <a class="btn ghost" href="account.html?next=index.html">I already have one: log in</a>
+      <p class="gate-small">No email needed. Players under 13 need a parent or guardian to help.</p></div>`;
+    document.body.appendChild(gate);
+    document.documentElement.style.overflow = 'hidden';
+  });
   // Clicking a game: play the intro, then open it (like picking a show)
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="play.html"]');

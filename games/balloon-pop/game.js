@@ -48,18 +48,19 @@ class Balloon extends Component {
   onDestroy() { this.string.destroy(); }
 }
 
+let rnd = Math.random;   // balloon random numbers (shared in multiplayer, so everyone gets the same balloons)
 function spawnBalloon() {
-  const golden = Math.random() < 0.12;
-  const s = golden ? 0.8 : 1 + Math.random() * 0.3;
+  const golden = rnd() < 0.12;
+  const s = golden ? 0.8 : 1 + rnd() * 0.3;
   const b = scene.spawn({
     mesh: Mesh.shared.sphere,
-    position: [Math.random() * 22 - 11, -2, -8 - Math.random() * 16],
+    position: [rnd() * 22 - 11, -2, -8 - rnd() * 16],
     scale: [s, s * 1.2, s],
-    color: golden ? [1, 0.82, 0.2] : COLORS[Math.floor(Math.random() * COLORS.length)],
+    color: golden ? [1, 0.82, 0.2] : COLORS[Math.floor(rnd() * COLORS.length)],
     emissive: golden ? 0.5 : 0.15,
     tags: ['balloon'],
   });
-  const speed = (golden ? 3.2 : 1.6 + Math.random() * 1.2) * (1 + (GAME_TIME - timeLeft) / 60);
+  const speed = (golden ? 3.2 : 1.6 + rnd() * 1.2) * (1 + (GAME_TIME - timeLeft) / 60);
   b.add(new Balloon(speed, golden ? 5 : 1));
 }
 
@@ -133,6 +134,7 @@ function endGame() {
   playing = false;
   finished = true;
   Forge.Arcade.earn(Math.floor(score / 10), 'score');
+  if (Forge.Multiplayer.active) { Forge.Multiplayer.finish(score, `${score} points`, 'higher'); if (document.exitPointerLock) document.exitPointerLock(); return; }
   if (score > best) { best = score; try { localStorage.setItem('balloon-pop-best', best); } catch (e) { /* ignore */ } }
   Audio.tone({ freq: 523, duration: 0.15, type: 'triangle' });
   setTimeout(() => Audio.tone({ freq: 784, duration: 0.3, type: 'triangle' }), 150);
@@ -151,6 +153,15 @@ document.addEventListener('pointerlockchange', () => {
 addEventListener('keydown', (e) => {
   if ((e.code === 'Escape' || e.code === 'KeyP') && overlay.hidden) show('Paused', 'Click to keep playing');
 });
+
+// ---- Multiplayer: everyone gets the same balloons; highest score after 60 seconds wins ----
+Forge.Multiplayer.on('start', () => {
+  rnd = Forge.Multiplayer.random;
+  overlay.hidden = true;
+  Forge.Multiplayer.scoreboard('Score', (s) => String(s.score));
+  Forge.Multiplayer.waitForStart(() => { playing = true; engine.paused = false; });
+});
+setInterval(() => { if (playing) Forge.Multiplayer.send({ score }, true); }, 300);
 
 engine.paused = true;
 engine.start();

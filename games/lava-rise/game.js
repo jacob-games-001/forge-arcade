@@ -16,6 +16,7 @@ scene.ambient = [0.5, 0.3, 0.28];
 scene.light = { direction: [-0.3, -1, 0.2], color: [1, 0.6, 0.4] };
 
 let mode = null, cfg = null;
+let rnd = Math.random;   // the tower's random numbers (shared in multiplayer)
 let lava, lavaGlow, player, controls;
 let lavaTop = -3;
 
@@ -37,11 +38,11 @@ function build(c) {
   let angle = 0, height = 0, count = 0;
   while (height < c.towerHeight) {
     count++;
-    angle += 0.55 + Math.random() * 0.15;
-    height += c.stepMin + Math.random() * (c.stepMax - c.stepMin);
-    const r = 6.5 + Math.random() * 1.2;
+    angle += 0.55 + rnd() * 0.15;
+    height += c.stepMin + rnd() * (c.stepMax - c.stepMin);
+    const r = 6.5 + rnd() * 1.2;
     const x = Math.cos(angle) * r, z = Math.sin(angle) * r;
-    const small = count > 15 && Math.random() < c.smallChance;
+    const small = count > 15 && rnd() < c.smallChance;
     const size = small ? 1.8 : c.size;
     const color = Vec3.lerp([0.5, 0.48, 0.5], [0.35, 0.55, 0.85], Math.min(1, height / c.towerHeight));
     const p = scene.spawn({ mesh: Mesh.shared.box, position: [x, height - 0.4, z], scale: [size, 0.8, size], color, checker: 1, solid: true });
@@ -89,6 +90,7 @@ engine.onUpdate = (dt) => {
   lavaGlow.position[1] = lavaTop + 0.05;
 
   highest = Math.max(highest, Math.floor(player.position[1]));
+  MP.send({ pos: [...player.position], yaw: scene.camera.yaw, score: highest });
   const gap = player.position[1] - 0.9 - lavaTop;
   hud.textContent = `${cfg.label} · Height ${highest}m\nlava ${Math.max(0, gap).toFixed(1)}m below`;
 
@@ -108,6 +110,12 @@ engine.onUpdate = (dt) => {
 function finish(title) {
   Forge.Arcade.earn(Math.floor(highest / 4), 'height');
   over = true;
+  if (MP.active) {
+    const summit = /summit/.test(title);
+    MP.finish(summit ? 100000 - Math.round(time * 10) : highest, summit ? `summit in ${time.toFixed(1)}s` : `${highest}m`, 'higher');
+    if (document.exitPointerLock) document.exitPointerLock();
+    return;
+  }
   const key = 'lava-rise-best-' + mode;
   try { best = +localStorage.getItem(key) || 0; } catch (e) { /* storage blocked */ }
   const newBest = highest > best;
@@ -145,6 +153,21 @@ document.addEventListener('pointerlockchange', () => {
 });
 addEventListener('keydown', (e) => {
   if ((e.code === 'Escape' || e.code === 'KeyP') && overlay.hidden && mode) show('Paused', 'Click to keep climbing');
+});
+
+// ---- Multiplayer: everyone climbs the same tower (shared seed) and races to the top ----
+const MP = Forge.Multiplayer;
+MP.on('start', () => {
+  mode = MP.mode || 'normal';
+  cfg = MODES[mode];
+  rnd = MP.random;          // same tower for everyone in the room
+  build(cfg);
+  rnd = Math.random;
+  modeButtons.hidden = true;
+  overlay.hidden = true;
+  MP.ghosts(scene);
+  MP.scoreboard('Height', (s) => s.score + 'm');
+  MP.waitForStart(() => { engine.paused = false; });
 });
 
 engine.paused = true;

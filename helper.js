@@ -6,7 +6,7 @@
   // ===================================================================
   // Knowledge about Forge Engine
   // ===================================================================
-  const FORGE_MEMBERS = ['VERSION', 'Vec3', 'Mat4', 'Mesh', 'Renderer', 'Component', 'Entity', 'Camera', 'Scene', 'Physics', 'Input', 'Audio', 'Engine', 'Spinner', 'Mover', 'FirstPersonController', 'Arcade'];
+  const FORGE_MEMBERS = ['VERSION', 'Vec3', 'Mat4', 'Mesh', 'Renderer', 'Component', 'Entity', 'Camera', 'Scene', 'Physics', 'Input', 'Audio', 'Engine', 'Spinner', 'Mover', 'FirstPersonController', 'Arcade', 'Multiplayer'];
   const NEEDS_NEW = ['Engine', 'Scene', 'Entity', 'Camera', 'Spinner', 'Mover', 'FirstPersonController', 'Component', 'Renderer', 'Input', 'Mesh'];
   const MESH_SHARED = ['box', 'sphere', 'plane'];
   const PHYSICS = ['overlap', 'moveAndSlide', 'overlapping', 'raycast'];
@@ -172,11 +172,16 @@
     // 6. Spawn options: typos, arrays with the wrong number of values, colours above 1
     for (const m of nc.matchAll(/[{,]\s*([A-Za-z_$][\w$]*)\s*:/g)) {
       const opt = m[1];
-      const before = nc.slice(Math.max(0, m.index - 600), m.index + 1);
-      const at = before.lastIndexOf('spawn(');
-      const tail = at >= 0 ? before.slice(at) : '';
-      // Only options directly inside spawn({ ... }), not inside nested objects like collider: { half: ... }
-      const inSpawn = at >= 0 && /^spawn\(\s*\{/.test(tail) && (tail.split('{').length - tail.split('}').length) === 1 && (tail.split('(').length - tail.split(')').length) === 1;
+      // Walk back to the "{" this option sits in, and check it belongs to spawn( { … } )
+      let depth = 0, inSpawn = false;
+      for (let i = m.index; i >= 0 && m.index - i < 3000; i--) {
+        const ch = nc[i];
+        if (ch === '}') depth++;
+        else if (ch === '{') {
+          if (depth === 0) { inSpawn = /spawn\s*\(\s*$/.test(nc.slice(Math.max(0, i - 40), i)); break; }
+          depth--;
+        }
+      }
       if (inSpawn && !SPAWN_OPTIONS.includes(opt)) {
         const guess = closest(opt, SPAWN_OPTIONS);
         add('warning', lineOf(nc, m.index + m[0].indexOf(opt)), `"${opt}" isn't a spawn option`, `scene.spawn will ignore ${opt}.`, guess ? `Did you mean ${guess}?` : `Spawn options: ${SPAWN_OPTIONS.join(', ')}`);
@@ -352,8 +357,10 @@
     { k: 'timer time clock countdown seconds stopwatch', a: 'Count time in onUpdate (dt is the seconds since the last update). For a countdown, subtract instead:', c: "let timeLeft = 60;\n\n// inside engine.onUpdate = (dt) => { ... }\ntimeLeft -= dt;\nhud.textContent = `Time: ${Math.ceil(timeLeft)}`;\nif (timeLeft <= 0) showMessage('Time\\'s up!', 'Click to try again');" },
     { k: 'score points hud text display show counter', p: ['show the score', 'on the screen'], a: "Write to the hud element. It's the text in the top-left corner of the starter kit:", c: "hud.textContent = `Score: ${score}   Coins: ${coins} / ${totalCoins}`;" },
     { k: 'save best highscore remember storage localstorage', p: ['high score', 'best score', 'save progress', 'save my score'], a: 'Save small things with localStorage, always inside try, because the arcade can block it:', c: "let best = 0;\ntry { best = +localStorage.getItem('my-game-best') || 0; } catch (e) {}\n// later:\ntry { localStorage.setItem('my-game-best', best); } catch (e) {}" },
-    { k: 'leaderboard leaderboards online global ranking rankings', a: "Forge Arcade games can't connect to the internet (that keeps players safe), so there's no online leaderboard. You can save each player's own best score on their computer with localStorage. Ask me \"how do I save a high score\"." },
-    { k: 'multiplayer network networking server friends coop versus pvp', p: ['play with friends', 'two player'], a: "Forge Engine doesn't support online multiplayer. Games on Forge Arcade are single-player and can't connect to the internet. You could make a two-player game on one keyboard: one player uses WASD, the other uses the arrow keys." },
+    { k: 'leaderboard leaderboards global ranking rankings', a: "There's no online leaderboard yet. In multiplayer, the results screen ranks everyone in the room. You can also save each player's own best score on their device. Ask me \"how do I save a high score\"." },
+    { k: 'multiplayer online network networking server friends coop versus pvp race room rooms', p: ['play with friends', 'two player', 'room code', 'make my game multiplayer'],
+      a: "Yes! On Forge Arcade, players pick Multiplayer, make a room and share its 4-letter code (up to 6 players). In your game, Forge.Multiplayer tells you when the room starts, gives everyone the same random numbers (so levels match), shows the other players, and collects results. There's no chat, to keep players safe.",
+      c: "const MP = Forge.Multiplayer;\nMP.on('start', () => {\n  // MP.random() gives everyone the same numbers: use it to build the level\n  MP.ghosts(scene);                                  // show the other players\n  MP.scoreboard('Coins', (s) => String(s.score));   // live scores\n  MP.waitForStart(() => { engine.paused = false; }); // 3, 2, 1, GO!\n});\n// every frame:\nMP.send({ pos: [...player.position], yaw: scene.camera.yaw, score: coins });\n// when you finish (better: 'higher' or 'lower'):\nMP.finish(time, time.toFixed(1) + 's', 'lower');" },
     { k: 'phone phones mobile touch touchscreen tablet ipad iphone android', p: ['touch controls', 'on my phone', 'on a phone'], a: "Yes! On touch screens, Forge Engine shows on-screen controls automatically: a joystick to move, swipe to look, and Jump and Sprint buttons, plus a pause button. You can change them for your game with setTouchControls. Add ?touch to your game's address to test them on a computer.", c: "// only when the player is on a touch screen:\nif (engine.input.touch) engine.input.setTouchControls({\n  stick: 'move',          // 'move', 'horizontal' or false\n  look: true,             // swipe to look around\n  left: [],               // buttons on the left side\n  buttons: [{ label: 'Jump', key: 'Space' }, { label: 'Fire', key: 'KeyF' }],\n});" },
     { k: 'controller controllers gamepad joystick xbox playstation ps5 ps4', p: ['use a controller', 'game controller'], a: "Yes! Plug in or connect an Xbox, PlayStation, Switch Pro or Steam Deck controller and it just works. Left stick = WASD and arrows, right stick = look, A = Space, X = Shift, Y = M, triggers = W/S (gas and brake), D-pad = arrows, Start = Esc (pause). On the start screen, the D-pad and A pick menu buttons. Your game reads them with the normal key names, like engine.input.isDown('Space')." },
     { k: 'level levels stage stages world worlds', p: ['second level', 'next level', 'new level', 'more levels', 'level 2'], a: "Put each level in its own function. When a level is finished, remove everything except the player, build the next one, and move the player to the start:", c: "function clearLevel() {\n  for (const e of scene.entities) if (e !== player) e.destroy();\n}\nfunction level2() {\n  block(0, 0, 0, 8, 8);\n  block(0, 2, -8, 3, 3);   coin(0, 3.2, -8);\n}\n\n// when level 1 is done:\nclearLevel();\nlevel2();\nconst controls = player.get(Forge.FirstPersonController);\ncontrols.respawnPoint = [0, 1, 2];\ncontrols.respawn();" },

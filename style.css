@@ -232,3 +232,38 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 .legal h1 { font-size: 40px; margin: 0 0 6px; line-height: 1.1; } .legal h2 { margin: 28px 0 6px; font-size: 22px; }
 .legal .draft { background: #3a2433; border: 1px solid #6b3a4a; border-radius: 12px; padding: 12px 16px; color: #ffd0c8; }
 .legal li { margin: 4px 0; } .legal .updated { color: var(--soft); margin: 0 0 18px; }
+
+/* Multiplayer lobby (over the game area) */
+.lobby { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 16px; overflow: auto;
+         background: radial-gradient(700px 400px at 50% 30%, #2a1f5c, #0b0918 75%); }
+.lobby[hidden] { display: none; }
+.lb-card { width: min(460px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; text-align: center; }
+.lb-card h2 { margin: 0 0 6px; font-size: 28px; } .lb-card > p { color: var(--soft); margin: 0 0 18px; }
+.lb-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lb-choice .btn { min-height: 64px; font-size: 20px; }
+.lb-card .btn { width: 100%; }
+.lb-join { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-top: 12px; }
+.lb-join input { min-height: 48px; border-radius: 10px; border: 1px solid var(--line); background: #0e0c1f; color: var(--ink); font: 800 22px Rubik, sans-serif; letter-spacing: .3em; text-align: center; text-transform: uppercase; }
+.lb-join .btn { width: auto; }
+.lb-error { color: #ff7b6b; font-weight: 600; min-height: 1.2em; margin: 10px 0 0; }
+.lb-note { color: var(--soft); font-size: 14px; margin: 10px 0 0; }
+.lb-back { margin-top: 14px; background: none; border: 0; color: var(--soft); font: 600 15px Rubik, sans-serif; cursor: pointer; min-height: 40px; }
+.lb-back:hover { color: var(--ink); }
+.lb-label { margin: 0 !important; color: var(--soft); text-transform: uppercase; letter-spacing: .1em; font-size: 12px; }
+.lb-code { font: 800 54px Rubik, sans-serif; letter-spacing: .25em; padding-left: .25em; color: var(--gold); margin: 2px 0; }
+.lb-share { font-size: 14px; }
+.lb-players { list-style: none; padding: 0; margin: 0 0 16px; text-align: left; display: grid; gap: 6px; }
+.lb-players li { display: flex; align-items: center; gap: 10px; background: #0e0c1f; border-radius: 10px; padding: 10px 12px; font-weight: 600; }
+.lb-players i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.lb-host label { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; font-weight: 600; }
+.lb-host select { min-height: 40px; border-radius: 8px; background: #0e0c1f; color: var(--ink); border: 1px solid var(--line); font: 16px Rubik, sans-serif; padding: 0 10px; }
+
+/* Account required (shown after the loading screen when accounts are on) */
+#account-gate { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 20px; overflow: auto;
+                background: radial-gradient(800px 500px at 50% 35%, #2a1f5c, #0b0918 75%); }
+.gate-card { width: min(440px, 100%); text-align: center; display: grid; gap: 12px; justify-items: center; }
+.gate-card img { border-radius: 22px; box-shadow: 0 10px 30px #000a; }
+.gate-card h1 { margin: 6px 0 0; font-size: clamp(30px, 6vw, 40px); line-height: 1.1; }
+.gate-card p { color: var(--soft); margin: 0; }
+.gate-card .btn { width: 100%; min-height: 54px; font-size: 18px; }
+.gate-small { font-size: 14px; }

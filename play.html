@@ -22,6 +22,7 @@
 <div class="player"><div class="frame">
   <iframe id="game" title="Game" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" allowfullscreen></iframe>
   <video id="vid" controls playsinline preload="metadata" hidden></video>
+  <div class="lobby" id="lobby" hidden></div>
 </div></div>
 <div class="gamebar"><div class="wrap">
   <div><h1 id="title">Loading…</h1><div class="by" id="by"></div></div>
@@ -40,6 +41,7 @@
 <script src="forgebucks.js"></script>
 <script>window.ForgeAccount && window.ForgeAccount.requireLogin();</script>
 <script src="intro.js"></script>
+<script src="net.js"></script>
 <script src="games.js"></script>
 <script>
 {
@@ -47,6 +49,8 @@
   const frame = document.getElementById('game');
   const vid = document.getElementById('vid');
   let current = null;
+  const lobbyPanel = document.getElementById('lobby');
+  let activeLobby = null;
   // ForgeBucks: games ask for them with Forge.Arcade.earn(amount). Only messages from the game frame count.
   let capWarned = false;
   addEventListener('message', (e) => {
@@ -90,9 +94,20 @@
     frame.hidden = false;
     // Each game runs sandboxed: it can't touch the arcade, other games, or players' data.
     current = g.id;
-    loading(g, new Promise((r) => { frame.addEventListener('load', r, { once: true }); setTimeout(r, 8000); }));
-    frame.src = 'games/' + encodeURIComponent(g.id) + '/index.html';
-    frame.focus();
+    if (activeLobby) { activeLobby.leave(); activeLobby = null; }
+    lobbyPanel.hidden = true;
+    // Opens the game; onReady runs once it has loaded (used to start multiplayer games)
+    const launch = (onReady) => {
+      const ready = new Promise((r) => { frame.addEventListener('load', r, { once: true }); setTimeout(r, 8000); });
+      loading(g, ready);
+      if (onReady) ready.then(() => setTimeout(onReady, 50));
+      frame.src = 'games/' + encodeURIComponent(g.id) + '/index.html';
+      frame.focus();
+    };
+    if (g.multiplayer && window.ForgeNet) {
+      frame.removeAttribute('src');
+      activeLobby = window.ForgeNet.lobby({ game: g, frame, panel: lobbyPanel, startGame: (onReady) => launch(onReady), playSolo: () => launch() });
+    } else launch();
   }
   document.getElementById('fs').addEventListener('click', () => {
     const el = vid.hidden ? frame : vid;

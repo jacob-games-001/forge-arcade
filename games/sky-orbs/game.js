@@ -362,6 +362,11 @@
   function win() {
     Forge.Arcade.earn(30, 'all orbs');
     game.won = true;
+    if (Forge.Multiplayer.active) {   // race finished: show everyone's results
+      Forge.Multiplayer.finish(game.time, fmt(game.time), 'lower');
+      document.exitPointerLock && document.exitPointerLock();
+      return;
+    }
     Audio.tone({ freq: 523, duration: 0.15, type: 'triangle' });
     setTimeout(() => Audio.tone({ freq: 659, duration: 0.15, type: 'triangle' }), 150);
     setTimeout(() => Audio.tone({ freq: 784, duration: 0.4, type: 'triangle' }), 300);
@@ -373,6 +378,8 @@
 
   engine.onUpdate = (dt) => {
     if (!game.won) game.time += dt;
+    const me = scene.find('player');
+    if (me) Forge.Multiplayer.send({ pos: [...me.position], yaw: scene.camera.yaw, score: game.collected });
     hud.orbs.textContent = `${game.collected} / ${game.total}`;
     hud.time.textContent = fmt(game.time);
     hud.fps.textContent = `${engine.fps} fps · ${engine.renderer.drawCalls} draws`;
@@ -405,6 +412,15 @@
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape' || e.code === 'KeyP') pause();
     if (e.code === 'KeyR' && game.won) location.reload();
+  });
+
+  // Multiplayer: race to collect every orb first
+  Forge.Multiplayer.on('start', () => {
+    game.started = true;
+    hud.overlay.classList.add('hidden');
+    Forge.Multiplayer.ghosts(scene);
+    Forge.Multiplayer.scoreboard('Orbs', (s) => `${s.score} / ${game.total}`);
+    Forge.Multiplayer.waitForStart(() => { engine.paused = false; });
   });
 
   buildLevel();
