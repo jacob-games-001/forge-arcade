@@ -448,10 +448,25 @@
     return { text: "Done with the jokes. Stop being lazy, time for the game! 🎮" };
   }
 
+  const MAKER_TYPES = [['obby', /\b(obby|obstacle|parkour|course)\b/], ['targets', /\b(shoot|shooter|shooting|target|targets|blaster|aim)\b/], ['dodge', /\b(dodge|dodging|survive|survival|falling)\b/],
+    ['maze', /\b(maze|labyrinth)\b/], ['coins', /\b(coin|coins|collect|collector|platformer|tower|platform)\b/]];
+  function wantsGame(text) {
+    const asks = /\b(make|build|create|code|write|generate)\b.{0,25}\b(me|for me|us)\b|\b(can|could|will|would) you (make|build|create|code|write|generate)\b|\bgame maker\b|\bmake (me )?(a|an) .{0,20}game\b/.test(text);
+    if (!asks || !/\bgames?\b|\bobby\b/.test(text)) return null;
+    const hit = MAKER_TYPES.find(([, re]) => re.test(text));
+    return { pick: hit ? hit[0] : null };
+  }
   function answer(question) {
     const text = question.toLowerCase().replace(/[’']/g, "'");
     const funny = joke(text);
     if (funny) return funny;
+    const game = wantsGame(text);
+    if (game) {
+      const T = window.ForgeGameMaker && window.ForgeGameMaker.TYPES;
+      return game.pick && T
+        ? { text: `Yes! I picked ${T[game.pick].emoji} ${T[game.pick].name} for you in the Game maker at the top of this page. Choose a name and look, then click "Make my game".`, pick: game.pick }
+        : { text: 'Yes! Use the Game maker at the top of this page. I can make 5 kinds of games: 🪙 Coin Collector, 🧗 Obby, 🎯 Target Blaster, ☄️ Dodge Arena and 🌀 Maze Run. Pick one, choose a name and look, then click "Make my game".', pick: 'show' };
+    }
     const q = words(text).map(stem);
     if (!q.length && !/\w/.test(text)) return { text: 'Ask me something about Forge or coding!' };
     let best = null, bestScore = 0;
@@ -620,9 +635,71 @@ engine.onUpdate = (dt) => {
     box.value = '';
     const a = answer(q);
     setTimeout(() => say('bot', a.text, a.code, a.refused), 250);
+    if (a.pick && window.GameMakerUI) window.GameMakerUI.pick(a.pick === 'show' ? null : a.pick);
   });
   document.querySelectorAll('.chips button').forEach((b) => b.addEventListener('click', () => { box.value = b.textContent; form.requestSubmit(); }));
-  say('bot', "Hi! I'm the Forge helper. Ask me how to build something in your game, or paste your code on the left and click Scan to check it for bugs.");
+  say('bot', "Hi! I'm the Forge helper. Ask me how to build something in your game, paste your code on the left and click Scan to check it for bugs, or ask me to make you a game!");
+
+  // ===================================================================
+  // Game maker
+  // ===================================================================
+  const GM = window.ForgeGameMaker;
+  if (GM) {
+    let type = 'coins', code = '', name = '';
+    const types = $('gm-types');
+    Object.entries(GM.TYPES).forEach(([id, t]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.type = id;
+      b.innerHTML = `<b>${t.emoji} ${t.name}</b><span>${t.blurb}</span>`;
+      b.onclick = () => pick(id);
+      types.append(b);
+    });
+    Object.entries(GM.THEMES).forEach(([id, t]) => $('gm-theme').append(new Option(t.name, id)));
+    function pick(id) {
+      if (id) type = id;
+      types.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.type === type)));
+      $('gm-name').placeholder = GM.TYPES[type].name;
+      if (id) $('game-maker').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    pick(null);
+    function makeIt() {
+      name = $('gm-name').value.trim() || GM.TYPES[type].name;
+      code = GM.make(type, { name, theme: $('gm-theme').value, difficulty: $('gm-diff').value, size: $('gm-size').value, jump: $('gm-jump').value, seed: $('gm-seed').value });
+      $('gm-code').textContent = code;
+      $('gm-out').hidden = false;
+      $('gm-frame').srcdoc = GM.indexHtml(name, code, new URL('engine/', location.href).href);
+      $('gm-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    $('gm-make').onclick = makeIt;
+    $('gm-random').onclick = () => {
+      const any = (sel) => { const o = $(sel).options; $(sel).selectedIndex = Math.floor(Math.random() * o.length); };
+      pick(Object.keys(GM.TYPES)[Math.floor(Math.random() * 5)]);
+      ['gm-theme', 'gm-diff', 'gm-size'].forEach(any);
+      $('gm-seed').value = 1 + Math.floor(Math.random() * 99999);
+      makeIt();
+    };
+    $('gm-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(code); $('gm-copy').textContent = 'Copied! Now paste it into game.js'; }
+      catch (e) { $('gm-code').parentElement.open = true; $('gm-copy').textContent = 'Select the code below and copy it'; }
+      setTimeout(() => { $('gm-copy').textContent = 'Copy game.js'; }, 2500);
+    };
+    $('gm-zip').onclick = async () => {
+      $('gm-zip').disabled = true;
+      try {
+        const engineCode = await (await fetch('engine/forge.js')).text();
+        const folder = (name.replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'my-game') + '/';
+        const readme = name + '\r\n\r\nMade with the Forge Arcade Game maker and Forge Engine.\r\nDouble-click index.html to play. Change game.js to make it your own.\r\nWhen it is ready, submit it at https://jacob-games-001.github.io/forge-arcade/create.html\r\n';
+        const blob = GM.zip([[folder + 'index.html', GM.indexHtml(name)], [folder + 'game.js', code], [folder + 'forge.js', engineCode], [folder + 'README.txt', readme]]);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = folder.slice(0, -1) + '.zip';
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      } catch (e) { alert("Couldn't make the .zip. Check your internet connection and try again."); }
+      $('gm-zip').disabled = false;
+    };
+    $('gm-scan').onclick = () => { editor.value = code; updateGutter(); runScan(); editor.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    window.GameMakerUI = { pick, make: makeIt };
+  }
 
   updateGutter();
   window.ForgeHelper = { scan, answer }; // for testing

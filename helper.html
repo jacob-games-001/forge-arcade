@@ -60,11 +60,57 @@
   .chips button { background: transparent; color: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font: 14px Rubik, sans-serif; cursor: pointer; min-height: 34px; }
   .chips button:hover { color: var(--ink); border-color: var(--soft); }
   .note { color: var(--soft); font-size: 13px; margin: 10px 0 0; }
+  .gm { margin-bottom: 22px; }
+  .gm-step { font-weight: 800; margin: 16px 0 8px; }
+  .gm-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .gm-types button { text-align: left; background: #1a1733; color: var(--ink); border: 2px solid var(--line); border-radius: 12px; padding: 12px; cursor: pointer; font: 15px Rubik, sans-serif; display: grid; gap: 4px; }
+  .gm-types button b { font-size: 17px; } .gm-types button span { color: var(--soft); font-size: 14px; }
+  .gm-types button[aria-checked="true"] { border-color: var(--ember); background: #2a1f3f; box-shadow: 0 0 0 3px #ff7a2f33; }
+  .gm-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .gm-opts label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; color: var(--soft); }
+  .gm-opts input, .gm-opts select { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #0e0c1f; color: var(--ink); font: 16px Rubik, sans-serif; padding: 0 10px; }
+  .gm-play { aspect-ratio: 16 / 9; max-height: 70vh; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #000; }
+  .gm-play iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .gm-how { color: var(--soft); line-height: 1.6; padding-left: 22px; } .gm-how b, .gm-how code { color: var(--ink); }
+  .gm-code pre { max-height: 360px; overflow: auto; background: #0e0c1f; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #e8e6f5; }
+  .gm-code summary { cursor: pointer; color: var(--soft); }
   @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 </style>
 <main class="helper">
   <h1>Code helper</h1>
-  <p class="lead">Scan your game for bugs before you submit it, and ask how to build things with Forge Engine.</p>
+  <p class="lead">Make a whole game in one click, scan your game for bugs before you submit it, and ask how to build things with Forge Engine.</p>
+  <section class="panel gm" aria-labelledby="gm-h" id="game-maker">
+    <h2 id="gm-h">🛠️ Game maker</h2>
+    <p class="sub">Pick a kind of game and a few options. The helper writes the whole game for you, ready to paste into the starter kit.</p>
+    <p class="gm-step">1. Pick a kind of game</p>
+    <div class="gm-types" id="gm-types" role="radiogroup" aria-label="Kind of game"></div>
+    <p class="gm-step">2. Make it yours</p>
+    <div class="gm-opts">
+      <label>Game name<input id="gm-name" maxlength="40" autocomplete="off"></label>
+      <label>Look<select id="gm-theme"></select></label>
+      <label>Difficulty<select id="gm-diff"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
+      <label>Size<select id="gm-size"><option value="small">Small</option><option value="medium" selected>Medium</option><option value="big">Big</option></select></label>
+      <label>Jump<select id="gm-jump"><option value="normal">Normal</option><option value="high">High</option><option value="super">Super</option></select></label>
+      <label>Level number<input id="gm-seed" type="number" min="1" max="99999" value="1234"></label>
+    </div>
+    <div class="tools"><button class="btn" id="gm-make" type="button">Make my game</button><button class="btn ghost" id="gm-random" type="button">🎲 Surprise me</button></div>
+    <div id="gm-out" hidden>
+      <p class="gm-step">3. Try it, then paste it in</p>
+      <div class="gm-play"><iframe id="gm-frame" title="Your game" sandbox="allow-scripts allow-pointer-lock"></iframe></div>
+      <div class="tools">
+        <button class="btn" id="gm-copy" type="button">Copy game.js</button>
+        <button class="btn ghost" id="gm-zip" type="button">Download the whole game (.zip)</button>
+        <button class="btn ghost" id="gm-scan" type="button">Open it in the bug scanner</button>
+      </div>
+      <ol class="gm-how">
+        <li>Download the <a href="starter-kit.zip">starter kit</a> and unzip it (or use the .zip button above, which has everything already in it).</li>
+        <li>Open <code>game.js</code> in a text editor, select everything (<b>Cmd+A</b> on Mac, <b>Ctrl+A</b> on Windows) and delete it.</li>
+        <li>Click <b>Copy game.js</b>, paste it in (<b>Cmd+V</b> / <b>Ctrl+V</b>) and save.</li>
+        <li>Double-click <code>index.html</code> to play. Every part of the code has notes, so you can change anything!</li>
+      </ol>
+      <details class="gm-code"><summary>See the code</summary><pre id="gm-code"></pre></details>
+    </div>
+  </section>
   <div class="cols">
     <section class="panel" aria-labelledby="scan-h">
       <h2 id="scan-h">Bug scanner</h2>
@@ -83,7 +129,7 @@
       <p class="sub">Questions about Forge Engine and coding only.</p>
       <div id="chatlog" aria-live="polite"></div>
       <form id="ask"><input id="question" autocomplete="off" placeholder="e.g. how do I make a moving platform?" aria-label="Your question"><button class="btn" type="submit">Ask</button></form>
-      <div class="chips"><button type="button">How do I make a coin?</button><button type="button">How do I make a moving platform?</button><button type="button">How do I jump higher?</button><button type="button">How do I add a win screen?</button><button type="button">My game won't start</button></div>
+      <div class="chips"><button type="button">Make me an obby game</button><button type="button">How do I make a coin?</button><button type="button">How do I make a moving platform?</button><button type="button">How do I jump higher?</button><button type="button">How do I add a win screen?</button><button type="button">My game won't start</button></div>
       <p class="note">The helper and scanner follow built-in rules written for Forge Engine. They aren't AI, so they only know what they've been taught.</p>
     </section>
   </div>
@@ -96,6 +142,7 @@
 <script src="avatar.js"></script>
 <script src="accounts.js"></script>
 <script src="forgebucks.js"></script>
+<script src="gamemaker.js"></script>
 <script src="helper.js"></script>
 <script src="app.js"></script>
 </body>
