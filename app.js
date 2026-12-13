@@ -2,7 +2,7 @@
 // Chrome/Edge: Install opens the browser's real install prompt.
 // Safari/iPhone/iPad: websites can't install themselves, so Install shows the exact steps.
 (() => {
-  const VERSION = '2026.12.13-9';
+  const VERSION = '2026.12.13-10';
   window.FORGE_VERSION = VERSION;
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => {
@@ -170,7 +170,49 @@
       }
     } else if (link) link.remove();
   }
+  // ---- Share Forge Arcade: a QR code friends can scan, plus Share and Copy ----
+  const SITE = 'https://jacob-games-001.github.io/forge-arcade/';
+  function openShare(e) {
+    if (e) e.preventDefault();
+    let box = document.getElementById('share-box');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'share-box';
+      box.className = 'share-box';
+      box.innerHTML = `<div class="share-card" role="dialog" aria-modal="true" aria-labelledby="share-h">
+        <button class="share-x" type="button" aria-label="Close">✕</button>
+        <h2 id="share-h">Share Forge Arcade</h2>
+        <p>Friends can point their phone camera at this code to play.</p>
+        <img src="icons/qr.png" alt="QR code for ${SITE}" width="260" height="260">
+        <p class="share-url">${SITE.replace('https://', '')}</p>
+        <div class="share-btns"><button class="btn" type="button" id="share-send">📤 Share link</button><button class="btn ghost" type="button" id="share-copy">Copy link</button></div>
+      </div>`;
+      document.body.appendChild(box);
+      const close = () => { box.hidden = true; };
+      box.addEventListener('click', (ev) => { if (ev.target === box) close(); });
+      box.querySelector('.share-x').addEventListener('click', close);
+      addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
+      const send = box.querySelector('#share-send');
+      if (!navigator.share) send.hidden = true;
+      send.addEventListener('click', () => navigator.share({ title: 'Forge Arcade', text: 'Play free games with me on Forge Arcade!', url: SITE }).catch(() => {}));
+      box.querySelector('#share-copy').addEventListener('click', async (ev) => {
+        try { await navigator.clipboard.writeText(SITE); ev.target.textContent = 'Copied!'; } catch (err) { ev.target.textContent = SITE; }
+        setTimeout(() => { ev.target.textContent = 'Copy link'; }, 1800);
+      });
+    }
+    box.hidden = false;
+    box.querySelector('.share-x').focus();
+  }
+  window.ForgeShare = openShare;
   function setup() {
+    document.querySelectorAll('[data-share]').forEach((el) => el.addEventListener('click', openShare));
+    const foot2 = document.querySelector('footer .wrap span:last-child');
+    if (foot2 && !document.getElementById('share-link')) {
+      const s = document.createElement('a');
+      s.href = '#'; s.id = 'share-link'; s.textContent = '📷 Share Forge Arcade';
+      s.addEventListener('click', openShare);
+      foot2.prepend(s, document.createTextNode(' · '));
+    }
     if (window.ForgeAccount) { window.ForgeAccount.onChange(modLink); window.ForgeAccount.ready.then(modLink); }
     // Phones: fold the menu away behind a ☰ button
     const head = document.querySelector('header .wrap'), nav = head && head.querySelector('nav');
