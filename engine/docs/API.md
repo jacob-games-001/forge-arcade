@@ -1,0 +1,310 @@
+# Forge Engine API reference (v0.6.0)
+
+Everything lives in one global, `Forge`, created by `engine/forge.js`.
+
+- [Engine](#engine)
+- [Scene](#scene)
+- [Entity](#entity)
+- [Component](#component)
+- [Camera](#camera)
+- [Mesh](#mesh)
+- [Physics](#physics)
+- [Input](#input)
+- [Audio](#audio)
+- [Math](#math)
+- [Forge Arcade: ForgeBucks](#forge-arcade-forgebucks)
+- [Ready-made components](#ready-made-components)
+
+Conventions: vectors are plain arrays `[x, y, z]`, colors are `[r, g, b]` from 0 to 1, angles are in radians, and **+Y is up**. With yaw 0 the camera looks toward **−Z**.
+
+---
+
+## Engine
+
+```js
+const engine = new Forge.Engine(canvas, { tickRate: 60 });
+engine.start();
+```
+
+| Option | Description |
+|---|---|
+| `tickRate` | Simulation updates per second (default 60) |
+| `pixelHeight` | Pixel-art mode: draws the game this many pixels tall (e.g. `200`) and scales it up with crisp, chunky pixels |
+
+| Member | Description |
+|---|---|
+| `renderer` | The `Forge.Renderer`; `renderer.drawCalls` is the number of draws last frame |
+| `input` | The `Forge.Input` for this canvas |
+| `scene` | The active `Forge.Scene` |
+| `setScene(scene)` | Swap to another scene (for example, a new level) |
+| `start()` / `stop()` | Run or stop the loop |
+| `paused` | When `true`, updates stop but rendering continues |
+| `timeScale` | `0.5` = slow motion, `2` = double speed |
+| `fps` | Measured frames per second |
+| `onUpdate = (dt) => {}` | Optional hook called after every simulation step |
+
+Game logic runs at a fixed `tickRate` (60 Hz by default), so `dt` is always the same, whatever the monitor's refresh rate. Rendering happens once per display frame.
+
+## Scene
+
+| Member | Description |
+|---|---|
+| `spawn(options)` | Create an `Entity` from options and add it. Returns the entity. |
+| `add(entity)` | Add an existing entity |
+| `find(name)` | First entity with that name, or `null` |
+| `findByTag(tag)` | Array of entities with that tag |
+| `entities` | All live entities |
+| `camera` | The scene's `Camera` |
+| `light` | `{ direction: [x,y,z], color: [r,g,b] }`: the sun. `direction` is the way the light travels. |
+| `ambient` | Ambient light color |
+| `fogColor` | Fog color, also used as the sky color |
+| `fogDensity` | `0` turns fog off; about `0.01` gives light haze |
+| `time` | Seconds of simulated time |
+
+Entities spawned during an update appear at the start of the next one.
+
+## Entity
+
+```js
+const crate = scene.spawn({
+  name: 'crate',
+  tags: ['pushable'],
+  mesh: Forge.Mesh.shared.box,
+  position: [0, 1, 0],
+  rotation: [0, Math.PI / 4, 0],
+  scale: [1, 1, 1],
+  color: [0.8, 0.5, 0.2],
+  solid: true,
+});
+```
+
+| Option / property | Default | Description |
+|---|---|---|
+| `name` | auto | For `scene.find` |
+| `tags` | `[]` | Stored as a `Set` in `entity.tags` |
+| `position`, `rotation`, `scale` | origin, none, 1 | Rotation is Euler `[x, y, z]`, applied Y, then X, then Z |
+| `mesh` | `null` | Entities without a mesh are invisible, which is useful for players and triggers |
+| `color` | white | Base color |
+| `emissive` | `0` | `1` ignores lighting (glowing) |
+| `checker` | `0` | Checker tile size in world units; `0` turns it off |
+| `opacity` | `1` | Below 1 makes the entity transparent |
+| `visible` | `true` | |
+| `solid` | `false` | Blocks `Physics.moveAndSlide` |
+| `collider` | scale / 2 | `{ half: [x, y, z] }` sets a custom box size |
+
+Methods: `add(component)`, `get(ComponentClass)`, `destroy()`, `bounds()` (returns `{min, max}`), `halfExtents()`, `worldMatrix()`.
+
+Colliders are axis-aligned boxes and ignore rotation.
+
+## Component
+
+Extend `Forge.Component` to give entities behavior. Every method is optional.
+
+```js
+class Bobber extends Forge.Component {
+  constructor(height) { super(); this.height = height; }
+  start() { this.baseY = this.entity.position[1]; }          // once, when added to the scene
+  update(dt) {                                              // every tick
+    const t = this.entity.scene.time;
+    this.entity.position[1] = this.baseY + Math.sin(t) * this.height;
+  }
+  onDestroy() {}                                            // when the entity is removed
+}
+entity.add(new Bobber(0.5));
+```
+
+Inside a component, `this.entity` is the owner and `this.entity.scene` is its scene.
+
+## Camera
+
+| Property | Default | Description |
+|---|---|---|
+| `position` | `[0, 2, 5]` | |
+| `yaw` | `0` | Turn left/right; positive turns right |
+| `pitch` | `0` | Look up/down; positive looks up |
+| `fov` | 70° | Vertical field of view in radians |
+| `near`, `far` | `0.05`, `500` | Clip distances |
+| `ortho` | `0` | Above 0 switches to a flat 2D view with no perspective. The number is how many world units fit from the centre of the screen to the top edge |
+| `up` | `[0, 1, 0]` | Which way is "up" on screen. For a camera looking straight down, use `[0, 0, -1]` |
+
+### Making a 2D game
+
+Put the camera above the world looking straight down, switch to the flat view, and turn on pixel-art mode. Then build your sprites from flat boxes with `emissive: 1` so the colours stay crisp:
+
+```js
+const engine = new Forge.Engine(canvas, { pixelHeight: 200 });
+const cam = engine.scene.camera;
+cam.ortho = 9;                 // 18 world units from top to bottom of the screen
+cam.position = [0, 40, 0];
+cam.pitch = -Math.PI / 2;      // look straight down
+cam.up = [0, 0, -1];           // -Z is the top of the screen
+cam.near = 1; cam.far = 100;
+engine.scene.fogDensity = 0;
+```
+
+Things with a higher y are drawn on top. See `games/pixel-highway` on Forge Arcade for a full example.
+
+`forward()` returns the unit vector the camera faces.
+
+## Mesh
+
+Use `Forge.Mesh.shared.box`, `.sphere` or `.plane`. These are unit size (1×1×1) and centered on the origin; size them with `scale`.
+
+To build your own geometry, call `new Forge.Mesh(vertices, indices)`. Vertices are interleaved `[x, y, z, nx, ny, nz, ...]`. Indices are triangles wound counter-clockwise when viewed from the front.
+
+## Physics
+
+| Function | Description |
+|---|---|
+| `Physics.moveAndSlide(entity, delta, scene)` | Move by `delta`, sliding along solid entities. Returns `{ ground, ceiling, hitX, hitY, hitZ }`; `ground` is the entity landed on. |
+| `Physics.overlapping(entity, scene, tag?)` | Entities whose bounds overlap this one, optionally filtered by tag. Use it for pickups and triggers. |
+| `Physics.raycast(origin, dir, maxDist, scene, filter?)` | Nearest hit `{ entity, distance, point }` or `null`. `dir` must be normalized. By default it tests solid entities only. |
+| `Physics.overlap(boxA, boxB)` | Test two `{min, max}` boxes |
+
+Gravity and velocity are handled by your own components. See `PlayerController` in `examples/sky-orbs/game.js` for a full character controller with jumping, coyote time and moving platforms.
+
+## Input
+
+Key names are [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code) values, for example `'KeyW'`, `'Space'`, `'ShiftLeft'` or `'ArrowUp'`.
+
+| Method | Description |
+|---|---|
+| `isDown(code)` | Key is held |
+| `wasPressed(code)` | Key went down this tick |
+| `wasClicked(button = 0)` | Mouse button went down this tick |
+| `axis(negKeys, posKeys)` | −1, 0 or 1, e.g. `axis(['KeyA'], ['KeyD'])` |
+| `consumeMouse()` | `[dx, dy]` mouse movement since the last call (while the pointer is locked) |
+| `lockPointer()` | Capture the mouse for FPS controls; call it from a click |
+| `locked` | Whether the pointer is captured |
+
+### Controllers
+
+Game controllers (Xbox, PlayStation, Switch Pro, Steam Deck) work automatically and press the same key names, so keyboard games need no changes:
+
+| Controller | Acts like |
+|---|---|
+| Left stick | `KeyW` `KeyA` `KeyS` `KeyD` and the arrow keys |
+| Right stick | Mouse movement (look around) |
+| A / Cross | `Space` |
+| X / Square | `ShiftLeft` |
+| Y / Triangle | `KeyM` |
+| Right / left trigger | `KeyW` + `ArrowUp` / `KeyS` + `ArrowDown` |
+| D-pad | Arrow keys |
+| Start | `Escape` (pause) |
+
+On a start screen with the id `overlay`, the D-pad moves between its buttons and A presses them.
+
+### Touch controls
+
+On touch screens, Forge shows on-screen controls automatically: a joystick, swipe-to-look, **Jump** and **Sprint** buttons, and a pause button. They hide while `#overlay` is showing. Change them for your game:
+
+```js
+if (engine.input.touch) engine.input.setTouchControls({
+  stick: 'move',          // 'move' (4 directions), 'horizontal', or false
+  look: true,             // swipe on the right side to look around
+  left: [],               // extra buttons on the left: { label, key }
+  buttons: [{ label: 'Jump', key: 'Space' }],   // buttons on the right; key 'Click' acts like a mouse click
+  pause: true,            // show the pause button (sends Escape)
+});
+```
+
+Add `?touch` to the end of your game's address to see touch controls on a computer. While they're showing, the page body has the class `forge-touch-on`, so you can move your HUD out of the way.
+
+## Audio
+
+```js
+Forge.Audio.tone({ freq: 440, to: 880, duration: 0.2, type: 'square', volume: 1 });
+```
+
+`type` is `'sine'`, `'square'`, `'sawtooth'` or `'triangle'`. `to` slides the pitch. `Forge.Audio.volume` sets the master volume. Browsers only allow sound after the first click or key press, and the engine handles that for you.
+
+## Math
+
+`Forge.Vec3`: `add`, `sub`, `scale`, `dot`, `cross`, `length`, `normalize`, `distance`, `lerp`. Every function returns a new array.
+
+`Forge.Mat4`: `identity`, `multiply`, `perspective`, `orthographic`, `lookAt`, `rotationX/Y/Z`, `fromTRS`, `normalMatrix`. These use column-major `Float32Array`s, the same layout as WebGL.
+
+## Ready-made components
+
+### `Forge.FirstPersonController(input, options)`
+
+A complete first-person player: mouse or arrow-key look, WASD movement, Shift to sprint, Space to jump (with coyote time), gravity, riding `Mover` platforms, and respawning after a fall. It also moves the camera.
+
+```js
+const player = scene.spawn({ position: [0, 1, 0] });
+const controls = player.add(new Forge.FirstPersonController(engine.input, {
+  speed: 6.5, sprintSpeed: 10, jumpSpeed: 9, gravity: 25,
+  eyeHeight: 0.65, sensitivity: 0.0025, fallLimit: -25,
+  onLand: (ground) => {},   // landed on an entity; check ground.tags for bounce pads, checkpoints and so on
+  onJump: () => {},
+  onFall: () => {},         // fell below fallLimit, just before respawning
+}));
+controls.respawnPoint = [0, 1, 0];  // move the respawn spot (for example, at a checkpoint)
+controls.velocity[1] = 16;          // launch the player upward (bounce pad)
+```
+
+Read `controls.grounded` and `controls.ground` to find out what the player is standing on.
+
+### `Forge.Mover(from, to, period = 4)`
+
+Slides an entity smoothly between two positions. `period` is the seconds for a full round trip. Players using `FirstPersonController` ride along when standing on it.
+
+### `Forge.Spinner(speed = 1.5, bob = 0.25)`
+
+Spins an entity and bobs it up and down. Good for collectibles.
+
+## Forge Arcade: ForgeBucks
+
+ForgeBucks are Forge Arcade's free play currency. Players earn them by playing games and spend them in the ForgeBucks Shop. They can't be bought with real money.
+
+### `Forge.Arcade.earn(amount, reason)`
+
+Rewards the player with ForgeBucks. Up to 50 per call, and players can earn at most 10 ForgeBucks a day in total across all games. When your game runs outside Forge Arcade (for example while you test it), this does nothing.
+
+```js
+// when the player grabs a coin
+Forge.Arcade.earn(2, 'coin');
+// when they win
+Forge.Arcade.earn(20, 'win');
+```
+
+Reward real achievements rather than just time spent, and keep amounts small: a coin is usually worth 1 or 2.
+
+### `Forge.Arcade.onItems(fn)`
+
+Runs `fn(items)` straight away and again when the arcade sends the player's equipped shop items. `items` maps a slot to a value, for example `{ 'pixel-highway-paint': '#ffd23a' }`. Only games that have items in the shop receive any.
+
+## Multiplayer
+
+On Forge Arcade, games marked `multiplayer: true` show a **Solo / Multiplayer** choice. Players make a room, share its 4-letter code (up to 6 players), and the host presses **Start**. Your game finds out through `Forge.Multiplayer`. Players can't chat, which keeps them safe.
+
+| Member | Description |
+|---|---|
+| `active` | `true` when the game was started from a multiplayer room |
+| `on('start', fn)` | Runs when the room starts. Build your level here |
+| `random()` | Gives every player the same random numbers. Use it to build levels, so everyone gets the same one |
+| `mode` | The difficulty the host picked (if your game lists `modes`) |
+| `me`, `players` | You (`{ id, name, color }`) and a `Map` of everyone in the room, with their latest `state` and `result` |
+| `send(state)` | Share your state (at most 10 times a second). Include `pos` and `yaw` to appear in other players' worlds, and `score` for the scoreboard |
+| `ghosts(scene)` | Draws the other players as coloured figures with name tags |
+| `scoreboard(title, format)` | A live list of players. `format(state)` returns the text for each player |
+| `waitForStart(fn)` | Shows 3, 2, 1, GO! and runs `fn` when everyone starts |
+| `finish(score, label, better)` | You're done. Shows the results screen. `better` is `'higher'` or `'lower'` |
+| `on('state' / 'join' / 'leave' / 'finish', fn)` | React to other players |
+
+```js
+const MP = Forge.Multiplayer;
+MP.on('start', () => {
+  buildLevel(MP.random);
+  MP.ghosts(scene);
+  MP.scoreboard('Coins', (s) => `${s.score} / ${total}`);
+  MP.waitForStart(() => { engine.paused = false; });
+});
+engine.onUpdate = (dt) => {
+  MP.send({ pos: [...player.position], yaw: scene.camera.yaw, score: coins });
+};
+// when the player wins:
+MP.finish(time, `${time.toFixed(1)}s`, 'lower');
+```
+
+To test on one computer, open your game on Forge Arcade with `?nettest` in the address (for example `play.html?nettest#coin-hop`) in two browser tabs.

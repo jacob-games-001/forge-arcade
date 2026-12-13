@@ -752,7 +752,11 @@
                              font: 800 17px system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
           .forge-touch .tb.on { background: #ffffff55; transform: scale(.94); }
           .forge-touch .pause { position: absolute; top: 12px; right: 50%; transform: translateX(50%); width: 52px; height: 52px; border-radius: 50%;
-                                border: 2px solid #ffffff88; background: #00000055; color: #fff; font: 800 18px system-ui, sans-serif; }`;
+                                border: 2px solid #ffffff88; background: #00000055; color: #fff; font: 800 18px system-ui, sans-serif; }
+          @media (orientation: portrait) and (max-width: 600px) {
+            .forge-touch .pause { top: auto; right: auto; transform: none; left: 28px; bottom: 182px; }
+            .forge-touch .stick { left: 20px; bottom: 22px; }
+          }`;
         doc.head.appendChild(css);
       }
       const root = doc.createElement('div');
@@ -1348,7 +1352,7 @@
     });
   }
 
-  const VERSION = '0.6.1';
+  const VERSION = '0.6.2';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

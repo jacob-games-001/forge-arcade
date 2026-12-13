@@ -7,6 +7,7 @@
   'use strict';
   const SERVERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
   const MQTT_JS = 'https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js';
+  if (/[?&]statstest\b/.test(location.search)) window.FORGE_STATS_TEST = 1;   // tests use separate counters
   const TOPIC = 'forge-arcade/v1/live' + (window.FORGE_STATS_TEST ? '-test' : '') + '/';
   const COUNTER = 'https://abacus.jasoncameron.dev';
   const NAMESPACE = 'forge-arcade-jg001' + (window.FORGE_STATS_TEST ? '-test' : '');   // (tests use separate counters)

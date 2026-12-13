@@ -147,7 +147,11 @@ css.textContent = `
   #compass { position: fixed; top: 12px; left: 50%; width: 64px; height: 64px; margin-left: -32px; pointer-events: none; }
   #compass svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 3px #000); transition: transform .08s linear; }
   #map { position: fixed; right: 14px; top: 14px; width: 168px; height: 168px; background: #000a; border: 2px solid #ffffff55; border-radius: 8px; image-rendering: pixelated; pointer-events: none; }
-  #maphint { position: fixed; right: 16px; top: 188px; color: #fffa; font-size: 12px; pointer-events: none; }`;
+  #maphint { position: fixed; right: 16px; top: 188px; color: #fffa; font-size: 12px; pointer-events: none; }
+  @media (orientation: portrait) and (max-width: 600px) {   /* upright phones: smaller map, compass below the text */
+    #map { width: 112px; height: 112px; } #maphint { display: none; }
+    #compass { top: 70px; left: 16px; margin-left: 0; width: 52px; height: 52px; }
+  }`;
 document.head.appendChild(css);
 const compass = document.createElement('div');
 compass.id = 'compass';
