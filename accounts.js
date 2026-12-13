@@ -15,6 +15,44 @@
   const GIFT_CODES = {
     '93ec5d6ca74dbabcafb0a20fa39f19beb926fce94dd4a570b221a77c6cf6f617': 3000,
   };
+  // ---- Player-to-player gifts ----
+  // A gift code holds: amount (2 bytes), a random id (4), who it's for (3) and a check (3),
+  // written with 32 easy-to-read letters and numbers: GIFT-XXXXX-XXXXX-XXXXX-XXXXX
+  const GIFT_MAX = 1000;
+  const B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const sha = async (text) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  const forWho = async (name) => (await sha('forge-gift-to:' + String(name).trim().toLowerCase())).slice(0, 3);
+  const check = async (bytes) => (await sha('forge-arcade-gift-v1:' + [...bytes].join(','))).slice(0, 3);
+  function toB32(bytes) {
+    let bits = '', out = '';
+    bytes.forEach((b) => { bits += b.toString(2).padStart(8, '0'); });
+    bits = bits.padEnd(100, '0');
+    for (let i = 0; i < 100; i += 5) out += B32[parseInt(bits.slice(i, i + 5), 2)];
+    return 'GIFT-' + out.match(/.{5}/g).join('-');
+  }
+  function fromB32(code) {
+    const letters = code.replace(/^GIFT/, '').replace(/[^A-Z0-9]/g, '');
+    if (letters.length !== 20 || [...letters].some((c) => !B32.includes(c))) return null;
+    let bits = '';
+    for (const c of letters) bits += B32.indexOf(c).toString(2).padStart(5, '0');
+    return Uint8Array.from({ length: 12 }, (_, i) => parseInt(bits.slice(i * 8, i * 8 + 8), 2));
+  }
+  async function makeGiftCode(to, amount) {
+    const b = new Uint8Array(12);
+    b[0] = amount >> 8; b[1] = amount & 255;
+    crypto.getRandomValues(b.subarray(2, 6));
+    b.set(await forWho(to), 6);
+    b.set(await check(b.slice(0, 9)), 9);
+    return toB32(b);
+  }
+  async function readGiftCode(code, myName) {
+    const b = fromB32(code);
+    if (!b) return null;
+    const ok = (await check(b.slice(0, 9))).every((v, i) => v === b[9 + i]);
+    if (!ok) return null;
+    const mine = (await forWho(myName)).every((v, i) => v === b[6 + i]);
+    return { amount: (b[0] << 8) | b[1], id: 'gift:' + [...b.slice(2, 6)].join('.'), mine };
+  }
   const FREE_EQUIPPED = { avatar: 'avatar-flame', theme: 'theme-ember', 'pixel-highway-paint': 'paint-red', ...((window.ForgeAvatar && window.ForgeAvatar.DEFAULT_LOOK) || {}) };
   const DAILY_CAP = 10;
   const listeners = [];
@@ -141,6 +179,17 @@
       async redeem(code) {
         const p = mine().profile;
         const clean = String(code || '').trim().toUpperCase().replace(/\s+/g, '');
+        if (clean.startsWith('GIFT')) {   // a gift from another player
+          const g = await readGiftCode(clean, p.username);
+          if (!g || !g.amount || g.amount > GIFT_MAX) throw new Error("That gift code isn't right. Check every letter and try again.");
+          if (!g.mine) throw new Error(`That gift is for someone else, not ${p.username}.`);
+          p.redeemed = p.redeemed || [];
+          if (p.redeemed.includes(g.id)) throw new Error('You already opened this gift.');
+          p.redeemed.push(g.id);
+          p.forgebucks += g.amount;
+          touch();
+          return g.amount;
+        }
         const data = new TextEncoder().encode('forge-gift-v1:' + clean);
         const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map((b) => b.toString(16).padStart(2, '0')).join('');
         const amount = GIFT_CODES[hash];
@@ -151,6 +200,21 @@
         p.forgebucks += amount;
         touch();
         return amount;
+      },
+      // Send ForgeBucks to a friend: takes them from you and gives you a code for your friend
+      async sendGift(to, amount) {
+        const p = mine().profile;
+        to = String(to || '').trim();
+        amount = Math.floor(+amount);
+        if (!USERNAME.test(to)) throw new Error("Type your friend's username exactly.");
+        if (to.toLowerCase() === p.username.toLowerCase()) throw new Error("You can't send a gift to yourself.");
+        if (!(amount >= 1 && amount <= GIFT_MAX)) throw new Error(`Gifts can be 1 to ${GIFT_MAX.toLocaleString()} ForgeBucks.`);
+        if (amount > p.forgebucks) throw new Error("You don't have that many ForgeBucks.");
+        const code = await makeGiftCode(to, amount);
+        p.forgebucks -= amount;
+        p.sentGifts = [{ to, amount, code, at: new Date().toISOString() }, ...(p.sentGifts || [])].slice(0, 20);
+        touch();
+        return code;
       },
       async useBoost(item) {
         const p = mine().profile;
@@ -268,6 +332,7 @@
       async equip(item) { return !!(await rpc('equip_item', { item })); },
       async useBoost(item) { return !!(await rpc('use_boost', { item })); },
       async redeem() { throw new Error('Gift codes work with device accounts only for now.'); },
+      async sendGift() { throw new Error('Gifts work with device accounts only for now.'); },
       makeCode: null,
       useCode: null,
     };

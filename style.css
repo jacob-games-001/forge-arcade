@@ -328,4 +328,12 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 @media (prefers-reduced-motion: reduce) { .stats .live.on i { animation: none; } }
 
 .av-gift { margin-top: 10px; text-align: left; } .av-gift summary { cursor: pointer; color: var(--soft); text-align: center; font-size: 14px; }
-.av-gift form { display: flex; gap: 8px; margin-top: 8px; } .av-gift input { flex: 1; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #0e0c1f; color: var(--ink); font: 16px Rubik, sans-serif; padding: 0 10px; text-transform: uppercase; }
+#av-giftform { display: flex; gap: 8px; margin-top: 8px; } #av-code { flex: 1; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #0e0c1f; color: var(--ink); font: 16px Rubik, sans-serif; padding: 0 10px; text-transform: uppercase; }
+
+.av-sendform { display: grid; gap: 8px; margin-top: 8px; } .av-sendform label { display: grid; gap: 4px; font-size: 14px; color: var(--soft); text-align: left; }
+.av-sendform input { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #0e0c1f; color: var(--ink); font: 16px Rubik, sans-serif; padding: 0 10px; }
+.av-safety { font-size: 13px; color: var(--gold); margin: 8px 0 0; text-align: left; }
+.av-code { display: flex; gap: 8px; align-items: center; } .av-code code { flex: 1; background: #0e0c1f; border: 1px solid var(--gold); border-radius: 8px; padding: 8px; font-size: 14px; color: var(--gold); overflow-wrap: anywhere; }
+#av-made p { margin: 10px 0 6px; font-size: 14px; text-align: left; }
+.av-sent-h { font-weight: 700; margin: 12px 0 4px; font-size: 14px; text-align: left; }
+.av-sent-row { display: grid; gap: 2px; font-size: 13px; color: var(--soft); text-align: left; padding: 6px 0; border-top: 1px solid var(--line); } .av-sent-row code { color: var(--ink); overflow-wrap: anywhere; }

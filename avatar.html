@@ -25,8 +25,22 @@
     <h1 id="av-name">Your avatar</h1>
     <p class="av-balance"><span class="fb-coin" id="av-coin"></span><b id="av-fb">0</b> ForgeBucks</p>
     <details class="av-gift"><summary>Have a gift code?</summary>
-      <form id="av-giftform"><input id="av-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FORGE-XXXX-XXXX" aria-label="Gift code"><button class="btn" type="submit">Redeem</button></form>
+      <form id="av-giftform"><input id="av-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gift code" aria-label="Gift code"><button class="btn" type="submit">Redeem</button></form>
       <p class="acct-error" id="av-gifterr" role="alert"></p>
+    </details>
+    <details class="av-gift" id="av-send"><summary>🎁 Gift ForgeBucks to a friend</summary>
+      <form id="av-sendform" class="av-sendform">
+        <label>Friend's username<input id="av-to" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="their username"></label>
+        <label>How many<input id="av-amount" type="number" min="1" max="1000" value="50" inputmode="numeric"></label>
+        <button class="btn" type="submit">Make gift code</button>
+      </form>
+      <p class="av-safety">Only gift people you know in real life. Nobody from Forge Arcade will ever ask you for ForgeBucks.</p>
+      <p class="acct-error" id="av-senderr" role="alert"></p>
+      <div id="av-made" hidden>
+        <p>Send this code to <b id="av-made-to"></b>. Only they can open it:</p>
+        <div class="av-code"><code id="av-made-code"></code><button class="btn ghost" type="button" id="av-copy">Copy</button></div>
+      </div>
+      <div id="av-sent"></div>
     </details>
     <div class="av-try" id="av-try" hidden>
       <p id="av-try-text"></p>
@@ -128,6 +142,41 @@
       draw();
     } catch (err) { $('av-gifterr').textContent = err.message; }
   };
+  function drawSent() {
+    const list = (A.profile && A.profile.sentGifts) || [];
+    const box = $('av-sent');
+    box.textContent = '';
+    if (!list.length) return;
+    const h = document.createElement('p'); h.className = 'av-sent-h'; h.textContent = 'Gifts you sent';
+    box.append(h);
+    list.slice(0, 5).forEach((g) => {
+      const row = document.createElement('div'); row.className = 'av-sent-row';
+      row.innerHTML = '<span></span><code></code>';
+      row.querySelector('span').textContent = `${g.amount.toLocaleString()} to ${g.to}`;
+      row.querySelector('code').textContent = g.code;
+      box.append(row);
+    });
+  }
+  $('av-sendform').onsubmit = async (e) => {
+    e.preventDefault();
+    $('av-senderr').textContent = '';
+    const to = $('av-to').value.trim(), amount = +$('av-amount').value;
+    if (!confirm(`Send ${amount.toLocaleString()} ForgeBucks to ${to}? They'll be taken from your account now.`)) return;
+    try {
+      const code = await A.sendGift(to, amount);
+      $('av-made-to').textContent = to;
+      $('av-made-code').textContent = code;
+      $('av-made').hidden = false;
+      FB.toast(`🎁 Gift for ${to} is ready!`);
+      draw(); drawSent();
+    } catch (err) { $('av-senderr').textContent = err.message; }
+  };
+  $('av-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('av-made-code').textContent); $('av-copy').textContent = 'Copied!'; } catch (e) { $('av-copy').textContent = 'Select it to copy'; }
+    setTimeout(() => { $('av-copy').textContent = 'Copy'; }, 1800);
+  };
+  A.onChange(drawSent);
+  A.ready.then(drawSent);
   A.onChange(draw);
   A.ready.then(draw);
 }
