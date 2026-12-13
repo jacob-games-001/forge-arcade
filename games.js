@@ -5,6 +5,17 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'trailer',
+    type: 'video',
+    title: 'Forge Arcade trailer',
+    creator: 'forge.engine',
+    description: 'Race, climb, pop, explore, play with friends, dress up your avatar and make your own games. All free, on Forge Arcade!',
+    genre: 'Trailer · Video',
+    cover: 'cover.jpg',
+    added: '2026-12-13',
+    length: '0:37',
+  },
+  {
     id: 'how-to-make-a-game',
     type: 'video',
     title: 'How to make a game',

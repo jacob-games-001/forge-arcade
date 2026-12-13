@@ -42,7 +42,7 @@
 <script>
 {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const videos = (window.FORGE_GAMES || []).filter((g) => g.type === 'video').sort((a, b) => (a.lesson || 99) - (b.lesson || 99));
+  const videos = (window.FORGE_GAMES || []).filter((g) => g.type === 'video' && g.lesson).sort((a, b) => (a.lesson || 99) - (b.lesson || 99));
   document.getElementById('lessons').innerHTML = videos.map((v, i) => `
     <a class="lesson" href="play.html#${encodeURIComponent(v.id)}">
       <div class="lesson-thumb"><img src="videos/${encodeURIComponent(v.id)}/${encodeURIComponent(v.cover || 'cover.jpg')}" alt="" loading="lazy"><span class="lesson-play">▶</span>${v.length ? `<span class="lesson-len">${esc(v.length)}</span>` : ''}</div>
