@@ -5,6 +5,15 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'test-engine',
+    title: 'Test Engine',
+    creator: 'Forge Graphics Team',
+    description: 'Our most realistic world yet. Explore an island with real sun shadows, waving grass and trees, water that reflects, clouds and sunbeams, and find all 8 light crystals. Pick the time of day and the graphics level.',
+    genre: 'Exploration · Realistic 3D',
+    cover: 'cover.jpg',
+    added: '2026-12-13',
+  },
+  {
     id: 'trailer',
     type: 'video',
     title: 'Forge Arcade trailer',
