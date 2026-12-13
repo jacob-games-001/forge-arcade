@@ -16,7 +16,7 @@
 <body>
 <header><div class="wrap">
   <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
-  <nav><a href="index.html#games" aria-current="page">Games</a><a href="create.html">Make a game</a><a href="helper.html">Code helper</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a></nav>
+  <nav><a href="index.html#games" aria-current="page">Games</a><a href="create.html">Make a game</a><a href="learn.html">Learn</a><a href="helper.html">Code helper</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a></nav>
 </div></header>
 
 <div class="hero"><div class="wrap">
@@ -32,6 +32,7 @@
 </div></div>
 
 <section id="games"><div class="wrap">
+  <a class="learn-strip" href="learn.html"><span>🎓</span><div><b>Want to make your own game?</b><small>Watch the videos on the Learn page. No experience needed!</small></div><span class="go">Learn →</span></a>
   <h2>All games</h2>
   <div class="grid" id="grid"></div>
 </div></section>
@@ -55,7 +56,7 @@
 </div></div>
 <footer><div class="wrap">
   <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
-  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></span>
+  <span><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a> · <a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></span>
 </div></footer>
 <script src="config.js"></script>
 <script src="avatar.js"></script>
@@ -77,7 +78,7 @@
     el.href = link(f);
     el.innerHTML = `<img src="${cover(f)}" alt=""><div class="cap"><div><b>${esc(f.title)}</b><span>by ${esc(f.creator)} · ${esc(f.genre)}</span></div><span class="play-badge">▶ Play</span></div>`;
   }
-  document.getElementById('grid').innerHTML = games.map((g) => `
+  document.getElementById('grid').innerHTML = games.filter((g) => g.type !== 'video').map((g) => `
     <a class="card" href="${link(g)}">
       <div class="thumb"><img src="${cover(g)}" alt="" loading="lazy">${g.type === 'video' ? '<span class="badge">▶ Video</span>' : ''}</div>
       <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div><div class="stats" data-stats="${esc(g.id)}"></div></div>

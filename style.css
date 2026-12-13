@@ -23,7 +23,7 @@ header .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
 .logo { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 20px; letter-spacing: .01em; }
 .logo svg { width: 30px; height: 30px; flex: none; }
 nav { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
-nav a { color: var(--soft); text-decoration: none; padding: 10px 14px; border-radius: 8px; font-weight: 500; }
+nav a { color: var(--soft); text-decoration: none; padding: 10px 12px; border-radius: 8px; font-weight: 500; white-space: nowrap; }
 nav a:hover, nav a[aria-current] { color: var(--ink); background: var(--panel); }
 
 /* Buttons */
@@ -85,6 +85,7 @@ code { font-family: ui-monospace, Menlo, monospace; }
 .player { background: #000; }
 .player .frame { position: relative; width: 100%; max-width: 1400px; margin: 0 auto; aspect-ratio: 16 / 9; max-height: calc(100vh - 140px); }
 .player iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+.player iframe[hidden], .player video[hidden] { display: none; }   /* only the game OR the video takes the space */
 .gamebar .wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 18px; padding-bottom: 18px; }
 .gamebar h1 { margin: 0; font-size: 28px; } .gamebar .by { color: var(--soft); }
 .gamebar .actions { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
@@ -344,7 +345,7 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 body.menu-open .menu-btn span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
 body.menu-open .menu-btn span:nth-child(2) { opacity: 0; }
 body.menu-open .menu-btn span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
-@media (max-width: 800px), (max-height: 500px) {
+@media (max-width: 1060px), (max-height: 500px) {
   header .wrap { height: 60px; padding-top: 0; padding-bottom: 0; flex-wrap: nowrap; gap: 10px; position: relative; }
   .menu-btn { display: flex; order: 3; flex: none; }
   header .wrap > :not(.logo):not(nav):not(.menu-btn) { margin-left: auto; }   /* the account pill */
@@ -390,3 +391,22 @@ body.fake-fs .fs-exit { display: grid; place-items: center; position: absolute; 
 .mod-problems { color: #ffb3b3; font-size: 14px; margin: 0 0 10px; padding-left: 20px; }
 .mod-files { font-size: 14px; color: var(--soft); overflow-wrap: anywhere; }
 .mod-locked { padding: 30px 0; }
+
+/* Learn page */
+.learn { padding-top: 28px; padding-bottom: 56px; max-width: 1000px; }
+.learn h1 { margin: 0 0 8px; font-size: clamp(30px, 4.5vw, 44px); }
+.lessons { display: grid; gap: 16px; margin-top: 20px; }
+.lesson { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; color: var(--ink); text-decoration: none; transition: border-color .15s, transform .15s; }
+.lesson:hover { border-color: var(--ember); transform: translateY(-2px); }
+.lesson-thumb { position: relative; } .lesson-thumb img { width: 100%; height: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #000; }
+.lesson-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 58px; height: 58px; border-radius: 50%; background: #ff7a2fee; color: #1a0d05; display: grid; place-items: center; font-size: 22px; padding-left: 4px; box-shadow: 0 6px 20px #0008; }
+.lesson-len { position: absolute; right: 8px; bottom: 8px; background: #000c; color: #fff; font-size: 13px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
+.lesson-body { padding: 16px 18px 16px 0; } .lesson-body small { color: var(--gold); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; font-size: 12px; }
+.lesson-body h3 { margin: 4px 0 6px; font-size: 23px; } .lesson-body p { margin: 0; color: var(--soft); }
+.learn-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.learn-link { display: grid; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; color: var(--ink); text-decoration: none; }
+.learn-link:hover { border-color: var(--gold); } .learn-link span { color: var(--soft); font-size: 14px; }
+.learn-strip { display: flex; align-items: center; gap: 14px; background: linear-gradient(90deg, #3b2a7a, #24204a); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; color: var(--ink); text-decoration: none; margin: 0 0 22px; }
+.learn-strip > span:first-child { font-size: 30px; } .learn-strip div { display: grid; flex: 1; } .learn-strip small { color: var(--soft); font-size: 14px; }
+.learn-strip .go { background: var(--ember); color: #1a0d05; font-weight: 800; border-radius: 999px; padding: 8px 14px; white-space: nowrap; }
+@media (max-width: 700px) { .lesson { grid-template-columns: minmax(0, 1fr); } .lesson-body { padding: 0 16px 16px; } }

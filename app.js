@@ -2,7 +2,7 @@
 // Chrome/Edge: Install opens the browser's real install prompt.
 // Safari/iPhone/iPad: websites can't install themselves, so Install shows the exact steps.
 (() => {
-  const VERSION = '2026.12.13-6';
+  const VERSION = '2026.12.13-7';
   window.FORGE_VERSION = VERSION;
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => {
@@ -166,7 +166,7 @@
         link = document.createElement('a');
         link.id = 'nav-inbox'; link.href = 'mod.html'; link.textContent = '📥 Inbox';
         if (/mod\.html$/.test(location.pathname)) link.setAttribute('aria-current', 'page');
-        nav.insertBefore(link, nav.querySelector('a[href*="github.com"]'));
+        nav.appendChild(link);
       }
     } else if (link) link.remove();
   }
