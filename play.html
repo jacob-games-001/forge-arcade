@@ -25,7 +25,7 @@
   <div class="lobby" id="lobby" hidden></div>
 </div></div>
 <div class="gamebar"><div class="wrap">
-  <div><h1 id="title">Loading…</h1><div class="by" id="by"></div></div>
+  <div><h1 id="title">Loading…</h1><div class="by" id="by"></div><div class="stats" id="stats"></div></div>
   <div class="actions">
     <button class="btn" id="fs" type="button">Fullscreen</button>
     <a class="btn ghost" id="more" href="index.html#games">More games</a>
@@ -44,6 +44,7 @@
 <script src="intro.js"></script>
 <script src="net.js"></script>
 <script src="games.js"></script>
+<script src="live.js"></script>
 <script>
 {
   const games = window.FORGE_GAMES || [];
@@ -101,6 +102,17 @@
     try { launched = sessionStorage.getItem('forge-launch') === '1'; sessionStorage.removeItem('forge-launch'); } catch (e) { /* ignore */ }
     ForgeIntro.show({ label: `Loading ${g.title}…`, sound: false, minTime: launched ? 500 : 1400, until: ready });
   }
+  let statsFor = null, statsVisits, statsLive = {};
+  function showStats() { const el = document.getElementById('stats'); if (el && statsFor) el.innerHTML = statsHtml(statsLive[statsFor], statsVisits); }
+  if (window.ForgeLive) ForgeLive.watch((c) => { statsLive = c; showStats(); });
+  // Live stats: playing now + visits
+  function fmtCount(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(n); }
+  function statsHtml(live, visits) {
+    const parts = [`<span class="live${live ? ' on' : ''}"><i></i>${fmtCount(live || 0)} playing</span>`];
+    if (typeof visits === 'number') parts.push(`<span>👁 ${fmtCount(visits)} visit${visits === 1 ? '' : 's'}</span>`);
+    return parts.join('');
+  }
+  
   function load() {
     const id = decodeURIComponent(location.hash.slice(1));
     const g = games.find((x) => x.id === id) || games[0];
@@ -110,6 +122,10 @@
     document.getElementById('by').textContent = 'by ' + g.creator + ' · ' + g.genre;
     document.getElementById('more').textContent = 'More games';
     document.getElementById('about').textContent = g.description;
+    if (window.ForgeLive) {
+      statsFor = g.id; statsVisits = undefined; showStats();
+      ForgeLive.playing(g.id).then((v) => { if (statsFor === g.id) { statsVisits = v; showStats(); } });
+    }
     if (g.type === 'video') {
       frame.hidden = true;
       frame.removeAttribute('src');

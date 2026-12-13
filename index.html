@@ -63,6 +63,7 @@
 <script src="forgebucks.js"></script>
 <script src="intro.js"></script>
 <script src="games.js"></script>
+<script src="live.js"></script>
 <script>
 {
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -79,8 +80,22 @@
   document.getElementById('grid').innerHTML = games.map((g) => `
     <a class="card" href="${link(g)}">
       <div class="thumb"><img src="${cover(g)}" alt="" loading="lazy">${g.type === 'video' ? '<span class="badge">▶ Video</span>' : ''}</div>
-      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div></div>
+      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div><div class="stats" data-stats="${esc(g.id)}"></div></div>
     </a>`).join('');
+  if (window.ForgeLive) {
+    const live = {}, visits = {};
+    const fill = () => document.querySelectorAll('[data-stats]').forEach((el) => { el.innerHTML = statsHtml(live[el.dataset.stats], visits[el.dataset.stats]); });
+    fill();
+    ForgeLive.visits(games.map((g) => g.id)).then((v) => { Object.assign(visits, v); fill(); });
+    ForgeLive.watch((c) => { for (const g of games) live[g.id] = c[g.id] || 0; fill(); });
+  }
+}
+// Live stats: playing now + visits
+function fmtCount(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(n); }
+function statsHtml(live, visits) {
+  const parts = [`<span class="live${live ? ' on' : ''}"><i></i>${fmtCount(live || 0)} playing</span>`];
+  if (typeof visits === 'number') parts.push(`<span>👁 ${fmtCount(visits)} visit${visits === 1 ? '' : 's'}</span>`);
+  return parts.join('');
 }
 </script>
 <script>

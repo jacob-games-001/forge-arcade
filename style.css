@@ -317,3 +317,12 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 .me-avatar.full svg { width: 96px; height: auto; border-radius: 16px; padding: 8px 18px; }
 
 .lb-boosts { display: grid; gap: 8px; margin-bottom: 10px; }
+
+/* Live stats on game cards and game pages */
+.stats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 13px; color: var(--soft); }
+.stats .live { display: inline-flex; align-items: center; gap: 6px; }
+.stats .live i { width: 8px; height: 8px; border-radius: 50%; background: #6b6684; }
+.stats .live.on { color: #7ee08a; } .stats .live.on i { background: #4ade80; box-shadow: 0 0 0 3px #4ade8033; animation: live-pulse 1.6s ease-in-out infinite; }
+@keyframes live-pulse { 50% { box-shadow: 0 0 0 6px #4ade8000; } }
+.gamebar .stats { margin-top: 4px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .stats .live.on i { animation: none; } }
