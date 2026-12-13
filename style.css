@@ -374,3 +374,19 @@ body.fake-fs .player .frame { position: fixed; inset: 0; z-index: 50; max-width:
 body.fake-fs .fs-exit { display: grid; place-items: center; position: absolute; left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); z-index: 60; width: 40px; height: 40px; border-radius: 50%;
   border: 2px solid #ffffff88; background: #000a; color: #fff; font: 700 18px system-ui, sans-serif; cursor: pointer; }
 @media (orientation: landscape) and (max-height: 500px) { header { position: static; } }   /* sideways phones: the bar scrolls away so the game gets the whole screen */
+
+/* Moderator inbox */
+.mod { padding-top: 28px; padding-bottom: 56px; max-width: 900px; }
+.mod h1 { margin: 0 0 8px; } .mod h2 { margin-top: 36px; }
+.mod-how { color: var(--soft); line-height: 1.7; } .mod-how code { color: var(--gold); }
+.mod-status { font-weight: 700; }
+.mod-list { display: grid; gap: 14px; }
+.mod-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.mod-top { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.mod-card h3 { margin: 0; font-size: 21px; overflow-wrap: anywhere; }
+.mod-badge { font-size: 13px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: var(--line); }
+.mod-badge.ok { background: #1f4d2c; color: #8ff0a4; } .mod-badge.bad { background: #4d1f24; color: #ffb3b3; } .mod-badge.wait { background: #4a3a10; color: #ffd23a; }
+.mod-meta { color: var(--soft); font-size: 14px; margin: 4px 0 10px; }
+.mod-problems { color: #ffb3b3; font-size: 14px; margin: 0 0 10px; padding-left: 20px; }
+.mod-files { font-size: 14px; color: var(--soft); overflow-wrap: anywhere; }
+.mod-locked { padding: 30px 0; }

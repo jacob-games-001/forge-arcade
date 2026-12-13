@@ -344,6 +344,9 @@
     profile: { get: () => profile },
     loggedIn: { get: () => !!profile },
   });
+  // Forge Arcade moderators: they see the game inbox (mod.html)
+  const MODS = ['@forge-offical', '@forge-offical-test'];
+  window.ForgeMods = { list: MODS, isMod: () => !!(backend.profile && MODS.includes(String(backend.profile.username).toLowerCase())) };
   window.ForgeAccount = Object.assign(backend, {
     configured: true,        // accounts are always on (device accounts until Supabase is set up)
     online: ONLINE,

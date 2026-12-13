@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moderator inbox · Forge Arcade</title>
+<meta name="description" content="Review games sent in to Forge Arcade.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22M16%202c2%206%209%208%209%2017a9%209%200%200%201-18%200c0-5%203-7%204-11%201%203%202%204%203%205%201-4%200-8%202-11z%22%20fill%3D%22%23ff7a2f%22/%3E%3Cpath%20d%3D%22M16%2014c1%203%205%205%205%209a5%205%200%200%201-10%200c0-3%202-4%203-7%201%202%201%202%202%203%200-2-1-3%200-5z%22%20fill%3D%22%23ffd23a%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15122b">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Forge Arcade">
+
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
+  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="helper.html">Code helper</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a><a href="https://github.com/jacob-games-001/forge-arcade">GitHub</a></nav>
+</div></header>
+
+<main class="wrap mod">
+  <h1>📥 Moderator inbox</h1>
+  <div id="mod-locked" class="mod-locked" hidden><p>Only Forge Arcade moderators can use this page.</p><a class="btn" href="index.html">Back to the games</a></div>
+  <div id="mod-main" hidden>
+    <p class="lead">Games people have sent in. The robot checks each one automatically. To decide, open it on GitHub (signed in as <b>jacob-games-001</b>) and comment:</p>
+    <ul class="mod-how"><li><code>/approve</code>: put it on Forge Arcade (the robot does the rest in about a minute)</li><li><code>/approve anyway</code>: release it even though the check found problems</li><li><code>/reject</code> and a reason, like <code>/reject it has no win screen</code></li></ul>
+    <p class="mod-status" id="mod-status">Loading…</p>
+    <div id="mod-list" class="mod-list"></div>
+    <h2>Recently decided</h2>
+    <div id="mod-done" class="mod-list"></div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
+  <span><a href="https://github.com/jacob-games-001/forge-arcade/blob/main/LICENSE">Forge Engine License</a> · <a href="create.html#rules">Arcade rules</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></span>
+</div></footer>
+<script src="config.js"></script>
+<script src="avatar.js"></script>
+<script src="accounts.js"></script>
+<script src="forgebucks.js"></script>
+<script>
+{
+  const A = window.ForgeAccount;
+  const REPO = 'jacob-games-001/forge-arcade';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const gh = async (path) => { const r = await fetch('https://api.github.com/repos/' + REPO + path, { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) throw new Error(r.status === 403 ? 'GitHub says to slow down. Try again in a few minutes.' : 'Could not reach GitHub (' + r.status + ').'); return r.json(); };
+  function field(body, label) {
+    for (const line of String(body || '').split('\n')) {
+      const clean = line.replace(/\*\*/g, '').trim();
+      const m = clean.match(new RegExp('^' + label + '(\\s*\\([^)]*\\))?\\s*:?', 'i'));
+      if (m) return clean.slice(m[0].length).trim();
+    }
+    return '';
+  }
+  async function card(issue, done) {
+    const comments = issue.comments ? await gh('/issues/' + issue.number + '/comments?per_page=50') : [];
+    const robot = comments.filter((c) => /Automatic check:|is now on Forge Arcade|was not approved|could not release/.test(c.body)).pop();
+    let status = '⏳ Waiting for the robot', cls = 'wait';
+    if (robot && /all checks passed/.test(robot.body)) { status = '✅ Checks passed'; cls = 'ok'; }
+    if (robot && /problems found|could not release/.test(robot.body)) { status = '⚠️ Problems found'; cls = 'bad'; }
+    if (done) { status = issue.state_reason === 'completed' ? '🎉 Released' : '❌ Turned down'; cls = issue.state_reason === 'completed' ? 'ok' : 'bad'; }
+    const problems = robot && /problems found|could not release/.test(robot.body) ? robot.body.split('\n').filter((l) => /^\s*-\s/.test(l)).map((l) => l.replace(/^\s*-\s*/, '').replace(/`/g, '')) : [];
+    const files = [...String(issue.body || '').matchAll(/\[([^\]]+)\]\((https:\/\/github\.com\/user-attachments\/files\/[^\s)]+)\)/g)];
+    const title = field(issue.body, 'game name') || issue.title.replace(/^game submission\s*:?\s*/i, '');
+    const el = document.createElement('article');
+    el.className = 'mod-card';
+    el.innerHTML = `<div class="mod-top"><h3>${esc(title)}</h3><span class="mod-badge ${cls}">${status}</span></div>
+      <p class="mod-meta">by ${esc(field(issue.body, 'your creator name') || issue.user.login)} · ${esc(field(issue.body, 'genre') || 'no genre')} · sent ${new Date(issue.created_at).toLocaleDateString()}</p>
+      <p>${esc(field(issue.body, 'short description') || 'No description.')}</p>
+      ${problems.length ? '<ul class="mod-problems">' + problems.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : ''}
+      ${files.length ? '<p class="mod-files">Files: ' + files.map((f) => `<a href="${esc(f[2])}">${esc(f[1])}</a>`).join(' · ') + '</p>' : '<p class="mod-files">No files attached.</p>'}
+      <a class="btn${done ? ' ghost' : ''}" href="${esc(issue.html_url)}" target="_blank" rel="noopener">${done ? 'See it on GitHub' : 'Review on GitHub'}</a>`;
+    return el;
+  }
+  async function load() {
+    try {
+      const open = (await gh('/issues?state=open&per_page=50')).filter((i) => !i.pull_request && /^game submission/i.test(i.title));
+      const closed = (await gh('/issues?state=closed&per_page=10')).filter((i) => !i.pull_request && /^game submission/i.test(i.title)).slice(0, 5);
+      $('mod-status').textContent = open.length ? `${open.length} game${open.length === 1 ? '' : 's'} waiting.` : 'Nothing waiting. 🎉';
+      $('mod-list').textContent = ''; $('mod-done').textContent = '';
+      for (const i of open) $('mod-list').append(await card(i, false));
+      for (const i of closed) $('mod-done').append(await card(i, true));
+      if (!closed.length) $('mod-done').innerHTML = '<p class="mod-meta">Nothing yet.</p>';
+    } catch (e) { $('mod-status').textContent = e.message; }
+  }
+  function gate() {
+    const ok = window.ForgeMods && window.ForgeMods.isMod();
+    $('mod-locked').hidden = ok; $('mod-main').hidden = !ok;
+    if (ok && !gate.loaded) { gate.loaded = true; load(); }
+  }
+  A.onChange(gate);
+  A.ready.then(gate);
+}
+</script>
+<script src="app.js"></script>
+</body>
+</html>

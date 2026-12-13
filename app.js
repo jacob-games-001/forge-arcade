@@ -2,7 +2,7 @@
 // Chrome/Edge: Install opens the browser's real install prompt.
 // Safari/iPhone/iPad: websites can't install themselves, so Install shows the exact steps.
 (() => {
-  const VERSION = '2026.12.13-5';
+  const VERSION = '2026.12.13-6';
   window.FORGE_VERSION = VERSION;
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => {
@@ -155,7 +155,23 @@
   }
   const band = document.getElementById('app-band');
   const bandBtn = document.getElementById('app-install');
+  // Moderators see the game inbox. (This only changes what the menu shows: approving a game
+  // still needs the jacob-games-001 GitHub account.)
+  function modLink() {
+    const nav = document.querySelector('header nav');
+    if (!nav) return;
+    let link = document.getElementById('nav-inbox');
+    if (window.ForgeMods && window.ForgeMods.isMod()) {
+      if (!link) {
+        link = document.createElement('a');
+        link.id = 'nav-inbox'; link.href = 'mod.html'; link.textContent = '📥 Inbox';
+        if (/mod\.html$/.test(location.pathname)) link.setAttribute('aria-current', 'page');
+        nav.insertBefore(link, nav.querySelector('a[href*="github.com"]'));
+      }
+    } else if (link) link.remove();
+  }
   function setup() {
+    if (window.ForgeAccount) { window.ForgeAccount.onChange(modLink); window.ForgeAccount.ready.then(modLink); }
     // Phones: fold the menu away behind a ☰ button
     const head = document.querySelector('header .wrap'), nav = head && head.querySelector('nav');
     if (nav && !document.getElementById('menu-btn')) {
