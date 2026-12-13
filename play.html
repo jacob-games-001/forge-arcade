@@ -157,12 +157,25 @@
       activeLobby = window.ForgeNet.lobby({ game: g, frame, panel: lobbyPanel, startGame: (onReady) => { activeBoost = null; launch(onReady); }, playSolo: () => chooseBoost(g, () => launch()) });
     } else chooseBoost(g, () => launch());
   }
+  // Fullscreen: the real thing where the browser allows it, otherwise (iPhone) the game covers the whole page
+  const fsExit = document.createElement('button');
+  fsExit.type = 'button'; fsExit.className = 'fs-exit'; fsExit.textContent = '✕'; fsExit.setAttribute('aria-label', 'Exit fullscreen');
+  document.querySelector('.player .frame').appendChild(fsExit);
+  const setFakeFs = (on) => { document.body.classList.toggle('fake-fs', on); frame.focus(); };
+  fsExit.addEventListener('click', () => setFakeFs(false));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') setFakeFs(false); });
   document.getElementById('fs').addEventListener('click', () => {
     const el = vid.hidden ? frame : vid;
-    const p = el.requestFullscreen && el.requestFullscreen();
-    if (p && p.catch) p.catch(() => {});
+    if (document.fullscreenEnabled && el.requestFullscreen) {
+      const p = el.requestFullscreen();
+      if (p && p.catch) p.catch(() => setFakeFs(true));
+    } else if (!vid.hidden && vid.webkitEnterFullscreen) vid.webkitEnterFullscreen();
+    else setFakeFs(true);
     frame.focus();
   });
+  // On phones and tablets, scroll the game into view when it opens
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch) frame.addEventListener('load', () => { if (frame.getAttribute('src')) document.querySelector('.player').scrollIntoView({ block: 'start' }); });
   addEventListener('hashchange', load);
   load();
 }
