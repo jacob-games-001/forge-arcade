@@ -2,7 +2,7 @@
 // Chrome/Edge: Install opens the browser's real install prompt.
 // Safari/iPhone/iPad: websites can't install themselves, so Install shows the exact steps.
 (() => {
-  const VERSION = '2026.12.13-4';
+  const VERSION = '2026.12.13-5';
   window.FORGE_VERSION = VERSION;
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => {
@@ -156,6 +156,22 @@
   const band = document.getElementById('app-band');
   const bandBtn = document.getElementById('app-install');
   function setup() {
+    // Phones: fold the menu away behind a ☰ button
+    const head = document.querySelector('header .wrap'), nav = head && head.querySelector('nav');
+    if (nav && !document.getElementById('menu-btn')) {
+      nav.id = nav.id || 'site-nav';
+      const b = document.createElement('button');
+      b.id = 'menu-btn'; b.type = 'button'; b.className = 'menu-btn';
+      b.setAttribute('aria-label', 'Menu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', nav.id);
+      b.innerHTML = '<span></span><span></span><span></span>';
+      b.addEventListener('click', () => {
+        const open = !document.body.classList.contains('menu-open');
+        document.body.classList.toggle('menu-open', open);
+        b.setAttribute('aria-expanded', String(open));
+      });
+      nav.addEventListener('click', (e) => { if (e.target.closest('a')) { document.body.classList.remove('menu-open'); b.setAttribute('aria-expanded', 'false'); } });
+      head.appendChild(b);
+    }
     const ver = document.querySelector('footer .wrap span:first-child');
     if (ver && !document.getElementById('app-version')) {
       const v = document.createElement('span');
