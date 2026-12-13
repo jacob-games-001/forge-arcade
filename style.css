@@ -326,3 +326,6 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 @keyframes live-pulse { 50% { box-shadow: 0 0 0 6px #4ade8000; } }
 .gamebar .stats { margin-top: 4px; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .stats .live.on i { animation: none; } }
+
+.av-gift { margin-top: 10px; text-align: left; } .av-gift summary { cursor: pointer; color: var(--soft); text-align: center; font-size: 14px; }
+.av-gift form { display: flex; gap: 8px; margin-top: 8px; } .av-gift input { flex: 1; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #0e0c1f; color: var(--ink); font: 16px Rubik, sans-serif; padding: 0 10px; text-transform: uppercase; }

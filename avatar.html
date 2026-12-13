@@ -24,6 +24,10 @@
     <div class="av-preview"><div class="av-figure" id="av-figure"></div><div class="av-buddy" id="av-buddy"></div><div class="av-floor"></div></div>
     <h1 id="av-name">Your avatar</h1>
     <p class="av-balance"><span class="fb-coin" id="av-coin"></span><b id="av-fb">0</b> ForgeBucks</p>
+    <details class="av-gift"><summary>Have a gift code?</summary>
+      <form id="av-giftform"><input id="av-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FORGE-XXXX-XXXX" aria-label="Gift code"><button class="btn" type="submit">Redeem</button></form>
+      <p class="acct-error" id="av-gifterr" role="alert"></p>
+    </details>
     <div class="av-try" id="av-try" hidden>
       <p id="av-try-text"></p>
       <div class="av-try-btns"><button class="btn" type="button" id="av-buy">Buy</button><button class="btn ghost" type="button" id="av-cancel">Take it off</button></div>
@@ -114,6 +118,16 @@
     draw();
   };
   $('av-cancel').onclick = () => { trying = null; draw(); };
+  $('av-giftform').onsubmit = async (e) => {
+    e.preventDefault();
+    $('av-gifterr').textContent = '';
+    try {
+      const got = await A.redeem($('av-code').value);
+      $('av-code').value = '';
+      FB.toast(`🎁 +${got.toLocaleString()} ForgeBucks!`);
+      draw();
+    } catch (err) { $('av-gifterr').textContent = err.message; }
+  };
   A.onChange(draw);
   A.ready.then(draw);
 }

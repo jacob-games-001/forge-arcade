@@ -11,6 +11,10 @@
   const USERNAME = /^(?=.*[A-Za-z0-9])[A-Za-z0-9_.\/!?@#$&*+=~^-]{3,20}$/;
   const BANNED = ['admin', 'moderator', 'forgeengine', 'forge_engine', 'official', 'staff', 'support'];
   const FREE_ITEMS = ['avatar-flame', 'theme-ember', 'paint-red'];
+  // Gift codes: scrambled code -> ForgeBucks. Each account can use each code once.
+  const GIFT_CODES = {
+    '93ec5d6ca74dbabcafb0a20fa39f19beb926fce94dd4a570b221a77c6cf6f617': 3000,
+  };
   const FREE_EQUIPPED = { avatar: 'avatar-flame', theme: 'theme-ember', 'pixel-highway-paint': 'paint-red', ...((window.ForgeAvatar && window.ForgeAvatar.DEFAULT_LOOK) || {}) };
   const DAILY_CAP = 10;
   const listeners = [];
@@ -133,6 +137,21 @@
         touch();
         return true;
       },
+      // Gift codes from Forge Arcade's owner. Only a scrambled (hashed) copy of each code is stored here.
+      async redeem(code) {
+        const p = mine().profile;
+        const clean = String(code || '').trim().toUpperCase().replace(/\s+/g, '');
+        const data = new TextEncoder().encode('forge-gift-v1:' + clean);
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        const amount = GIFT_CODES[hash];
+        if (!amount) throw new Error("That code doesn't work. Check it and try again.");
+        p.redeemed = p.redeemed || [];
+        if (p.redeemed.includes(hash)) throw new Error('This account has already used that code.');
+        p.redeemed.push(hash);
+        p.forgebucks += amount;
+        touch();
+        return amount;
+      },
       async useBoost(item) {
         const p = mine().profile;
         if (!p.boosts || !(p.boosts[item] > 0)) return false;
@@ -248,6 +267,7 @@
       async buy(item) { return !!(await rpc('buy_item', { item })); },
       async equip(item) { return !!(await rpc('equip_item', { item })); },
       async useBoost(item) { return !!(await rpc('use_boost', { item })); },
+      async redeem() { throw new Error('Gift codes work with device accounts only for now.'); },
       makeCode: null,
       useCode: null,
     };
