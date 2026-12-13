@@ -18,6 +18,13 @@
     if (!window.ForgeAvatar || !p.equipped) return null;
     return window.ForgeAvatar.colors(p.equipped).shirt;
   }
+  // Avatar colours so other players see you dressed in your outfit
+  function avatarLook(p) {
+    if (!window.ForgeAvatar || !p.equipped) return undefined;
+    const c = window.ForgeAvatar.colors(p.equipped);
+    const shoes = window.ForgeAvatar.byId(p.equipped.shoes);
+    return { skin: c.skin, shirt: c.shirt, pants: c.pants, hair: c.hair, shoes: (shoes && shoes.color) || '#262b44' };
+  }
   function colorFor(id) {
     let h = 0;
     for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -33,7 +40,7 @@
   const codeLength = () => (publicBeta() ? 6 : 4);
   function whoAmI() {
     const A = window.ForgeAccount;
-    if (A && A.loggedIn && !testMode) return { id: A.profile.id + '-' + tabId(), name: A.profile.username, color: outfitColor(A.profile) || colorFor(A.profile.id) };
+    if (A && A.loggedIn && !testMode) return { id: A.profile.id + '-' + tabId(), name: A.profile.username, color: outfitColor(A.profile) || colorFor(A.profile.id), look: avatarLook(A.profile) };
     if (A && A.loggedIn && testMode) return { id: A.profile.id + '-' + (sessionStorage.getItem('nettest-id') || (sessionStorage.setItem('nettest-id', Math.random().toString(36).slice(2, 6)), sessionStorage.getItem('nettest-id'))), name: A.profile.username, color: colorFor(A.profile.id + sessionStorage.getItem('nettest-id')) };
     if (!testMode) return null;
     let id = sessionStorage.getItem('nettest-id');
@@ -236,7 +243,7 @@
         $('#lb-start').onclick = () => {
           const mode = game.modes ? $('#lb-mode').value : null;
           lobby.lastMode = mode;
-          const start = { seed: Math.floor(Math.random() * 2 ** 31), mode, startAt: Date.now() + 4000, players: peers.map(({ id, name, color }) => ({ id, name, color })) };
+          const start = { seed: Math.floor(Math.random() * 2 ** 31), mode, startAt: Date.now() + 4000, players: peers.map(({ id, name, color, look }) => ({ id, name, color, look })) };
           conn.send('start', start);
           begin(start);
         };

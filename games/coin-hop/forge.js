@@ -1164,41 +1164,80 @@
     // Call once after making the scene; positions come from each player's state.pos.
     ghosts(scene, opts = {}) {
       const height = opts.height || 1.8;
+      const k = height / 1.8;   // everything below is for a 1.8-tall person
       const figures = new Map();
       const tags = global.document ? global.document.createElement('div') : null;
       if (tags) { tags.className = 'forge-tags'; global.document.body.appendChild(tags); }
       const mp = this;
+      const HEX = /^#[0-9a-f]{6}$/i;
+      const pick = (v, fallback) => hexToLinear(HEX.test(v) ? v : fallback);
+      // Parts of a blocky person. Sizes are [width, height, depth]; positions are
+      // [right, up, forward] from the feet. Arms and legs hang from a pivot and swing.
+      function build(p) {
+        const look = p.look || {};
+        const c = {
+          skin: pick(look.skin, '#f1c27d'), shirt: pick(look.shirt, HEX.test(p.color) ? p.color : '#0099db'),
+          pants: pick(look.pants, '#3a5ea8'), hair: pick(look.hair, '#6b4226'), shoes: pick(look.shoes, '#262b44'), dark: hexToLinear('#1a1a24'),
+        };
+        const part = (size, color, at, limb) => ({ e: scene.spawn({ mesh: Mesh.shared.box, scale: size.map((v) => v * k), color }), at, limb });
+        const parts = [
+          part([0.62, 0.62, 0.34], c.shirt, [0, 1.03, 0]),                                   // body
+          part([0.44, 0.44, 0.44], c.skin, [0, 1.56, 0]),                                    // head
+          part([0.48, 0.12, 0.48], c.hair, [0, 1.8, 0]),                                     // hair on top
+          part([0.48, 0.3, 0.1], c.hair, [0, 1.66, -0.2]),                                   // hair at the back
+          part([0.08, 0.1, 0.03], c.dark, [-0.1, 1.6, 0.225]),                               // eyes
+          part([0.08, 0.1, 0.03], c.dark, [0.1, 1.6, 0.225]),
+          part([0.16, 0.04, 0.03], c.dark, [0, 1.47, 0.225]),                                // smile
+          part([0.2, 0.44, 0.24], c.shirt, [-0.42, 1.32, 0], { side: -1, arm: true, from: 0, to: 0.44 }),   // arms (sleeve + hand)
+          part([0.18, 0.16, 0.2], c.skin, [-0.42, 1.32, 0], { side: -1, arm: true, from: 0.44, to: 0.6 }),
+          part([0.2, 0.44, 0.24], c.shirt, [0.42, 1.32, 0], { side: 1, arm: true, from: 0, to: 0.44 }),
+          part([0.18, 0.16, 0.2], c.skin, [0.42, 1.32, 0], { side: 1, arm: true, from: 0.44, to: 0.6 }),
+          part([0.27, 0.62, 0.3], c.pants, [-0.16, 0.72, 0], { side: -1, from: 0, to: 0.62 }),         // legs (leg + shoe)
+          part([0.29, 0.1, 0.38], c.shoes, [-0.16, 0.72, 0], { side: -1, from: 0.62, to: 0.72, toe: 0.04 }),
+          part([0.27, 0.62, 0.3], c.pants, [0.16, 0.72, 0], { side: 1, from: 0, to: 0.62 }),
+          part([0.29, 0.1, 0.38], c.shoes, [0.16, 0.72, 0], { side: 1, from: 0.62, to: 0.72, toe: 0.04 }),
+        ];
+        return { parts, pos: [...p.state.pos], last: [...p.state.pos], speed: 0, phase: 0, tag: null };
+      }
       class Ghosts extends Component {
         update(dt) {
           for (const [id, p] of mp.players) {
             if (id === mp.me.id || !p.state || !p.state.pos) continue;
             let f = figures.get(id);
             if (!f) {
-              const col = hexToLinear(p.color);
-              f = {
-                body: scene.spawn({ mesh: Mesh.shared.box, scale: [0.7, height * 0.62, 0.7], color: col }),
-                head: scene.spawn({ mesh: Mesh.shared.sphere, scale: [0.6, 0.6, 0.6], color: col.map((c) => Math.min(1, c * 1.3 + 0.1)) }),
-                pos: [...p.state.pos],
-                tag: null,
-              };
+              f = build(p);
               if (tags) { f.tag = global.document.createElement('span'); f.tag.textContent = p.name; tags.appendChild(f.tag); }
               figures.set(id, f);
             }
-            // glide towards the latest position
+            // glide towards the latest position, and work out how fast they're walking
             f.pos = Vec3.lerp(f.pos, p.state.pos, Math.min(1, dt * 12));
+            const moved = Math.hypot(f.pos[0] - f.last[0], f.pos[2] - f.last[2]) / Math.max(dt, 1e-3);
+            f.last = [...f.pos];
+            f.speed += (moved - f.speed) * Math.min(1, dt * 8);
+            f.phase += dt * (2 + f.speed * 1.6);
+            const swing = Math.sin(f.phase) * Math.min(1, f.speed / 5) * 0.75;
             const feet = f.pos[1] - (opts.eyeAbove || 0.9);
-            f.body.position = [f.pos[0], feet + height * 0.31, f.pos[2]];
-            f.head.position = [f.pos[0], feet + height * 0.62 + 0.3, f.pos[2]];
-            f.body.rotation[1] = -(p.state.yaw || 0);
+            const yaw = p.state.yaw || 0;
+            const fw = [Math.sin(yaw), 0, -Math.cos(yaw)], rt = [Math.cos(yaw), 0, Math.sin(yaw)];
+            const place = (r, u, fwd) => [f.pos[0] + (rt[0] * r + fw[0] * fwd) * k, feet + u * k, f.pos[2] + (rt[2] * r + fw[2] * fwd) * k];
+            for (const { e, at, limb } of f.parts) {
+              if (!limb) { e.position = place(at[0], at[1], at[2]); e.rotation = [0, -yaw, 0]; continue; }
+              // arms swing the opposite way to the leg on the same side
+              const a = (limb.arm ? -swing : swing) * limb.side;
+              const mid = (limb.from + limb.to) / 2;
+              e.position = place(at[0], at[1] - Math.cos(a) * mid, at[2] + Math.sin(a) * mid + (limb.toe || 0));
+              e.rotation = [a, -yaw, 0];
+            }
             if (f.tag) {
-              const sp = project(scene, [f.pos[0], feet + height + 0.55, f.pos[2]]);
+              const sp = project(scene, [f.pos[0], feet + (1.85 * k) + 0.35, f.pos[2]]);
               f.tag.style.display = sp ? '' : 'none';
               if (sp) f.tag.style.transform = `translate(${sp[0]}px, ${sp[1]}px) translate(-50%, -100%)`;
             }
           }
           for (const [id, f] of figures) {
             if (mp.players.has(id)) continue;
-            f.body.destroy(); f.head.destroy(); if (f.tag) f.tag.remove();
+            f.parts.forEach(({ e }) => e.destroy());
+            if (f.tag) f.tag.remove();
             figures.delete(id);
           }
         }
@@ -1309,7 +1348,7 @@
     });
   }
 
-  const VERSION = '0.6.0';
+  const VERSION = '0.6.1';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

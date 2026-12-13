@@ -196,7 +196,7 @@
   // Colours for 3D figures in multiplayer
   function colors(equipped) {
     const L = look(equipped);
-    return { skin: L.skin.color, shirt: L.shirt.color, pants: L.pants.color, hair: L.hair.color || L.skin.color };
+    return { skin: L.skin.color, shirt: L.shirt.color, pants: L.pants.color, hair: L.hair.style === 'bald' ? L.skin.color : L.hair.color || L.skin.color };
   }
 
   window.ForgeAvatar = { ITEMS, BOOSTS, DEFAULT_LOOK, SLOTS: Object.keys(DEFAULT_LOOK), byId, svg, headSvg, itemSvg, colors };
