@@ -1,0 +1,241 @@
+# Forge Arcade moderation robot.
+# When someone sends in a game (a "Game submission" issue), it checks the files and posts a report.
+# A moderator (the repo owner) comments /approve, /approve anyway, or /reject <reason>.
+# /approve puts the game in games/<id>/, adds it to games.js, and closes the submission.
+name: Game moderation
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+
+concurrency:
+  group: game-moderation
+  cancel-in-progress: false
+
+jobs:
+  moderate:
+    if: >-
+      startsWith(github.event.issue.title, 'Game submission') &&
+      github.event.issue.state == 'open' &&
+      !github.event.issue.pull_request &&
+      (github.event_name == 'issues' ||
+       ((startsWith(github.event.comment.body, '/approve') || startsWith(github.event.comment.body, '/reject')) &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check or release the game
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import io, json, os, re, subprocess, sys, urllib.request, zipfile, datetime, html
+
+          # Forge Arcade moderation robot.
+          # A moderator comments "/approve" or "/reject <reason>" on a "Game submission" issue.
+          # /approve: downloads the game, puts it in games/<id>/, adds it to games.js, pushes, replies and closes the issue.
+          ev = json.load(open(os.environ['GITHUB_EVENT_PATH']))
+          issue = ev['issue']
+          repo = os.environ.get('GITHUB_REPOSITORY', 'jacob-games-001/forge-arcade')
+          token = os.environ.get('GITHUB_TOKEN', '')
+          dry = os.environ.get('DRY_RUN') == '1'
+          SITE = 'https://jacob-games-001.github.io/forge-arcade'
+
+          def api(method, path, data=None):
+              if dry:
+                  print('API', method, path, json.dumps(data)[:300] if data else '')
+                  return {}
+              req = urllib.request.Request('https://api.github.com/repos/' + repo + path, method=method,
+                                           data=json.dumps(data).encode() if data is not None else None,
+                                           headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'User-Agent': 'forge-arcade-moderation'})
+              with urllib.request.urlopen(req) as r:
+                  body = r.read()
+                  return json.loads(body) if body else {}
+
+          def reply(text, close=None):
+              api('POST', '/issues/%d/comments' % issue['number'], {'body': text})
+              if close:
+                  api('PATCH', '/issues/%d' % issue['number'], {'state': 'closed', 'state_reason': close})
+
+          comment = ev.get('comment') or {'body': '/check'}   # a new or edited submission: just check it
+          words = comment['body'].strip().split(None, 1)
+          command = words[0].lower()
+          anyway = command == '/approve' and len(words) > 1 and words[1].strip().lower().startswith('anyway')
+
+          if command == '/reject':
+              reason = words[1].strip() if len(words) > 1 else 'It does not follow the Forge Arcade rules.'
+              reply('Sorry, this game was not approved for Forge Arcade.\n\n**Reason:** ' + reason + '\n\nYou are welcome to fix it and submit it again!', close='not_planned')
+              sys.exit(0)
+
+          def fail(why):
+              if command == '/check':
+                  reply('🤖 **Automatic check: ⚠️ problems found**\n\n- ' + why + '\n\nThe creator can fix it by editing this submission.')
+              else:
+                  reply('🤖 I could not release this game: ' + why + '\n\nFix the submission (edit it with new files), then comment `/approve` again.')
+              sys.exit(0)
+
+          # ---- What the game is called, who made it, etc. ----
+          body = issue.get('body') or ''
+          LABELS = {
+              'title': r'game name\s*:?',
+              'creator': r'your creator name(\s*\(shown on the arcade\))?\s*:?',
+              'description': r'short description(\s*\(1-2 sentences\))?\s*:?',
+              'genre': r'genre\s*:?',
+              'controls': r'controls\s*:?',
+          }
+          info = {}
+          for line in body.splitlines():
+              clean = line.replace('**', '').strip()
+              for key, pat in LABELS.items():
+                  m = re.match(pat, clean, re.I)
+                  if m and key not in info:
+                      info[key] = clean[m.end():].strip()
+          def tidy(text, limit):
+              text = re.sub(r'[\x00-\x1f<>]', '', text or '').strip()
+              return text[:limit]
+          title = tidy(info.get('title') or re.sub(r'^game submission\s*:?\s*', '', issue['title'], flags=re.I), 40) or 'Untitled game'
+          creator = tidy(info.get('creator') or issue['user']['login'], 30)
+          description = tidy(info.get('description'), 220) or 'A game by %s.' % creator
+          genre = tidy(info.get('genre'), 40) or 'Game'
+          if info.get('controls'):
+              description = tidy(description + ' Controls: ' + info['controls'], 260)
+
+          # ---- Download the attached files ----
+          ALLOWED = {'.html', '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.json', '.txt', '.md', '.wav', '.mp3', '.ogg', '.glb', '.gltf'}
+          links = re.findall(r'\[([^\]]*)\]\((https://github\.com/user-attachments/files/[^\s)]+)\)', body)
+          if not links:
+              fail('there are no files attached. Drag your zipped game folder into the submission.')
+          files, total = {}, 0
+          for name, url in links:
+              with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'forge-arcade-moderation'})) as r:
+                  data = r.read(15_000_001)
+              if len(data) > 15_000_000:
+                  fail('`%s` is bigger than 15 MB.' % name)
+              total += len(data)
+              if total > 40_000_000:
+                  fail('the files add up to more than 40 MB.')
+              if name.lower().endswith('.zip'):
+                  try:
+                      z = zipfile.ZipFile(io.BytesIO(data))
+                  except zipfile.BadZipFile:
+                      fail('`%s` is not a working zip file.' % name)
+                  for member in z.infolist():
+                      path = member.filename.replace('\\', '/')
+                      if member.is_dir() or '__MACOSX' in path or path.split('/')[-1].startswith('.'):
+                          continue
+                      files[path] = z.read(member)
+              else:
+                  files[name] = data
+
+          # The game's folder is wherever index.html is (the shallowest one)
+          homes = sorted((p for p in files if p.split('/')[-1].lower() == 'index.html'), key=lambda p: p.count('/'))
+          if not homes:
+              fail('there is no `index.html` in the files.')
+          root = homes[0][: -len('index.html')]
+          game = {}
+          for path, data in files.items():
+              if not path.startswith(root):
+                  continue
+              rel = path[len(root):]
+              ext = os.path.splitext(rel)[1].lower()
+              if '..' in rel.split('/') or ext not in ALLOWED:
+                  continue
+              game[rel] = data
+          if not any(p.endswith('.js') and p != 'forge.js' for p in game):
+              fail('there is no game code (`game.js`).')
+
+          # ---- Automatic checks: does the code even make sense? ----
+          problems = []
+          for rel, data in sorted(game.items()):
+              if rel.endswith('.js') and rel != 'forge.js':
+                  tmp = '/tmp/forge-check.js'
+                  open(tmp, 'wb').write(data)
+                  r = subprocess.run(['node', '--check', tmp], capture_output=True, text=True)
+                  if r.returncode:
+                      lines = [l for l in r.stderr.splitlines() if l.strip()]
+                      where = next((l.split(':')[-1] for l in lines if l.startswith(tmp + ':')), '?')
+                      msg = next((l for l in lines if 'Error' in l), lines[-1] if lines else 'syntax error')
+                      problems.append('`%s` line %s: %s' % (rel, where, msg.strip()))
+                  text = data.decode('utf-8', 'replace')
+                  if re.search(r'\bscene\.', text) and not re.search(r'\b(const|let|var)\s+scene\b|\bscene\s*=', text):
+                      problems.append('`%s` uses `scene` but never sets it up (it needs `const scene = engine.scene;`).' % rel)
+                  if re.search(r'\bengine\.', text) and not re.search(r'\b(const|let|var)\s+engine\b|new\s+Forge\.Engine', text):
+                      problems.append('`%s` uses `engine` but never creates it (it needs `const engine = new Forge.Engine(...)`).' % rel)
+          page_text = game['index.html'].decode('utf-8', 'replace')
+          if 'forge.js' not in page_text:
+              problems.append('`index.html` does not load `forge.js`.')
+          for src in re.findall(r'<script[^>]+src=["\']([^"\']+)["\']', page_text, re.I):
+              if not re.match(r'https?:', src) and src not in game:
+                  problems.append('`index.html` loads `%s`, but that file was not sent in.' % src)
+          if command == '/check':
+              if problems:
+                  reply('🤖 **Automatic check: ⚠️ problems found**\n\n' + '\n'.join('- ' + p for p in problems) + '\n\nThe creator can fix these by editing this submission. A moderator can still release it with `/approve anyway`.')
+              else:
+                  reply('🤖 **Automatic check: ✅ all checks passed.**\n\nFiles: ' + ', '.join('`%s`' % k for k in sorted(game)) + '\n\nA moderator can release it with `/approve`, or turn it down with `/reject <reason>`.')
+              sys.exit(0)
+          if problems and not anyway:
+              fail('the automatic check found problems:\n' + '\n'.join('  - ' + p for p in problems) + '\n\nTo release it anyway, comment `/approve anyway`.')
+
+          # ---- Pick a folder name (id) ----
+          base = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')[:30] or 'game'
+          gid, n = base, 2
+          while os.path.exists('games/' + gid):
+              gid, n = '%s-%d' % (base, n), n + 1
+
+          # Always use the official, latest Forge Engine
+          game['forge.js'] = open('engine/forge.js', 'rb').read()
+
+          # If someone opens the game page directly (not inside the arcade), send them to the arcade instead
+          guard = ('<script>if (window.top === window.self) { location.replace("../../play.html#%s"); document.write(\'<plaintext style="display:none">\'); }</script>' % gid).encode()   # the rest of the page is turned into hidden text, so none of it runs
+          page = game['index.html']
+          m = re.search(rb'<head[^>]*>', page, re.I)
+          game['index.html'] = page[:m.end()] + b'\n' + guard + page[m.end():] if m else guard + page
+
+          # A cover picture if there isn't one
+          cover = next((c for c in ('cover.png', 'cover.svg', 'cover.jpg') if c in game), None)
+          if not cover:
+              t = html.escape(title)
+              game['cover.svg'] = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+                  '<stop offset="0" stop-color="#3b2a7a"/><stop offset="1" stop-color="#ff7a2f"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/>'
+                  '<text x="320" y="190" text-anchor="middle" font-family="system-ui, sans-serif" font-size="54" font-weight="800" fill="#fff">%s</text>'
+                  '<text x="320" y="240" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" fill="#ffffffcc">by %s</text></svg>' % (t, html.escape(creator))).encode()
+              cover = 'cover.svg'
+
+          for rel, data in game.items():
+              out = os.path.join('games', gid, rel)
+              os.makedirs(os.path.dirname(out), exist_ok=True)
+              open(out, 'wb').write(data)
+
+          # ---- Add it to the game list (newest first) ----
+          code = b''.join(v for k, v in game.items() if k.endswith('.js') and k != 'forge.js')
+          entry = {'id': gid, 'title': title, 'creator': creator, 'description': description, 'genre': genre, 'cover': cover,
+                   'added': datetime.date.today().isoformat(), 'submission': issue['number']}
+          if re.search(rb"Multiplayer\.on\(|MP\.on\(['\"]start", code):
+              entry['multiplayer'] = True
+          lines = ['  {'] + ['    %s: %s,' % (k, json.dumps(v, ensure_ascii=False)) for k, v in entry.items()] + ['  },']
+          js = open('games.js', encoding='utf-8').read()
+          marker = 'window.FORGE_GAMES = ['
+          js = js.replace(marker, marker + '\n' + '\n'.join(lines), 1)
+          open('games.js', 'w', encoding='utf-8').write(js)
+          print('released', gid, sorted(game))
+
+          if not dry:
+              subprocess.run(['git', 'config', 'user.name', 'Forge Arcade moderation'], check=True)
+              subprocess.run(['git', 'config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com'], check=True)
+              subprocess.run(['git', 'add', 'games/' + gid, 'games.js'], check=True)
+              subprocess.run(['git', 'commit', '-m', 'Release %s by %s (submission #%d)' % (title, creator, issue['number'])], check=True)
+              subprocess.run(['git', 'pull', '--rebase'], check=True)
+              subprocess.run(['git', 'push'], check=True)
+              try:
+                  api('POST', '/pages/builds')   # ask GitHub Pages to update the site now
+              except Exception as e:
+                  print('pages build request:', e)
+          reply('🎉 **%s** is now on Forge Arcade!\n\nPlay it here: %s/play.html#%s\n\n(It can take a minute or two to appear.)' % (title, SITE, gid), close='completed')
+          PY
