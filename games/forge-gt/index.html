@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge GT</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; font-family: system-ui, -apple-system, sans-serif; }
+  #view { display: block; width: 100vw; height: 100vh; }
+  .panel { position: fixed; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.7); pointer-events: none; }
+  #left { top: 16px; left: 18px; }
+  #pos { font: 900 46px/1 system-ui, sans-serif; font-style: italic; }
+  #pos small { font-size: 20px; opacity: .75; font-style: normal; }
+  #lap { font: 800 18px system-ui, sans-serif; margin-top: 6px; letter-spacing: .04em; }
+  #rtime { font: 700 18px ui-monospace, Menlo, monospace; margin-top: 4px; }
+  #best { font: 600 14px ui-monospace, Menlo, monospace; opacity: .8; margin-top: 2px; }
+  #map { position: fixed; top: 14px; right: 14px; width: 170px; height: 170px; background: rgba(0,0,0,.28); border-radius: 14px; pointer-events: none; }
+  #dash { right: 24px; bottom: 22px; text-align: right; }
+  #speed { font: 900 64px/0.9 system-ui, sans-serif; font-style: italic; font-variant-numeric: tabular-nums; }
+  #dash small { font: 700 14px system-ui, sans-serif; opacity: .75; margin-left: 4px; }
+  #gearbox { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+  #gear { font: 900 26px system-ui, sans-serif; width: 34px; height: 34px; border: 2px solid #fff8; border-radius: 8px; display: grid; place-items: center; }
+  #rpmbar { width: 170px; height: 10px; background: #ffffff25; border-radius: 6px; overflow: hidden; }
+  #rpm { height: 100%; width: 0; background: #ffb347; }
+  #lights { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; padding: 12px 16px; background: rgba(10,10,12,.85); border-radius: 14px; pointer-events: none; }
+  #lights[hidden] { display: none; }
+  #lights i { width: 30px; height: 30px; border-radius: 50%; background: #2a0b0b; box-shadow: inset 0 0 6px #000; }
+  #lights i.on { background: #ff2a1a; box-shadow: 0 0 18px #ff3a20; }
+  #lights i.go { background: #2bff6a; box-shadow: 0 0 18px #2bff6a; }
+  #msg { position: fixed; top: 34%; left: 50%; transform: translate(-50%, 0) scale(.6); color: #fff; font: 900 96px system-ui, sans-serif; font-style: italic; text-shadow: 0 6px 30px #000; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+  #msg.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  #results { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(5,6,10,.7); color: #fff; }
+  #results[hidden] { display: none; }
+  #results h2 { font: 900 46px system-ui, sans-serif; margin: 0 0 16px; font-style: italic; }
+  #results table { border-collapse: collapse; font: 600 18px system-ui, sans-serif; background: rgba(0,0,0,.4); border-radius: 12px; overflow: hidden; }
+  #results td { padding: 9px 18px; } #results tr.you { background: rgba(255,140,40,.3); }
+  #results td i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 10px; vertical-align: -1px; border: 1px solid #fff6; }
+  #again { margin-top: 20px; background: #ff7a2f; color: #1a0d05; border: 0; border-radius: 999px; padding: 12px 30px; font: 800 18px system-ui, sans-serif; cursor: pointer; }
+  #fps { position: fixed; bottom: 6px; left: 12px; color: #fff; font-size: 11px; opacity: .5; pointer-events: none; }
+  #toast { position: fixed; top: 20%; left: 50%; transform: translateX(-50%); color: #fff; font: 700 22px system-ui; opacity: 0; transition: opacity .3s; pointer-events: none; text-shadow: 0 2px 8px #000a; }
+  #toast.show { opacity: 1; }
+  body.photo .panel, body.photo #map, body.photo #fps { display: none; }
+  body.forge-touch-on #dash { bottom: 190px; }
+  #overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+             background: radial-gradient(ellipse at center, rgba(12,10,8,.45), rgba(4,4,6,.88)); color: #fff; cursor: pointer; padding: 16px; box-sizing: border-box; }
+  #overlay[hidden] { display: none; }
+  #overlay h1 { font: 900 72px/1 system-ui, sans-serif; font-style: italic; margin: 0; letter-spacing: .02em; }
+  #overlay h1 span { color: #ff7a2f; }
+  #overlay .by { font-size: 14px; opacity: .7; margin-top: 8px; letter-spacing: .2em; text-transform: uppercase; }
+  #overlay p { font-size: 18px; margin: 14px 0 4px; max-width: 560px; }
+  .opts { display: grid; gap: 10px; margin-top: 16px; cursor: default; }
+  .row { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .row b { margin-right: 6px; font-size: 14px; opacity: .8; font-weight: 600; }
+  .row button { background: #ffffff18; color: #fff; border: 1px solid #ffffff38; border-radius: 999px; padding: 6px 14px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  .row button.on { background: #fff; color: #111; border-color: #fff; }
+  #go { margin-top: 22px; background: #ff7a2f; color: #1a0d05; border: 0; border-radius: 999px; padding: 12px 34px; font: 800 18px system-ui, sans-serif; cursor: pointer; }
+  .keys { margin-top: 16px; font-size: 13px; opacity: .7; line-height: 1.8; }
+  kbd { background: #fff2; border: 1px solid #fff5; border-radius: 4px; padding: 1px 6px; font-family: inherit; }
+  @media (max-width: 700px), (max-height: 520px) {
+    #overlay h1 { font-size: 44px; } .keys { display: none; } #map { width: 120px; height: 120px; } #pos { font-size: 34px; } #speed { font-size: 46px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="panel" id="left"><div id="pos">—</div><div id="lap">Lap 1 / 3</div><div id="rtime">0:00.00</div><div id="best"></div></div>
+<canvas id="map" width="170" height="170"></canvas>
+<div class="panel" id="dash"><div><span id="speed">0</span><small>km/h</small></div><div id="gearbox"><div id="rpmbar"><div id="rpm"></div></div><div id="gear">1</div></div></div>
+<div id="lights" hidden></div>
+<div id="msg"></div>
+<div id="results" hidden></div>
+<div id="toast"></div>
+<div id="fps"></div>
+<div id="overlay">
+  <h1 id="overlay-title">FORGE <span>GT</span></h1>
+  <div class="by">by Forge Graphics Team</div>
+  <p id="overlay-text">3 laps. 6 cars. Beat the 5 AI drivers on the Sunset Circuit.</p>
+  <div class="opts" id="opts">
+    <div class="row" id="q-row"><b>Graphics</b></div>
+    <div class="row" id="t-row"><b>Time of day</b></div>
+  </div>
+  <button id="go" type="button">🏁 Race!</button>
+  <div class="keys">
+    <kbd>W</kbd> gas &nbsp; <kbd>S</kbd> brake / reverse &nbsp; <kbd>A D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>R</kbd> back on track &nbsp; <kbd>Esc</kbd> pause<br>
+    🎮 Controllers and 👆 touch screens work too
+  </div>
+</div>
+<script>
+  addEventListener('error', (e) => {
+    const o = document.getElementById('overlay');
+    if (!o) return;
+    o.hidden = false;
+    document.getElementById('overlay-text').textContent = 'Something went wrong: ' + e.message + ' (line ' + e.lineno + ')';
+  });
+</script>
+<script src="forge.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
