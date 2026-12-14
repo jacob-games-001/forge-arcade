@@ -29,6 +29,8 @@
     return { skin: c.skin, shirt: c.shirt, pants: c.pants, hair: c.hair, shoes: (shoes && shoes.color) || '#262b44',
       hairStyle: hair.style || 'short', hat: hat.kind || '', hatColor: hat.color || '', face: face.kind || '', back: back.kind || '', backColor: back.color || '', buddy };
   }
+  // The signed-in player's outfit, for games that show your own avatar (like Third Person Tester)
+  window.ForgeAvatarLook = () => { const A = window.ForgeAccount; return A && A.profile ? avatarLook(A.profile) : undefined; };
   function colorFor(id) {
     let h = 0;
     for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;

@@ -2,7 +2,7 @@
 // Chrome/Edge: Install opens the browser's real install prompt.
 // Safari/iPhone/iPad: websites can't install themselves, so Install shows the exact steps.
 (() => {
-  const VERSION = '2026.12.14-5';
+  const VERSION = '2026.12.14-6';
   window.FORGE_VERSION = VERSION;
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => {

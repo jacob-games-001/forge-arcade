@@ -5,6 +5,16 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'third-person-tester',
+    title: 'Third Person Tester',
+    creator: 'Forge Graphics Team',
+    description: 'See yourself! Walk around the realistic island in third person as your own avatar, wearing the hats, glasses, capes, wings and buddies you bought. Wave at the camera and find the 8 light crystals.',
+    genre: 'Exploration · Realistic 3D',
+    realistic: true,
+    cover: 'cover.jpg',
+    added: '2026-12-14',
+  },
+  {
     id: 'outlaw-express',
     title: 'Outlaw Express',
     creator: 'Forge Graphics Team',

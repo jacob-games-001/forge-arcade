@@ -87,6 +87,7 @@
     if (!frame.contentWindow) return;
     const items = window.ForgeBucks.gameItems();
     if (activeBoost) items.activeBoost = activeBoost;
+    try { const look = window.ForgeAvatarLook && window.ForgeAvatarLook(); if (look) items.look = look; } catch (err) { /* no outfit */ }
     activeBoost = null;
     frame.contentWindow.postMessage({ type: 'forgebucks:items', items }, '*');
   });
