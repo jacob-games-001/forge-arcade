@@ -5,6 +5,16 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'test-obby',
+    title: 'Test Obby',
+    creator: 'Forge Graphics Team',
+    description: 'A realistic obby over the sea. Jump across stone sea stacks, wooden planks, moving marble and crumbling sandstone, bounce on jump pads, and climb to the light at the top. 4 checkpoints, same graphics as Test Engine.',
+    genre: 'Obby · Realistic 3D',
+    realistic: true,
+    cover: 'cover.jpg',
+    added: '2026-12-13',
+  },
+  {
     id: 'test-engine',
     title: 'Test Engine',
     creator: 'Forge Graphics Team',
