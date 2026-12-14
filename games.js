@@ -5,6 +5,16 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'the-lost-light',
+    title: 'The Lost Light',
+    creator: 'Forge Graphics Team',
+    description: 'A story adventure. Shipwrecked on a strange island, you meet Pip, a little robot owl. Build a fire, make a torch and survive the night, and learn why the lighthouse went dark. Chapter 1 of the story. Your progress is saved.',
+    genre: 'Story adventure · Realistic 3D',
+    realistic: true,
+    cover: 'cover.jpg',
+    added: '2026-12-13',
+  },
+  {
     id: 'test-obby',
     title: 'Test Obby',
     creator: 'Forge Graphics Team',

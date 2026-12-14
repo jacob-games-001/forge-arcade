@@ -63,6 +63,23 @@
       else if (!capWarned) { capWarned = true; window.ForgeBucks.toast(`You've earned today's ${window.ForgeBucks.DAILY_CAP} ForgeBucks. Come back tomorrow!`); }
     });
   });
+  // Game saves: games can't save inside their sealed box, so the arcade keeps one save per game for each player.
+  addEventListener('message', (e) => {
+    if (!current || e.source !== frame.contentWindow || !e.data) return;
+    const d = e.data;
+    if (d.type !== 'forgesave:set' && d.type !== 'forgesave:get') return;
+    const who = (window.ForgeAccount && ForgeAccount.profile && (ForgeAccount.profile.id || ForgeAccount.profile.username)) || 'guest';
+    const key = 'forge-save:' + who + ':' + current;
+    if (d.type === 'forgesave:set') {
+      let text = null;
+      try { text = JSON.stringify(d.data === undefined ? null : d.data); } catch (err) { return; }
+      if (text.length <= 100000) try { localStorage.setItem(key, text); } catch (err) { /* storage full */ }
+    } else {
+      let data = null;
+      try { data = JSON.parse(localStorage.getItem(key)); } catch (err) { /* no save */ }
+      frame.contentWindow.postMessage({ type: 'forgesave:data', data }, '*');
+    }
+  });
   // Send the game the player's equipped shop items (e.g. car paint) once it has loaded
   // A boost the player chose for this one Solo game (used up, so it's only sent once)
   let activeBoost = null;
