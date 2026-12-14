@@ -2,7 +2,7 @@
 // Chrome/Edge: Install opens the browser's real install prompt.
 // Safari/iPhone/iPad: websites can't install themselves, so Install shows the exact steps.
 (() => {
-  const VERSION = '2026.12.14-7';
+  const VERSION = '2026.12.14-8';
   window.FORGE_VERSION = VERSION;
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => {
@@ -157,6 +157,14 @@
   const bandBtn = document.getElementById('app-install');
   // Moderators see the game inbox. (This only changes what the menu shows: approving a game
   // still needs the jacob-games-001 GitHub account.)
+  // Forge Studio in the menu on every page
+  (function studioLink() {
+    const nav = document.querySelector('header nav');
+    if (!nav || nav.querySelector('a[href="studio.html"]')) return;
+    const a = document.createElement('a'); a.href = 'studio.html'; a.textContent = 'Studio';
+    const make = nav.querySelector('a[href="create.html"]');
+    if (make && make.nextSibling) nav.insertBefore(a, make.nextSibling); else nav.appendChild(a);
+  })();
   function modLink() {
     const nav = document.querySelector('header nav');
     if (!nav) return;
