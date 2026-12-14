@@ -712,9 +712,19 @@ void main() {
   if (uClip > 0.5 && vW.y < -0.05) discard;
   vec3 n = normalize(vN);
   vec3 alb = vCol;
-  if (vMat > 4.5) {   // the avatar: plain colours
+  if (vMat > 4.5) {   // the avatar: skin, cloth and shiny metal
     float sh = shadowAt(vW, n);
-    vec3 col = shade(vCol, n, vW, 1.0, sh, 0.08, 16.0, 0.0);
+    vec3 v = normalize(uCam - vW);
+    vec3 col;
+    if (vMat < 5.5) {
+      vec3 sk = mix(vec3(dot(vCol, vec3(0.3, 0.5, 0.2))), vCol, 0.72) * 0.8;
+      col = shade(sk, n, vW, 1.0, sh, 0.1, 20.0, 0.3);
+      col += sk * vec3(0.8, 0.3, 0.2) * uSunCol * 0.08 * pow(max(dot(-v, uSunDir), 0.0), 2.0) * sh;   // light glowing through skin
+    } else if (vMat > 7.5 && vMat < 8.5) col = shade(vCol, n, vW, 1.0, sh, 1.2, 70.0, 0.0) + vCol * skyBase(reflect(-v, n)) * 0.35;
+    else {
+      float weave = texture(uNoise, vW.xy * 9.0 + vW.zy * 7.0).a;
+      col = shade(vCol * mix(0.88, 1.08, weave), n, vW, 1.0, sh, 0.05, 10.0, 0.15);
+    }
     outColor = finish(col, vW);
     return;
   }
@@ -1711,14 +1721,131 @@ void main() {
     let bud = null;
     if (BUDDY[look.buddy]) { bud = new Builder(); box(bud, [0.26, 0.26, 0.26], lin(BUDDY[look.buddy]), [0, 0, 0]); for (const x of [-0.06, 0.06]) box(bud, [0.05, 0.06, 0.02], BLACK, [x, 0.03, 0.135]); }
     const blank = () => [[0, -500, 0, 1, 0, 1, 0, 0]];
-    return { body: model(b, blank()), arm: model(arm, [[0, -500, 0, 1, 0, 1, 0, 0], [0, -500, 0, 1, 0, 1, 0, 0]]), leg: model(leg, [[0, -500, 0, 1, 0, 1, 0, 0], [0, -500, 0, 1, 0, 1, 0, 0]]), buddy: bud ? model(bud, blank()) : null };
+    return { body: model(b, blank()), arm: model(arm, [[0, -500, 0, 1, 0, 1, 0, 0], [0, -500, 0, 1, 0, 1, 0, 0]]), leg: model(leg, [[0, -500, 0, 1, 0, 1, 0, 0], [0, -500, 0, 1, 0, 1, 0, 0]]), buddy: bud ? model(bud, blank()) : null, shoulder: [0.42, 1.32], hip: [0.16, 0.72] };
   }
-  let AV = null;
-  function setLook(look) {
+  // ---- A realistic person (smooth shapes instead of blocks) ----
+  function ellipsoid(b, c, r, col, mat, seg) {
+    seg = seg || 14;
+    const rows = Math.ceil(seg * 0.75), base = b.d.length / 13;
+    for (let i = 0; i <= rows; i++) {
+      const th = i / rows * Math.PI, y = Math.cos(th), s = Math.sin(th);
+      for (let j = 0; j <= seg; j++) {
+        const ph = j / seg * Math.PI * 2, x = s * Math.cos(ph), z = s * Math.sin(ph);
+        b.vert([c[0] + x * r[0], c[1] + y * r[1], c[2] + z * r[2]], V.norm([x / r[0], y / r[1], z / r[2]]), col, mat, 0);
+      }
+    }
+    for (let i = 0; i < rows; i++) for (let j = 0; j < seg; j++) { const a = base + i * (seg + 1) + j, d = a + seg + 1; b.tri(a, d, a + 1); b.tri(a + 1, d, d + 1); }
+  }
+  function capsule(b, p0, p1, r0, r1, col, mat) { cyl(b, p0, p1, r0, r1, col, mat, 12); ellipsoid(b, p0, [r0, r0, r0], col, mat, 10); ellipsoid(b, p1, [r1, r1, r1], col, mat, 10); }
+  // stacked oval rings around the up axis: [y, half-width, half-depth, forward offset]
+  function loft(b, rings, col, mat, seg) {
+    seg = seg || 18;
+    const base = b.d.length / 13, pts = rings.map(([y, rx, rz, cz]) => { const ring = []; for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2; ring.push([Math.sin(a) * rx, y, cz + Math.cos(a) * rz]); } return ring; });
+    for (let i = 0; i < rings.length; i++) for (let j = 0; j <= seg; j++) {
+      const p = pts[i][j], up = pts[Math.min(i + 1, rings.length - 1)][j], dn = pts[Math.max(i - 1, 0)][j], side = pts[i][(j + 1) % seg];
+      const n = V.norm(V.cross(V.sub(side, p), V.sub(up, dn)));
+      b.vert(p, n, col, mat, 0);
+    }
+    for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < seg; j++) { const a = base + i * (seg + 1) + j, d = a + seg + 1; b.tri(a, d, a + 1); b.tri(a + 1, d, d + 1); }
+  }
+  function ring(b, c, R, r, col, mat, vertical) {
+    const n = 20;
+    for (let k = 0; k < n; k++) {
+      const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2;
+      const at = (a) => vertical ? [c[0] + Math.cos(a) * R, c[1] + Math.sin(a) * R, c[2]] : [c[0] + Math.cos(a) * R, c[1], c[2] + Math.sin(a) * R];
+      cyl(b, at(a0), at(a1), r, r, col, mat, 6);
+    }
+  }
+  function buildRealAvatar(look) {
+    const c = { skin: lin(look.skin, '#f1c27d'), shirt: lin(look.shirt, '#ff7a2f'), pants: lin(look.pants, '#3a5ea8'), hair: lin(look.hair, '#6b4226'), shoes: lin(look.shoes, '#262b44') };
+    const GOLD = lin('#ffd23a'), WHITE = lin('#f2f2f7'), GREY = lin('#8b9bb4'), BLACK = lin('#141418'), RED = lin('#e43b44'), SOLE = lin('#2a2a2e');
+    const SKIN = 5, CLOTH = 9, b = new Builder();
+    // hips and body
+    ellipsoid(b, [0, 0.96, 0], [0.152, 0.1, 0.103], c.pants, CLOTH);
+    loft(b, [[0.98, 0.15, 0.1, 0], [1.08, 0.145, 0.098, 0.005], [1.2, 0.16, 0.105, 0.01], [1.32, 0.185, 0.115, 0.012], [1.41, 0.2, 0.11, 0.005], [1.46, 0.17, 0.09, 0], [1.49, 0.08, 0.06, 0]], c.shirt, CLOTH);
+    for (const s of [-1, 1]) ellipsoid(b, [s * 0.185, 1.415, 0], [0.06, 0.055, 0.065], c.shirt, CLOTH);       // shoulders
+    // neck and head
+    cyl(b, [0, 1.46, 0], [0, 1.58, 0.005], 0.052, 0.048, c.skin, SKIN, 12);
+    ellipsoid(b, [0, 1.68, 0.005], [0.093, 0.118, 0.108], c.skin, SKIN, 18);
+    ellipsoid(b, [0, 1.61, 0.035], [0.075, 0.06, 0.07], c.skin, SKIN, 14);                 // jaw
+    ellipsoid(b, [0, 1.665, 0.112], [0.016, 0.03, 0.02], c.skin, SKIN, 8);                  // nose
+    for (const s of [-1, 1]) {
+      ellipsoid(b, [s * 0.094, 1.67, 0.0], [0.018, 0.032, 0.022], c.skin, SKIN, 8);         // ears
+      ellipsoid(b, [s * 0.036, 1.7, 0.09], [0.019, 0.013, 0.01], WHITE, CLOTH, 8);          // eyes
+      ellipsoid(b, [s * 0.036, 1.7, 0.099], [0.008, 0.009, 0.004], lin('#2b1d12'), CLOTH, 6);
+      obox(b, [s * 0.037, 1.728, 0.1], [0.022, 0, 0], [0, 0.005, 0], [0, 0, 0.006], c.hair, CLOTH);   // eyebrows
+    }
+    obox(b, [0, 1.615, 0.1], [0.022, 0, 0], [0, 0.003, 0], [0, 0, 0.004], lin('#9a4a42'), CLOTH);   // mouth
+    // hair
+    const style = look.hairStyle || 'short';
+    if (style !== 'bald') {
+      if (style === 'mohawk') loft(b, [[1.73, 0.02, 0.09, -0.01], [1.79, 0.03, 0.1, -0.01], [1.84, 0.018, 0.08, -0.02]], c.hair, CLOTH, 10);
+      else ellipsoid(b, [0, 1.715, -0.012], [0.1, 0.09, 0.115], c.hair, CLOTH, 16);
+      if (style === 'long') loft(b, [[1.72, 0.1, 0.07, -0.05], [1.58, 0.11, 0.07, -0.06], [1.42, 0.1, 0.05, -0.07]], c.hair, CLOTH, 14);
+      if (style === 'spiky') for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; cyl(b, [Math.cos(a) * 0.05, 1.78, Math.sin(a) * 0.05 - 0.01], [Math.cos(a) * 0.09, 1.86, Math.sin(a) * 0.09 - 0.02], 0.025, 0.002, c.hair, CLOTH, 5); }
+      if (style === 'bun') ellipsoid(b, [0, 1.79, -0.09], [0.045, 0.045, 0.045], c.hair, CLOTH);
+      if (style === 'curly') for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; ellipsoid(b, [Math.cos(a) * 0.085, 1.76, Math.sin(a) * 0.085 - 0.01], [0.03, 0.03, 0.03], c.hair, CLOTH, 8); }
+    }
+    // hats
+    const hat = look.hat, hatCol = lin(look.hatColor, '#e43b44');
+    if (hat === 'cap') { ellipsoid(b, [0, 1.75, -0.005], [0.105, 0.075, 0.118], hatCol, CLOTH); ellipsoid(b, [0, 1.755, 0.13], [0.09, 0.01, 0.07], hatCol, CLOTH); }
+    else if (hat === 'beanie') { ellipsoid(b, [0, 1.75, -0.005], [0.108, 0.09, 0.12], lin(look.hatColor, '#3e8948'), CLOTH); ellipsoid(b, [0, 1.85, -0.01], [0.03, 0.03, 0.03], WHITE, CLOTH); }
+    else if (hat === 'headphones') { for (let k = 0; k <= 8; k++) { const a0 = Math.PI * (k / 8), a1 = Math.PI * ((k + 1) / 8); if (k < 8) cyl(b, [Math.cos(a0) * 0.115, 1.68 + Math.sin(a0) * 0.13, 0], [Math.cos(a1) * 0.115, 1.68 + Math.sin(a1) * 0.13, 0], 0.012, 0.012, BLACK, CLOTH, 6); } for (const s of [-1, 1]) cyl(b, [s * 0.1, 1.67, 0], [s * 0.13, 1.67, 0], 0.045, 0.045, RED, CLOTH, 12); }
+    else if (hat === 'halo') ring(b, [0, 1.92, 0], 0.11, 0.012, GOLD, 8);
+    else if (hat === 'tophat') { cyl(b, [0, 1.77, 0], [0, 1.79, 0], 0.17, 0.17, BLACK, CLOTH, 18); cyl(b, [0, 1.78, 0], [0, 1.98, 0], 0.1, 0.105, BLACK, CLOTH, 18); cyl(b, [0, 1.79, 0], [0, 1.82, 0], 0.107, 0.107, RED, CLOTH, 18); }
+    else if (hat === 'wizard') { const pur = lin('#6a3fb5'); cyl(b, [0, 1.76, 0], [0, 1.78, 0], 0.2, 0.2, pur, CLOTH, 18); cyl(b, [0, 1.77, 0], [0.03, 2.12, -0.04], 0.11, 0.008, pur, CLOTH, 14); ellipsoid(b, [0, 1.86, 0.1], [0.02, 0.02, 0.006], GOLD, 8); }
+    else if (hat === 'crown') { cyl(b, [0, 1.76, 0], [0, 1.82, 0], 0.1, 0.105, GOLD, 8, 18); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; cyl(b, [Math.cos(a) * 0.1, 1.82, Math.sin(a) * 0.1], [Math.cos(a) * 0.1, 1.88, Math.sin(a) * 0.1], 0.018, 0.003, GOLD, 8, 5); } ellipsoid(b, [0, 1.79, 0.105], [0.015, 0.015, 0.008], RED, CLOTH, 8); }
+    // face items
+    const face = look.face;
+    if (face === 'glasses') { for (const s of [-1, 1]) ring(b, [s * 0.036, 1.7, 0.104], 0.026, 0.004, GREY, 8, true); cyl(b, [-0.01, 1.7, 0.106], [0.01, 1.7, 0.106], 0.003, 0.003, GREY, 8, 4); }
+    else if (face === 'sunglasses') { for (const s of [-1, 1]) ellipsoid(b, [s * 0.037, 1.698, 0.103], [0.03, 0.02, 0.008], BLACK, 8, 10); cyl(b, [-0.09, 1.705, 0.09], [0.09, 1.705, 0.09], 0.004, 0.004, BLACK, 8, 4); }
+    else if (face === 'mask') ellipsoid(b, [0, 1.62, 0.07], [0.075, 0.05, 0.05], WHITE, CLOTH);
+    else if (face === 'eyepatch') { ellipsoid(b, [-0.037, 1.7, 0.1], [0.027, 0.024, 0.008], BLACK, CLOTH, 8); cyl(b, [-0.1, 1.74, 0.0], [0.1, 1.68, 0.0], 0.004, 0.004, BLACK, CLOTH, 4); }
+    else if (face === 'blush') for (const s of [-1, 1]) ellipsoid(b, [s * 0.058, 1.655, 0.085], [0.02, 0.012, 0.006], lin('#ff8fa8'), CLOTH, 8);
+    // back items
+    const back = look.back, backCol = lin(look.backColor, '#c8452c');
+    if (back === 'backpack') { ellipsoid(b, [0, 1.22, -0.17], [0.14, 0.19, 0.07], backCol, CLOTH); for (const s of [-1, 1]) cyl(b, [s * 0.1, 1.44, -0.06], [s * 0.1, 1.44, 0.04], 0.014, 0.014, BLACK, CLOTH, 5); }
+    else if (back === 'cape') loft(b, [[1.46, 0.17, 0.035, -0.105], [1.2, 0.22, 0.035, -0.14], [0.85, 0.26, 0.035, -0.17], [0.5, 0.28, 0.03, -0.19]], backCol, CLOTH, 18);
+    else if (back === 'jetpack') for (const s of [-1, 1]) { capsule(b, [s * 0.07, 1.36, -0.17], [s * 0.07, 1.06, -0.17], 0.06, 0.06, GREY, 8); cyl(b, [s * 0.07, 1.04, -0.17], [s * 0.07, 0.97, -0.17], 0.04, 0.055, lin('#ff8a2a'), CLOTH, 10); }
+    else if (back === 'wings') for (const s of [-1, 1]) for (let k = 0; k < 5; k++) ellipsoid(b, [s * (0.15 + k * 0.08), 1.4 - k * 0.07, -0.14 - k * 0.012], [0.12, 0.045 + k * 0.01, 0.012], WHITE, CLOTH, 10);
+    // arms hang from the shoulder (origin), legs from the hip (origin)
+    const arm = new Builder();
+    capsule(arm, [0, 0, 0], [0.005, -0.18, 0], 0.058, 0.05, c.shirt, CLOTH);               // sleeve
+    capsule(arm, [0.005, -0.17, 0], [0.008, -0.3, 0.005], 0.043, 0.038, c.skin, SKIN);
+    capsule(arm, [0.008, -0.3, 0.005], [0.01, -0.54, 0.03], 0.036, 0.03, c.skin, SKIN);
+    ellipsoid(arm, [0.01, -0.6, 0.035], [0.028, 0.05, 0.04], c.skin, SKIN, 10);
+    const leg = new Builder();
+    capsule(leg, [0, 0, 0], [0, -0.46, 0.01], 0.095, 0.068, c.pants, CLOTH);
+    capsule(leg, [0, -0.46, 0.01], [0, -0.86, -0.01], 0.066, 0.05, c.pants, CLOTH);
+    ellipsoid(leg, [0, -0.89, 0.05], [0.055, 0.045, 0.12], c.shoes, CLOTH);
+    ellipsoid(leg, [0, -0.925, 0.05], [0.058, 0.012, 0.125], SOLE, CLOTH, 10);
+    // buddy
+    const BUDDY = { flame: '#ff7a2f', rocket: '#e43b44', cat: '#f0a040', robot: '#8b9bb4', ghost: '#f2f2f7', crown: '#ffd23a' };
+    let bud = null;
+    if (BUDDY[look.buddy]) {
+      bud = new Builder(); const bc = lin(BUDDY[look.buddy]);
+      ellipsoid(bud, [0, 0, 0], [0.13, 0.12, 0.12], bc, CLOTH);
+      if (look.buddy === 'cat') for (const s of [-1, 1]) cyl(bud, [s * 0.07, 0.08, 0], [s * 0.09, 0.17, 0], 0.035, 0.004, bc, CLOTH, 5);
+      if (look.buddy === 'rocket' || look.buddy === 'flame') cyl(bud, [0, 0.09, 0], [0, 0.2, 0], 0.08, 0.005, bc, CLOTH, 10);
+      if (look.buddy === 'crown') for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; cyl(bud, [Math.cos(a) * 0.08, 0.08, Math.sin(a) * 0.08], [Math.cos(a) * 0.08, 0.16, Math.sin(a) * 0.08], 0.02, 0.003, bc, CLOTH, 5); }
+      for (const s of [-1, 1]) { ellipsoid(bud, [s * 0.045, 0.025, 0.105], [0.025, 0.03, 0.012], WHITE, CLOTH, 8); ellipsoid(bud, [s * 0.045, 0.025, 0.115], [0.012, 0.016, 0.005], BLACK, CLOTH, 6); }
+    }
+    const blank = () => [[0, -500, 0, 1, 0, 1, 0, 0]];
+    const two = () => [[0, -500, 0, 1, 0, 1, 0, 0], [0, -500, 0, 1, 0, 1, 0, 0]];
+    return { body: model(b, blank()), arm: model(arm, two()), leg: model(leg, two()), buddy: bud ? model(bud, blank()) : null, shoulder: [0.215, 1.43], hip: [0.095, 0.94], real: true };
+  }
+
+  let AV = null, avStyle = store.get('tp-style') || 'real';
+  function setLook(look, force) {
     const next = Object.assign({}, DEFAULT_LOOK, look || {});
-    if (AV && JSON.stringify(next) === JSON.stringify(myLook)) return;
-    myLook = next; AV = buildAvatar(myLook);
+    if (AV && !force && JSON.stringify(next) === JSON.stringify(myLook)) return;
+    myLook = next; AV = avStyle === 'real' ? buildRealAvatar(myLook) : buildAvatar(myLook);
   }
+  addEventListener('keydown', (e) => {
+    if (paused || e.code !== 'KeyB') return;
+    avStyle = avStyle === 'real' ? 'blocky' : 'real'; store.set('tp-style', avStyle);
+    setLook(myLook, true); toast(avStyle === 'real' ? '🧑 Realistic avatar' : '🧱 Blocky avatar');
+  });
   setLook(null);
   Forge.Arcade.onItems((items) => { if (items && items.look) setLook(items.look); });
 
@@ -1747,9 +1874,10 @@ void main() {
     const bob = Math.abs(Math.sin(me.phase)) * 0.04 * Math.min(1, me.speed / 3);
     put(AV.body, [[...at(0, bob, 0), 1, yaw, 1, 0, 0]]);
     const wave = me.wave > 0 ? -2.7 + Math.sin(me.wave * 14) * 0.35 : null;
-    put(AV.arm, [[...at(-0.42, 1.32 + bob, 0), 1, yaw, 1, 0, swing - jump], [...at(0.42, 1.32 + bob, 0), 1, yaw, 1, 0, wave !== null ? wave : -swing - jump]]);
-    put(AV.leg, [[...at(-0.16, 0.72, 0), 1, yaw, 1, 0, -swing + jump * 0.6], [...at(0.16, 0.72, 0), 1, yaw, 1, 0, swing - jump * 0.3]]);
-    if (AV.buddy) put(AV.buddy, [[...at(0.75, 1.95 + Math.sin(time * 2.2) * 0.1, -0.2), 1, yaw + Math.sin(time) * 0.3, 1, 0, 0]]);
+    const [sx, sy] = AV.shoulder, [hx, hy] = AV.hip;
+    put(AV.arm, [[...at(-sx, sy + bob, 0), 1, yaw, 1, 0, swing - jump], [...at(sx, sy + bob, 0), 1, yaw, 1, 0, wave !== null ? wave : -swing - jump]]);
+    put(AV.leg, [[...at(-hx, hy, 0), 1, yaw, 1, 0, -swing + jump * 0.6], [...at(hx, hy, 0), 1, yaw, 1, 0, swing - jump * 0.3]]);
+    if (AV.buddy) put(AV.buddy, [[...at(AV.real ? 0.5 : 0.75, (AV.real ? 1.78 : 1.95) + Math.sin(time * 2.2) * 0.1, -0.2), 1, yaw + Math.sin(time) * 0.3, 1, 0, 0]]);
   }
   // ---- Third-person camera ----
   let camDist = 4.0;
