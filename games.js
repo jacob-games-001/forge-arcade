@@ -14,6 +14,18 @@ window.FORGE_GAMES = [
     added: '2026-12-13',
   },
   {
+    id: 'how-realistic-graphics-work',
+    type: 'video',
+    title: 'How realistic graphics work',
+    creator: 'Forge Graphics Team',
+    description: 'See how Test Engine makes its island look real: land made from math, sun shadows, leaf-picture trees, 120,000 blades of grass, reflecting water, sunbeams and glow.',
+    genre: 'Graphics · Video',
+    cover: 'cover.jpg',
+    added: '2026-12-13',
+    lesson: 4,
+    length: '1:10',
+  },
+  {
     id: 'trailer',
     type: 'video',
     title: 'Forge Arcade trailer',
