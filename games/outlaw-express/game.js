@@ -2140,7 +2140,12 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
     const tip = V.add(V.add(V.add(cam.eye, V.scale(cam.fwd, 0.85)), V.scale(cam.right, 0.27)), V.scale(cam.up, -0.2));
     emit({ kind: 'flash', x: tip[0], y: tip[1], z: tip[2], max: 0.07, s0: 0.18, s1: 0.05 });
     let best = null, bt = 1e9;
-    for (const t of targets()) { const d = rayHit(cam.eye, cam.fwd, t.c, t.r); if (d > 0 && d < bt && d < 120) { bt = d; best = t; } }
+    const all = targets();
+    for (const t of all) { const d = rayHit(cam.eye, cam.fwd, t.c, t.r); if (d > 0 && d < bt && d < 120) { bt = d; best = t; } }
+    if (!best) {     // aim help: pick the target closest to where you aimed, if it's near enough
+      let ba = touchDevice ? 0.14 : 0.07;
+      for (const t of all) { const d = V.sub(t.c, cam.eye), l = Math.hypot(d[0], d[1], d[2]); if (l > 90) continue; const a = Math.acos(clamp(V.dot(d, cam.fwd) / l, -1, 1)); if (a < ba) { ba = a; best = t; } }
+    }
     if (best) {
       const o = best.obj;
       if (dyns.includes(o)) { explode(o); return; }
@@ -2199,7 +2204,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
   // ---- Getting hurt ----
   function hurt(n) {
     if (pl.inv > 0 || won) return;
-    pl.hearts -= n; pl.inv = 1.1; flashT = 0.45;
+    pl.hearts -= n; pl.inv = pl.mode === 'horse' ? 2.2 : 1.1; flashT = 0.45; pl.heal = 0;
     Audio.tone({ freq: 200, to: 90, duration: 0.3, type: 'sawtooth', volume: 0.2 });
     if (pl.hearts <= 0) knockedOut();
   }
@@ -2235,7 +2240,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
       b.on = pl.mode === 'train' ? Math.abs(b.u - pl.u) < 34 : Math.abs(((train.s - b.u) - pl.s)) < 40;
       b.v = clamp(b.v + Math.sin(time * 1.3 + b.phase) * 0.4 * dt, -1.1, 1.1);
       b.h = roofAt(b.u, b.v) || b.h;
-      if (!b.on) continue;
+      if (!b.on || pl.mode !== 'train') continue;
       b.fire -= dt;
       if (b.fire <= 0) { b.fire = 1.7 + R() * 1.8; const p = trainToWorld(b.u, b.v, b.h); banditFire([p[0], p[1] + 1.4, p[2]], 0.33); }
       if (b.thrower && pl.mode === 'train') { b.toss -= dt; if (b.toss <= 0 && Math.abs(b.u - pl.u) < 16) { b.toss = 4 + R() * 3; throwDyn(b.u, b.v, b.h); } }
@@ -2247,7 +2252,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
       r.speed += (clamp((want - r.s) * 0.8 + (pl.mode === 'horse' ? pl.speed : TRAIN_SPEED), 0, 25) - r.speed) * Math.min(1, dt * 2);
       r.s += r.speed * dt;
       r.fire -= dt;
-      if (r.fire <= 0 && pl.mode === 'horse') { r.fire = 2.4 + R() * 2.2; const p = riderPos(r); banditFire([p[0], p[1] + 2.8, p[2]], 0.2); }
+      if (r.fire <= 0 && pl.mode === 'horse') { r.fire = 3.2 + R() * 2.5; const p = riderPos(r); banditFire([p[0], p[1] + 2.8, p[2]], 0.11); }
       if (R() < 10 * dt) { const p = riderPos(r); emit({ kind: 'dust', x: p[0], y: p[1] + 0.3, z: p[2], vx: (R() - 0.5), vy: 0.6, vz: (R() - 0.5), max: 1.5, s0: 0.5, s1: 1.8, drag: 1 }); }
     }
     // the boss
@@ -2301,9 +2306,11 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
       if (input.wasPressed('Space') && pl.hy <= 0) pl.hv = 5.5;
       pl.hv -= 14 * dt; pl.hy = Math.max(0, pl.hy + pl.hv * dt);
       pl.bob += dt * 9;
+      pl.heal = (pl.heal || 0) + dt;
+      if (pl.heal > 7 && pl.hearts < 5) { pl.heal = 0; pl.hearts++; }
       for (const o of lanes) {
         let ds = ((o.s - pl.s) % LAP + LAP) % LAP; if (ds > LAP / 2) ds -= LAP;
-        if (Math.abs(ds) < 1.1 && Math.abs(o.lat - pl.lat) < 1.3 && pl.hy < 0.9 && !o.hit) { o.hit = true; pl.speed *= 0.5; hurt(1); toast('Ouch! Jump with Space!'); setTimeout(() => { o.hit = false; }, 3000); }
+        if (Math.abs(ds) < 1.1 && Math.abs(o.lat - pl.lat) < 1.3 && pl.hy < 0.9 && !o.hit) { o.hit = true; pl.speed *= 0.45; Audio.tone({ freq: 160, to: 80, duration: 0.2, type: 'square', volume: 0.15 }); toast(input.touch ? 'Bump! Tap Jump to leap over them!' : 'Bump! Press Space to jump over them!'); setTimeout(() => { o.hit = false; }, 3000); }
       }
       if (R() < 14 * dt) { const p = playerWorld(); emit({ kind: 'dust', x: p[0], y: p[1] + 0.2, z: p[2], vx: (R() - 0.5), vy: 0.6, vz: (R() - 0.5), max: 1.4, s0: 0.5, s1: 1.8, drag: 1 }); }
       // close enough to jump onto the train?
