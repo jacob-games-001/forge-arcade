@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Third Person Tester</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f16; font-family: system-ui, -apple-system, sans-serif; }
+  #view { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  .hud { position: fixed; top: 16px; left: 18px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
+  .hud .big { font-size: 26px; font-weight: 700; letter-spacing: .01em; }
+  .hud .small { font-size: 13px; opacity: .85; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  #fps { position: fixed; bottom: 10px; right: 14px; color: #fff; font-size: 12px; opacity: .65; text-shadow: 0 1px 2px #000a; pointer-events: none; font-variant-numeric: tabular-nums; }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fffc; box-shadow: 0 0 3px #000a; pointer-events: none; }
+  #toast { position: fixed; top: 20%; left: 50%; transform: translate(-50%, -10px); color: #fff; font-size: 22px; font-weight: 700; white-space: nowrap;
+           text-shadow: 0 2px 8px #000a; opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  body.photo .hud, body.photo #crosshair, body.photo #fps { display: none; }
+  #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+             background: radial-gradient(ellipse at center, rgba(10,14,24,.45), rgba(5,7,12,.82)); color: #fff; cursor: pointer; padding: 16px; box-sizing: border-box; }
+  #overlay[hidden] { display: none; }
+  #overlay h1 { font-size: 54px; margin: 0; letter-spacing: .06em; font-weight: 800; text-transform: uppercase; }
+  #overlay .by { font-size: 15px; opacity: .75; margin-top: 4px; letter-spacing: .12em; text-transform: uppercase; }
+  #overlay p { font-size: 18px; margin: 14px 0 4px; }
+  .opts { display: grid; gap: 10px; margin-top: 18px; cursor: default; }
+  .row { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .row b { width: 110px; text-align: right; margin-right: 6px; font-size: 14px; opacity: .8; font-weight: 600; }
+  .row button { background: #ffffff18; color: #fff; border: 1px solid #ffffff38; border-radius: 999px; padding: 6px 14px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  .row button.on { background: #fff; color: #111; border-color: #fff; }
+  .row button:focus-visible { outline: 3px solid #6cf; }
+  #go { margin-top: 22px; background: #fff; color: #111; border: 0; border-radius: 999px; padding: 12px 34px; font: 800 18px system-ui, sans-serif; cursor: pointer; }
+  .keys { margin-top: 18px; font-size: 13px; opacity: .75; line-height: 1.8; }
+  kbd { background: #fff2; border: 1px solid #fff5; border-radius: 4px; padding: 1px 6px; font-family: inherit; }
+  @media (max-width: 600px), (max-height: 520px) {
+    #overlay h1 { font-size: 34px; }
+    .row b { width: auto; text-align: center; }
+    .keys { display: none; }
+    #go { margin-top: 14px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="hud">
+  <div class="big">💎 <span id="count">0 / 8</span></div>
+  <div class="small">⏱ <span id="time">0:00</span> · Follow the light beams</div>
+</div>
+
+<div id="toast"></div>
+<div id="fps"></div>
+<div id="overlay">
+  <h1 id="overlay-title">Third Person Tester</h1>
+  <div class="by">by Forge Graphics Team</div>
+  <p id="overlay-text">See yourself! Explore the island as your own avatar, wearing everything you bought, and find the 8 light crystals.</p>
+  <div class="opts" id="opts">
+    <div class="row" id="q-row"><b>Graphics</b></div>
+    <div class="row" id="t-row"><b>Time of day</b></div>
+  </div>
+  <button id="go" type="button">▶ Explore</button>
+  <div class="keys">
+    <kbd>W A S D</kbd> walk &nbsp; <kbd>Mouse</kbd> turn the camera &nbsp; <kbd>Scroll</kbd> zoom &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>E</kbd> wave 👋 &nbsp; <kbd>T</kbd> time of day &nbsp; <kbd>H</kbd> photo mode &nbsp; <kbd>Esc</kbd> pause<br>
+    🎮 Controllers and 👆 touch screens work too
+  </div>
+</div>
+<script>
+  // Show any error on screen instead of failing silently.
+  addEventListener('error', (e) => {
+    const o = document.getElementById('overlay');
+    if (!o) return;
+    o.hidden = false;
+    document.getElementById('overlay-text').textContent = 'Something went wrong: ' + e.message + ' (line ' + e.lineno + ')';
+  });
+</script>
+<script src="forge.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
