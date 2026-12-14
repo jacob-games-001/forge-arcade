@@ -1924,9 +1924,12 @@ void main() {
     for (const s of ARCHES) {
       const p = railAt(s), r = [p.rx, 0, p.rz], t = [p.tx, 0, p.tz];
       for (const side of [-1, 1]) {
-        for (let k = 0; k < 6; k++) { const c = V.add([p.x, p.y + k * 1.1, p.z], V.scale(r, side * (17 + Math.sin(k) * 0.6))); blob(b, c, 2.3 - k * 0.12, [stone[0] * (0.9 + k * 0.03), stone[1], stone[2]], 9, () => 0, 400 + k, 0.7); }
+        for (let k = 0; k < 9; k++) { const c = V.add([p.x, p.y - 0.5 + k * 0.85, p.z], V.scale(r, side * (16.5 + Math.sin(k * 1.3) * 0.5 - k * 0.15))); blob(b, c, 3.0 - k * 0.12, [stone[0] * (0.88 + (k % 3) * 0.05), stone[1], stone[2]], 9, () => 0, 400 + k, 0.8); }
       }
-      for (let k = -8; k <= 8; k++) { const c = V.add([p.x, p.y + 6.6 + 0.6 * Math.cos(k / 8 * 1.4) - 0.5, p.z], V.scale(r, k * 2.1)); blob(b, c, 1.35, stone, 9, () => 0, 500 + k, 0.62); }
+      for (let k = -16; k <= 16; k++) {
+        const x = k / 16, y = p.y + 6.9 + (1 - x * x) * 1.2;
+        for (const dy of [0, 1.1]) { const c = V.add(V.add([p.x, y + dy, p.z], V.scale(r, x * 16.5)), V.scale(t, (k % 2) * 0.4 - 0.2)); blob(b, c, 1.75, [stone[0] * (dy ? 0.95 : 0.85), stone[1] * (dy ? 1 : 0.92), stone[2]], 9, () => 0, 500 + k * 2 + dy * 7, 0.85); }
+      }
     }
     for (let s = 20; s < LAP; s += 42) {      // telegraph poles
       const p = railAt(s), r = [p.rx, 0, p.rz], c = V.add([p.x, p.y - RAIL_TOP, p.z], V.scale(r, -5.5));
@@ -2465,6 +2468,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now; frameDt = dt;
+    if (window.__TE_HOLD) { render(); requestAnimationFrame(frame); return; }   // (used for recording videos)
     FOV = (66 + clamp(Math.abs(me.speed || 0) / 62, 0, 1) * 14) * Math.PI / 180;
     step(dt);
     render();
@@ -2481,7 +2485,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
 
   // For testing
   window.__TE = {
-    step, render, pl, train, CARS, startRace, setTime, setSun, setQuality, play, pause, shoot, get bandits() { return bandits; }, trainToWorld, trainYawAt, camera, get riders() { return riders; }, get boss() { return boss; }, get racing() { return racing; },
+    step, render, pl, train, CARS, startRace, setTime, setSun, setQuality, play, pause, shoot, get bandits() { return bandits; }, trainToWorld, trainYawAt, camera, ARCHES, LAP, throwDyn, get riders() { return riders; }, get boss() { return boss; }, get racing() { return racing; },
     look(x, z, yaw, pitch, y) { player.pos = [x, y !== undefined ? y : Math.max(heightAt(x, z), -1.1), z]; player.yaw = yaw; player.pitch = pitch; },
     get time() { return time; }, set time(v) { time = v; },
     heightAt,
