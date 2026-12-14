@@ -1201,6 +1201,40 @@
           part([0.27, 0.62, 0.3], c.pants, [0.16, 0.72, 0], { side: 1, from: 0, to: 0.62 }),
           part([0.29, 0.1, 0.38], c.shoes, [0.16, 0.72, 0], { side: 1, from: 0.62, to: 0.72, toe: 0.04 }),
         ];
+        // Things bought in the ForgeBucks shop: hair style, hat, face item, back item and a floating buddy
+        const col = (v, fb) => pick(v, fb);
+        const GOLD = hexToLinear('#ffd23a'), WHITE = hexToLinear('#f2f2f7'), GREY = hexToLinear('#8b9bb4'), BLACK = hexToLinear('#141418'), RED = hexToLinear('#e43b44');
+        const add = (size, color, at, extra) => parts.push(part(size, color, at, extra));
+        const style = look.hairStyle || 'short';
+        if (style === 'bald') { parts[2].e.destroy(); parts[3].e.destroy(); parts.splice(2, 2); }
+        else if (style === 'mohawk') { parts[2].e.scale = [0.14 * k, 0.22 * k, 0.5 * k]; parts[2].at = [0, 1.88, 0]; }
+        else if (style === 'long') { parts[3].e.scale = [0.48 * k, 0.6 * k, 0.1 * k]; parts[3].at = [0, 1.52, -0.2]; }
+        else if (style === 'spiky') for (const x of [-0.14, 0, 0.14]) add([0.1, 0.16, 0.1], c.hair, [x, 1.92, 0]);
+        else if (style === 'bun') add([0.2, 0.2, 0.2], c.hair, [0, 1.92, -0.14]);
+        const hat = look.hat;
+        if (hat === 'cap') { add([0.5, 0.14, 0.5], col(look.hatColor, '#e43b44'), [0, 1.85, 0]); add([0.44, 0.04, 0.24], col(look.hatColor, '#e43b44'), [0, 1.79, 0.32]); }
+        else if (hat === 'beanie') { add([0.5, 0.22, 0.5], col(look.hatColor, '#3e8948'), [0, 1.86, 0]); add([0.12, 0.12, 0.12], WHITE, [0, 2.02, 0]); }
+        else if (hat === 'headphones') { add([0.52, 0.06, 0.1], BLACK, [0, 1.85, 0]); for (const x of [-0.25, 0.25]) add([0.08, 0.18, 0.18], RED, [x, 1.6, 0]); }
+        else if (hat === 'halo') { add([0.42, 0.04, 0.06], GOLD, [0, 2.06, 0.18]); add([0.42, 0.04, 0.06], GOLD, [0, 2.06, -0.18]); add([0.06, 0.04, 0.42], GOLD, [0.18, 2.06, 0]); add([0.06, 0.04, 0.42], GOLD, [-0.18, 2.06, 0]); }
+        else if (hat === 'tophat') { add([0.62, 0.04, 0.62], BLACK, [0, 1.84, 0]); add([0.38, 0.42, 0.38], BLACK, [0, 2.06, 0]); add([0.39, 0.06, 0.39], RED, [0, 1.9, 0]); }
+        else if (hat === 'wizard') { const pur = hexToLinear('#6a3fb5'); add([0.54, 0.08, 0.54], pur, [0, 1.84, 0]); add([0.38, 0.2, 0.38], pur, [0, 1.98, 0]); add([0.24, 0.2, 0.24], pur, [0, 2.16, 0]); add([0.12, 0.18, 0.12], pur, [0, 2.32, 0]); add([0.08, 0.08, 0.03], GOLD, [0, 2.0, 0.2]); }
+        else if (hat === 'crown') { add([0.5, 0.12, 0.5], GOLD, [0, 1.86, 0]); for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2], [0, 0.2]]) add([0.08, 0.12, 0.08], GOLD, [x, 1.98, z]); add([0.08, 0.08, 0.03], RED, [0, 1.86, 0.255]); }
+        const face = look.face;
+        if (face === 'glasses') { for (const x of [-0.1, 0.1]) add([0.14, 0.14, 0.02], GREY, [x, 1.6, 0.235]); for (const x of [-0.1, 0.1]) add([0.09, 0.09, 0.03], hexToLinear('#cfe8ff'), [x, 1.6, 0.24]); }
+        else if (face === 'sunglasses') add([0.38, 0.1, 0.03], BLACK, [0, 1.61, 0.24]);
+        else if (face === 'mask') add([0.4, 0.17, 0.03], WHITE, [0, 1.47, 0.24]);
+        else if (face === 'eyepatch') { add([0.13, 0.13, 0.03], BLACK, [-0.1, 1.6, 0.24]); add([0.46, 0.03, 0.03], BLACK, [0, 1.68, 0.235]); }
+        else if (face === 'blush') for (const x of [-0.16, 0.16]) add([0.08, 0.05, 0.02], hexToLinear('#ff8fa8'), [x, 1.52, 0.23]);
+        const back = look.back;
+        if (back === 'backpack') { add([0.44, 0.5, 0.18], col(look.backColor, '#c8452c'), [0, 1.04, -0.26]); add([0.3, 0.16, 0.06], BLACK, [0, 0.92, -0.37]); }
+        else if (back === 'cape') add([0.6, 0.95, 0.04], col(look.backColor, '#c8452c'), [0, 0.9, -0.2]);
+        else if (back === 'jetpack') { for (const x of [-0.13, 0.13]) { add([0.16, 0.44, 0.16], GREY, [x, 1.08, -0.28]); add([0.1, 0.12, 0.1], hexToLinear('#ff8a2a'), [x, 0.8, -0.28]); } }
+        else if (back === 'wings') for (const x of [-0.38, 0.38]) add([0.5, 0.62, 0.04], WHITE, [x, 1.28, -0.22]);
+        const BUDDY = { flame: '#ff7a2f', rocket: '#e43b44', cat: '#f0a040', robot: '#8b9bb4', ghost: '#f2f2f7', crown: '#ffd23a' };
+        if (BUDDY[look.buddy]) {
+          add([0.26, 0.26, 0.26], hexToLinear(BUDDY[look.buddy]), [0.62, 1.95, 0], { bob: true });
+          for (const x of [0.56, 0.68]) add([0.05, 0.06, 0.02], BLACK, [x, 1.98, 0.135], { bob: true });
+        }
         return { parts, pos: [...p.state.pos], last: [...p.state.pos], speed: 0, phase: 0, tag: null };
       }
       class Ghosts extends Component {
@@ -1225,7 +1259,7 @@
             const fw = [Math.sin(yaw), 0, -Math.cos(yaw)], rt = [Math.cos(yaw), 0, Math.sin(yaw)];
             const place = (r, u, fwd) => [f.pos[0] + (rt[0] * r + fw[0] * fwd) * k, feet + u * k, f.pos[2] + (rt[2] * r + fw[2] * fwd) * k];
             for (const { e, at, limb } of f.parts) {
-              if (!limb) { e.position = place(at[0], at[1], at[2]); e.rotation = [0, -yaw, 0]; continue; }
+              if (!limb || limb.bob) { e.position = place(at[0], at[1] + (limb ? Math.sin(f.phase * 0.5 + 1) * 0.08 : 0), at[2]); e.rotation = [0, -yaw, 0]; continue; }
               // arms swing the opposite way to the leg on the same side
               const a = (limb.arm ? -swing : swing) * limb.side;
               const mid = (limb.from + limb.to) / 2;
@@ -1352,7 +1386,7 @@
     });
   }
 
-  const VERSION = '0.6.2';
+  const VERSION = '0.6.3';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

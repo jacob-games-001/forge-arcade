@@ -23,7 +23,11 @@
     if (!window.ForgeAvatar || !p.equipped) return undefined;
     const c = window.ForgeAvatar.colors(p.equipped);
     const shoes = window.ForgeAvatar.byId(p.equipped.shoes);
-    return { skin: c.skin, shirt: c.shirt, pants: c.pants, hair: c.hair, shoes: (shoes && shoes.color) || '#262b44' };
+    const A = window.ForgeAvatar, it = (slot) => A.byId(p.equipped[slot]) || {};
+    const hat = it('hat'), face = it('face'), back = it('back'), hair = it('hair');
+    const buddy = String(p.equipped.avatar || '').replace(/^avatar-/, '');
+    return { skin: c.skin, shirt: c.shirt, pants: c.pants, hair: c.hair, shoes: (shoes && shoes.color) || '#262b44',
+      hairStyle: hair.style || 'short', hat: hat.kind || '', hatColor: hat.color || '', face: face.kind || '', back: back.kind || '', backColor: back.color || '', buddy };
   }
   function colorFor(id) {
     let h = 0;
