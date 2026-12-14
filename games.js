@@ -5,6 +5,16 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'forge-gt',
+    title: 'Forge GT',
+    creator: 'Forge Graphics Team',
+    description: 'Realistic racing! Race 5 AI drivers for 3 laps around the Sunset Circuit, with mountains, grandstands and real-looking cars. Gas, brake, drift with the handbrake, and switch between the chase and bonnet cameras.',
+    genre: 'Racing · Realistic 3D',
+    realistic: true,
+    cover: 'cover.jpg',
+    added: '2026-12-14',
+  },
+  {
     id: 'the-lost-light',
     title: 'The Lost Light',
     creator: 'Forge Graphics Team',
