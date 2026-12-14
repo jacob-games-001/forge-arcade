@@ -35,6 +35,11 @@
 
 <section id="games"><div class="wrap">
   <a class="learn-strip" href="learn.html"><span>🎓</span><div><b>Want to make your own game?</b><small>Watch the videos on the Learn page. No experience needed!</small></div><span class="go">Learn →</span></a>
+  <div id="real-sec" hidden>
+    <h2>✨ Test Realistic</h2>
+    <p class="sec-sub">Our most realistic graphics yet, and how they work.</p>
+    <div class="grid" id="real-grid"></div>
+  </div>
   <h2>All games</h2>
   <div class="grid" id="grid"></div>
 </div></section>
@@ -80,6 +85,13 @@
     el.href = link(f);
     el.innerHTML = `<img src="${cover(f)}" alt=""><div class="cap"><div><b>${esc(f.title)}</b><span>by ${esc(f.creator)} · ${esc(f.genre)}</span></div><span class="play-badge">▶ Play</span></div>`;
   }
+  const card = (g) => `
+    <a class="card" href="${link(g)}">
+      <div class="thumb"><img src="${cover(g)}" alt="" loading="lazy">${g.type === 'video' ? '<span class="badge">▶ Video</span>' : ''}</div>
+      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div><div class="stats" data-stats="${esc(g.id)}"></div></div>
+    </a>`;
+  const real = games.filter((g) => g.realistic);
+  if (real.length) { document.getElementById('real-sec').hidden = false; document.getElementById('real-grid').innerHTML = real.map(card).join(''); }
   document.getElementById('grid').innerHTML = games.filter((g) => g.type !== 'video').map((g) => `
     <a class="card" href="${link(g)}">
       <div class="thumb"><img src="${cover(g)}" alt="" loading="lazy">${g.type === 'video' ? '<span class="badge">▶ Video</span>' : ''}</div>
