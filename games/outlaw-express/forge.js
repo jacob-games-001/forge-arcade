@@ -1,0 +1,1361 @@
+/*
+ * Forge Engine — a small, original 3D game engine built on raw WebGL2.
+ * No external libraries. Load with a plain <script> tag; exposes `window.Forge`.
+ * Copyright (c) 2026 Jacob Burbea. Forge Engine License, see LICENSE.
+ * Games made with Forge Engine may be published only on Forge Arcade.
+ *
+ * Modules:
+ *   Forge.Vec3 / Forge.Mat4   math
+ *   Forge.Mesh                procedural geometry (box, sphere, plane)
+ *   Forge.Renderer            WebGL2 lit renderer with fog + checker texturing
+ *   Forge.Entity / Component  scene objects with attachable behaviour
+ *   Forge.Scene               entity container, camera, lighting
+ *   Forge.Physics             AABB collision, move-and-slide
+ *   Forge.Input               keyboard, mouse, pointer lock
+ *   Forge.Audio               tiny synthesizer for sound effects
+ *   Forge.Engine              fixed-timestep game loop that ties it together
+ *   Forge.Spinner / Mover / FirstPersonController   ready-made components
+ */
+(function (global) {
+  'use strict';
+
+  // ===================================================================
+  // Math
+  // ===================================================================
+  const Vec3 = {
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    scale: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ],
+    length: (a) => Math.hypot(a[0], a[1], a[2]),
+    normalize: (a) => {
+      const l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return [a[0] / l, a[1] / l, a[2] / l];
+    },
+    distance: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+    lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
+  };
+
+  // Column-major 4x4 matrices stored in Float32Array(16), matching GLSL.
+  const Mat4 = {
+    identity() {
+      const m = new Float32Array(16);
+      m[0] = m[5] = m[10] = m[15] = 1;
+      return m;
+    },
+    multiply(a, b) {
+      const o = new Float32Array(16);
+      for (let c = 0; c < 4; c++) {
+        for (let r = 0; r < 4; r++) {
+          o[c * 4 + r] =
+            a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+        }
+      }
+      return o;
+    },
+    perspective(fovy, aspect, near, far) {
+      const f = 1 / Math.tan(fovy / 2);
+      const m = new Float32Array(16);
+      m[0] = f / aspect;
+      m[5] = f;
+      m[10] = (far + near) / (near - far);
+      m[11] = -1;
+      m[14] = (2 * far * near) / (near - far);
+      return m;
+    },
+    // Flat 2D-style projection: no perspective, things stay the same size at any distance.
+    orthographic(left, right, bottom, top, near, far) {
+      const m = new Float32Array(16);
+      m[0] = 2 / (right - left);
+      m[5] = 2 / (top - bottom);
+      m[10] = -2 / (far - near);
+      m[12] = -(right + left) / (right - left);
+      m[13] = -(top + bottom) / (top - bottom);
+      m[14] = -(far + near) / (far - near);
+      m[15] = 1;
+      return m;
+    },
+    lookAt(eye, target, up) {
+      const z = Vec3.normalize(Vec3.sub(eye, target));
+      const x = Vec3.normalize(Vec3.cross(up, z));
+      const y = Vec3.cross(z, x);
+      return new Float32Array([
+        x[0], y[0], z[0], 0,
+        x[1], y[1], z[1], 0,
+        x[2], y[2], z[2], 0,
+        -Vec3.dot(x, eye), -Vec3.dot(y, eye), -Vec3.dot(z, eye), 1,
+      ]);
+    },
+    rotationX(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]);
+    },
+    rotationY(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]);
+    },
+    rotationZ(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    },
+    // Translation * RotationY * RotationX * RotationZ * Scale
+    fromTRS(p, r, s) {
+      let m = Mat4.multiply(Mat4.rotationY(r[1]), Mat4.rotationX(r[0]));
+      m = Mat4.multiply(m, Mat4.rotationZ(r[2]));
+      for (let i = 0; i < 3; i++) {
+        m[i] *= s[0];
+        m[4 + i] *= s[1];
+        m[8 + i] *= s[2];
+      }
+      m[12] = p[0];
+      m[13] = p[1];
+      m[14] = p[2];
+      return m;
+    },
+    // Inverse-transpose of the upper 3x3, for transforming normals.
+    normalMatrix(m) {
+      const a = m[0], b = m[4], c = m[8];
+      const d = m[1], e = m[5], f = m[9];
+      const g = m[2], h = m[6], i = m[10];
+      const C00 = e * i - f * h, C01 = -(d * i - f * g), C02 = d * h - e * g;
+      const C10 = -(b * i - c * h), C11 = a * i - c * g, C12 = -(a * h - b * g);
+      const C20 = b * f - c * e, C21 = -(a * f - c * d), C22 = a * e - b * d;
+      const det = a * C00 + b * C01 + c * C02 || 1;
+      const k = 1 / det;
+      return new Float32Array([C00 * k, C10 * k, C20 * k, C01 * k, C11 * k, C21 * k, C02 * k, C12 * k, C22 * k]);
+    },
+  };
+
+  // ===================================================================
+  // Geometry — interleaved [x y z nx ny nz] vertices + Uint16 indices
+  // ===================================================================
+  class Mesh {
+    constructor(vertices, indices) {
+      this.vertices = new Float32Array(vertices);
+      this.indices = new Uint16Array(indices);
+      this.gpu = null; // filled lazily by the renderer
+    }
+
+    static box() {
+      const faces = [
+        { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
+        { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
+        { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1] },
+        { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+        { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+        { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] },
+      ];
+      const verts = [], idx = [];
+      for (const { n, u, v } of faces) {
+        const base = verts.length / 6;
+        for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          for (let k = 0; k < 3; k++) verts.push(0.5 * (n[k] + su * u[k] + sv * v[k]));
+          verts.push(n[0], n[1], n[2]);
+        }
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+      return new Mesh(verts, idx);
+    }
+
+    static sphere(lat = 16, lon = 24) {
+      const verts = [], idx = [];
+      for (let i = 0; i <= lat; i++) {
+        const t = (i / lat) * Math.PI;
+        for (let j = 0; j <= lon; j++) {
+          const p = (j / lon) * Math.PI * 2;
+          const x = Math.sin(t) * Math.cos(p), y = Math.cos(t), z = Math.sin(t) * Math.sin(p);
+          verts.push(x * 0.5, y * 0.5, z * 0.5, x, y, z);
+        }
+      }
+      const row = lon + 1;
+      for (let i = 0; i < lat; i++) {
+        for (let j = 0; j < lon; j++) {
+          const a = i * row + j, b = a + row, c = b + 1, d = a + 1;
+          idx.push(a, c, b, a, d, c);
+        }
+      }
+      return new Mesh(verts, idx);
+    }
+
+    static plane() {
+      return new Mesh(
+        [-0.5, 0, 0.5, 0, 1, 0, 0.5, 0, 0.5, 0, 1, 0, 0.5, 0, -0.5, 0, 1, 0, -0.5, 0, -0.5, 0, 1, 0],
+        [0, 1, 2, 0, 2, 3]
+      );
+    }
+  }
+
+  // Shared instances so every entity doesn't upload its own copy.
+  Mesh.BOX = null;
+  Mesh.SPHERE = null;
+  Mesh.PLANE = null;
+  Object.defineProperty(Mesh, 'shared', {
+    value: {
+      get box() { return Mesh.BOX || (Mesh.BOX = Mesh.box()); },
+      get sphere() { return Mesh.SPHERE || (Mesh.SPHERE = Mesh.sphere()); },
+      get plane() { return Mesh.PLANE || (Mesh.PLANE = Mesh.plane()); },
+    },
+  });
+
+  // ===================================================================
+  // Renderer
+  // ===================================================================
+  const VERT_SRC = `#version 300 es
+  layout(location = 0) in vec3 aPos;
+  layout(location = 1) in vec3 aNormal;
+  uniform mat4 uModel;
+  uniform mat4 uViewProj;
+  uniform mat3 uNormalMat;
+  out vec3 vNormal;
+  out vec3 vWorld;
+  void main() {
+    vec4 world = uModel * vec4(aPos, 1.0);
+    vWorld = world.xyz;
+    vNormal = normalize(uNormalMat * aNormal);
+    gl_Position = uViewProj * world;
+  }`;
+
+  const FRAG_SRC = `#version 300 es
+  precision highp float;
+  in vec3 vNormal;
+  in vec3 vWorld;
+  uniform vec3 uColor;
+  uniform vec3 uLightDir;     // direction light travels (normalized)
+  uniform vec3 uLightColor;
+  uniform vec3 uAmbient;
+  uniform vec3 uCameraPos;
+  uniform vec3 uFogColor;
+  uniform float uFogDensity;
+  uniform float uEmissive;    // 0 = lit, 1 = fully self-lit
+  uniform float uChecker;     // checker tile size in world units, 0 = off
+  uniform float uOpacity;
+  out vec4 outColor;
+  void main() {
+    vec3 n = normalize(vNormal);
+    vec3 base = uColor;
+    if (uChecker > 0.0) {
+      vec3 c = floor(vWorld / uChecker + 0.001);
+      float k = mod(c.x + c.y + c.z, 2.0);
+      base *= mix(0.82, 1.0, k);
+    }
+    vec3 L = -uLightDir;
+    float diff = max(dot(n, L), 0.0);
+    vec3 V = normalize(uCameraPos - vWorld);
+    vec3 H = normalize(L + V);
+    float spec = pow(max(dot(n, H), 0.0), 32.0) * 0.25 * step(0.0, diff);
+    // Hemisphere-style ambient: brighter from above.
+    vec3 amb = uAmbient * (0.75 + 0.25 * n.y);
+    vec3 lit = base * (amb + uLightColor * diff) + uLightColor * spec;
+    vec3 color = mix(lit, base, uEmissive);
+    float dist = length(uCameraPos - vWorld);
+    float fog = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+    color = mix(color, uFogColor, clamp(fog, 0.0, 1.0));
+    outColor = vec4(pow(color, vec3(1.0 / 2.2)), uOpacity);
+  }`;
+
+  class Renderer {
+    // opts.pixelHeight: draw at this many pixels tall and scale up with crisp pixels (pixel-art look)
+    constructor(canvas, opts = {}) {
+      this.pixelHeight = opts.pixelHeight || 0;
+      if (this.pixelHeight) canvas.style.imageRendering = 'pixelated';
+      this.canvas = canvas;
+      const gl = canvas.getContext('webgl2', { antialias: !this.pixelHeight });
+      if (!gl) throw new Error('WebGL2 is not available in this browser.');
+      this.gl = gl;
+      this.program = this._buildProgram(VERT_SRC, FRAG_SRC);
+      this.u = {};
+      const n = gl.getProgramParameter(this.program, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) {
+        const info = gl.getActiveUniform(this.program, i);
+        this.u[info.name] = gl.getUniformLocation(this.program, info.name);
+      }
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      this.drawCalls = 0;
+    }
+
+    _buildProgram(vs, fs) {
+      const gl = this.gl;
+      const compile = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      };
+      const p = gl.createProgram();
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return p;
+    }
+
+    _upload(mesh) {
+      const gl = this.gl;
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      mesh.gpu = { vao, count: mesh.indices.length };
+    }
+
+    resize() {
+      let w, h;
+      if (this.pixelHeight) {
+        h = this.pixelHeight;
+        w = Math.max(1, Math.round((h * this.canvas.clientWidth) / Math.max(1, this.canvas.clientHeight)));
+      } else {
+        const dpr = Math.min(global.devicePixelRatio || 1, 2);
+        w = Math.floor(this.canvas.clientWidth * dpr);
+        h = Math.floor(this.canvas.clientHeight * dpr);
+      }
+      if (this.canvas.width !== w || this.canvas.height !== h) {
+        this.canvas.width = w;
+        this.canvas.height = h;
+      }
+      this.gl.viewport(0, 0, w, h);
+    }
+
+    render(scene) {
+      const gl = this.gl;
+      this.resize();
+      const cam = scene.camera;
+      const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+      const proj = cam.ortho
+        ? Mat4.orthographic(-cam.ortho * aspect, cam.ortho * aspect, -cam.ortho, cam.ortho, cam.near, cam.far)
+        : Mat4.perspective(cam.fov, aspect, cam.near, cam.far);
+      const viewProj = Mat4.multiply(proj, cam.viewMatrix());
+
+      const fog = scene.fogColor;
+      gl.clearColor(Math.pow(fog[0], 1 / 2.2), Math.pow(fog[1], 1 / 2.2), Math.pow(fog[2], 1 / 2.2), 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(this.program);
+      const u = this.u;
+      gl.uniformMatrix4fv(u.uViewProj, false, viewProj);
+      gl.uniform3fv(u.uLightDir, Vec3.normalize(scene.light.direction));
+      gl.uniform3fv(u.uLightColor, scene.light.color);
+      gl.uniform3fv(u.uAmbient, scene.ambient);
+      gl.uniform3fv(u.uCameraPos, cam.position);
+      gl.uniform3fv(u.uFogColor, fog);
+      gl.uniform1f(u.uFogDensity, scene.fogDensity);
+
+      // Opaque first, then transparent sorted back-to-front.
+      const opaque = [], transparent = [];
+      for (const e of scene.entities) {
+        if (!e.mesh || !e.visible) continue;
+        (e.opacity < 1 ? transparent : opaque).push(e);
+      }
+      transparent.sort(
+        (a, b) => Vec3.distance(b.position, cam.position) - Vec3.distance(a.position, cam.position)
+      );
+
+      this.drawCalls = 0;
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      for (const e of opaque) this._draw(e);
+      if (transparent.length) {
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        for (const e of transparent) this._draw(e);
+        gl.depthMask(true);
+      }
+    }
+
+    _draw(e) {
+      const gl = this.gl, u = this.u;
+      if (!e.mesh.gpu) this._upload(e.mesh);
+      const model = e.worldMatrix();
+      gl.uniformMatrix4fv(u.uModel, false, model);
+      gl.uniformMatrix3fv(u.uNormalMat, false, Mat4.normalMatrix(model));
+      gl.uniform3fv(u.uColor, e.color);
+      gl.uniform1f(u.uEmissive, e.emissive);
+      gl.uniform1f(u.uChecker, e.checker);
+      gl.uniform1f(u.uOpacity, e.opacity);
+      gl.bindVertexArray(e.mesh.gpu.vao);
+      gl.drawElements(gl.TRIANGLES, e.mesh.gpu.count, gl.UNSIGNED_SHORT, 0);
+      this.drawCalls++;
+    }
+  }
+
+  // ===================================================================
+  // Scene graph
+  // ===================================================================
+  class Component {
+    // Override any of: start(), update(dt), onDestroy()
+  }
+
+  let nextId = 1;
+  class Entity {
+    constructor(opts = {}) {
+      this.id = nextId++;
+      this.name = opts.name || 'entity' + this.id;
+      this.tags = new Set(opts.tags || []);
+      this.position = opts.position ? [...opts.position] : [0, 0, 0];
+      this.rotation = opts.rotation ? [...opts.rotation] : [0, 0, 0];
+      this.scale = opts.scale ? [...opts.scale] : [1, 1, 1];
+      this.mesh = opts.mesh || null;
+      this.color = opts.color || [1, 1, 1];
+      this.emissive = opts.emissive ?? 0;
+      this.checker = opts.checker ?? 0;
+      this.opacity = opts.opacity ?? 1;
+      this.visible = opts.visible ?? true;
+      this.solid = opts.solid ?? false;       // blocks physics bodies
+      this.collider = opts.collider || null;  // { half: [x,y,z] } — defaults to scale/2
+      this.components = [];
+      this.scene = null;
+      this.destroyed = false;
+    }
+    add(component) {
+      component.entity = this;
+      this.components.push(component);
+      if (this.scene && component.start) component.start();
+      return component;
+    }
+    get(Type) {
+      return this.components.find((c) => c instanceof Type) || null;
+    }
+    destroy() {
+      this.destroyed = true;
+    }
+    worldMatrix() {
+      return Mat4.fromTRS(this.position, this.rotation, this.scale);
+    }
+    halfExtents() {
+      return this.collider ? this.collider.half : [this.scale[0] / 2, this.scale[1] / 2, this.scale[2] / 2];
+    }
+    bounds() {
+      const h = this.halfExtents(), p = this.position;
+      return { min: [p[0] - h[0], p[1] - h[1], p[2] - h[2]], max: [p[0] + h[0], p[1] + h[1], p[2] + h[2]] };
+    }
+  }
+
+  class Camera {
+    constructor() {
+      this.position = [0, 2, 5];
+      this.yaw = 0;   // radians, 0 looks toward -Z
+      this.pitch = 0; // radians, positive looks up
+      this.fov = (70 * Math.PI) / 180;
+      this.near = 0.05;
+      this.far = 500;
+      this.ortho = 0;       // > 0 switches to a flat 2D view: how many world units fit from the centre to the top edge
+      this.up = [0, 1, 0];  // which way is "up" on screen; for a camera looking straight down use [0, 0, -1]
+    }
+    forward() {
+      const cp = Math.cos(this.pitch);
+      return [Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp];
+    }
+    viewMatrix() {
+      return Mat4.lookAt(this.position, Vec3.add(this.position, this.forward()), this.up);
+    }
+  }
+
+  class Scene {
+    constructor() {
+      this.entities = [];
+      this.camera = new Camera();
+      this.light = { direction: [-0.4, -1, -0.3], color: [1, 0.96, 0.88] };
+      this.ambient = [0.35, 0.4, 0.5];
+      this.fogColor = [0.55, 0.7, 0.9];
+      this.fogDensity = 0.012;
+      this.time = 0;
+      this._pending = [];
+    }
+    add(entity) {
+      entity.scene = this;
+      this._pending.push(entity);
+      return entity;
+    }
+    spawn(opts) {
+      return this.add(new Entity(opts));
+    }
+    _flush() {
+      while (this._pending.length) {
+        const e = this._pending.shift();
+        this.entities.push(e);
+        for (const c of e.components) c.start && c.start();
+      }
+    }
+    findByTag(tag) {
+      return this.entities.filter((e) => e.tags.has(tag) && !e.destroyed);
+    }
+    find(name) {
+      return this.entities.find((e) => e.name === name && !e.destroyed) || null;
+    }
+    update(dt) {
+      this._flush();
+      this.time += dt;
+      for (const e of this.entities) {
+        if (e.destroyed) continue;
+        for (const c of e.components) c.update && c.update(dt);
+      }
+      if (this.entities.some((e) => e.destroyed)) {
+        this.entities = this.entities.filter((e) => {
+          if (e.destroyed) for (const c of e.components) c.onDestroy && c.onDestroy();
+          return !e.destroyed;
+        });
+      }
+    }
+  }
+
+  // ===================================================================
+  // Physics — axis-aligned boxes, resolved one axis at a time
+  // ===================================================================
+  const Physics = {
+    overlap(a, b) {
+      return (
+        a.min[0] < b.max[0] && a.max[0] > b.min[0] &&
+        a.min[1] < b.max[1] && a.max[1] > b.min[1] &&
+        a.min[2] < b.max[2] && a.max[2] > b.min[2]
+      );
+    },
+    // Moves `entity` by `delta`, sliding along solids. Returns contact info.
+    moveAndSlide(entity, delta, scene) {
+      const result = { ground: null, hitX: false, hitY: false, hitZ: false, ceiling: false };
+      const solids = scene.entities.filter((e) => e.solid && e !== entity && !e.destroyed);
+      const half = entity.halfExtents();
+      for (let axis = 0; axis < 3; axis++) {
+        if (delta[axis] === 0) continue;
+        entity.position[axis] += delta[axis];
+        const box = entity.bounds();
+        for (const s of solids) {
+          const sb = s.bounds();
+          if (!this.overlap(box, sb)) continue;
+          if (delta[axis] > 0) entity.position[axis] = sb.min[axis] - half[axis] - 1e-4;
+          else entity.position[axis] = sb.max[axis] + half[axis] + 1e-4;
+          if (axis === 0) result.hitX = true;
+          if (axis === 2) result.hitZ = true;
+          if (axis === 1) {
+            result.hitY = true;
+            if (delta[1] < 0) result.ground = s;
+            else result.ceiling = true;
+          }
+          box.min[axis] = entity.position[axis] - half[axis];
+          box.max[axis] = entity.position[axis] + half[axis];
+        }
+      }
+      return result;
+    },
+    // Entities with `tag` whose bounds overlap `entity`.
+    overlapping(entity, scene, tag) {
+      const b = entity.bounds();
+      return scene.entities.filter(
+        (e) => e !== entity && !e.destroyed && (!tag || e.tags.has(tag)) && this.overlap(b, e.bounds())
+      );
+    },
+    // Ray vs solids; returns { entity, distance, point } or null.
+    raycast(origin, dir, maxDist, scene, filter) {
+      let best = null;
+      for (const e of scene.entities) {
+        if (e.destroyed || !(filter ? filter(e) : e.solid)) continue;
+        const { min, max } = e.bounds();
+        let tmin = 0, tmax = maxDist;
+        let hit = true;
+        for (let a = 0; a < 3; a++) {
+          if (Math.abs(dir[a]) < 1e-9) {
+            if (origin[a] < min[a] || origin[a] > max[a]) { hit = false; break; }
+          } else {
+            let t1 = (min[a] - origin[a]) / dir[a], t2 = (max[a] - origin[a]) / dir[a];
+            if (t1 > t2) [t1, t2] = [t2, t1];
+            tmin = Math.max(tmin, t1);
+            tmax = Math.min(tmax, t2);
+            if (tmin > tmax) { hit = false; break; }
+          }
+        }
+        if (hit && (!best || tmin < best.distance)) {
+          best = { entity: e, distance: tmin, point: Vec3.add(origin, Vec3.scale(dir, tmin)) };
+        }
+      }
+      return best;
+    },
+  };
+
+  // ===================================================================
+  // Input
+  // ===================================================================
+  // Keyboard + mouse, game controllers, and on-screen touch controls all feed the same
+  // key codes, so a game written for the keyboard works everywhere.
+  const PAD_BUTTONS = {
+    0: ['Space'],                    // A / Cross: jump, confirm
+    1: ['KeyE'],                     // B / Circle
+    2: ['ShiftLeft'],                // X / Square: sprint
+    3: ['KeyM'],                     // Y / Triangle: map
+    4: ['KeyQ'], 5: ['KeyE'],        // shoulder buttons
+    6: ['KeyS', 'ArrowDown'],        // left trigger: brake / back
+    7: ['KeyW', 'ArrowUp'],          // right trigger: gas / forward
+    9: ['Escape'],                   // Start / Options: pause
+    12: ['ArrowUp'], 13: ['ArrowDown'], 14: ['ArrowLeft'], 15: ['ArrowRight'],   // D-pad
+  };
+  const STICK_DEAD = 0.25;
+
+  class Input {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.down = new Set();         // keyboard keys held
+      this.pressed = new Set();      // keys that went down this tick (any device)
+      this.padKeys = new Set();      // keys held on a game controller
+      this.touchKeys = new Set();    // keys held with on-screen touch controls
+      this.mouseDX = 0;
+      this.mouseDY = 0;
+      this.mouseButtons = new Set();
+      this.mousePressed = new Set();
+      this.locked = false;
+      this.gamepad = null;           // the connected controller, if any
+      this.touch = null;             // on-screen touch controls, if shown
+      this._padPrev = new Set();
+      addEventListener('keydown', (e) => {
+        if (!this.down.has(e.code)) this.pressed.add(e.code);
+        this.down.add(e.code);
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      });
+      addEventListener('keyup', (e) => this.down.delete(e.code));
+      addEventListener('blur', () => this.down.clear());
+      canvas.addEventListener('mousedown', (e) => {
+        this.mouseButtons.add(e.button);
+        this.mousePressed.add(e.button);
+      });
+      addEventListener('mouseup', (e) => this.mouseButtons.delete(e.button));
+      addEventListener('mousemove', (e) => {
+        // Captured mouse, or click-and-drag look when capture isn't allowed.
+        if (!this.locked && !this.mouseButtons.has(0)) return;
+        this.mouseDX += e.movementX;
+        this.mouseDY += e.movementY;
+      });
+      document.addEventListener('pointerlockchange', () => {
+        this.locked = document.pointerLockElement === canvas;
+      });
+      // Show touch controls automatically on touch screens (or add ?touch to the address to test)
+      const touchScreen = (global.matchMedia && global.matchMedia('(pointer: coarse)').matches) || /[?&]touch\b/.test(global.location ? global.location.search : '');
+      if (touchScreen) this.setTouchControls({ stick: 'move', look: true, buttons: [{ label: 'Jump', key: 'Space' }, { label: 'Sprint', key: 'ShiftLeft' }] });
+    }
+    isDown(code) { return this.down.has(code) || this.padKeys.has(code) || this.touchKeys.has(code); }
+    wasPressed(code) { return this.pressed.has(code); }
+    wasClicked(button = 0) { return this.mousePressed.has(button); }
+    // -1..1 along an axis from two keys sets, e.g. axis(['KeyA'], ['KeyD'])
+    axis(neg, pos) {
+      return (pos.some((k) => this.isDown(k)) ? 1 : 0) - (neg.some((k) => this.isDown(k)) ? 1 : 0);
+    }
+    consumeMouse() {
+      const d = [this.mouseDX, this.mouseDY];
+      this.mouseDX = this.mouseDY = 0;
+      return d;
+    }
+    lockPointer() {
+      if (this.locked || this.touch || !this.canvas.requestPointerLock) return;
+      try {
+        const p = this.canvas.requestPointerLock();
+        if (p && p.catch) p.catch(() => {}); // refused (e.g. sandboxed page): drag-to-look still works
+      } catch (e) { /* ignore */ }
+    }
+    endFrame() {
+      this.pressed.clear();
+      this.mousePressed.clear();
+    }
+
+    // ---- Game controllers (called by the engine every frame) ----
+    pollGamepad(dt) {
+      const pads = global.navigator && global.navigator.getGamepads ? Array.from(global.navigator.getGamepads()).filter(Boolean) : [];
+      const gp = pads[0] || null;
+      this.gamepad = gp;
+      const now = new Set();
+      if (gp) {
+        const ax = (i) => (gp.axes && Math.abs(gp.axes[i]) > STICK_DEAD ? gp.axes[i] : 0);
+        const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
+        if (ly < 0) now.add('KeyW').add('ArrowUp');
+        if (ly > 0) now.add('KeyS').add('ArrowDown');
+        if (lx < 0) now.add('KeyA').add('ArrowLeft');
+        if (lx > 0) now.add('KeyD').add('ArrowRight');
+        this.mouseDX += rx * 900 * dt;   // right stick looks around
+        this.mouseDY += ry * 700 * dt;
+        (gp.buttons || []).forEach((b, i) => { if (b && (b.pressed || b.value > 0.5) && PAD_BUTTONS[i]) PAD_BUTTONS[i].forEach((k) => now.add(k)); });
+      }
+      for (const k of now) if (!this.padKeys.has(k) && !this.down.has(k)) this.pressed.add(k);
+      // Menus: D-pad moves between buttons on the start screen, A presses them, Start resumes
+      const edge = (k) => now.has(k) && !this._padPrev.has(k);
+      const menu = this._menu();
+      if (menu) {
+        if (edge('ArrowLeft') || edge('ArrowUp')) this._moveFocus(menu, -1);
+        if (edge('ArrowRight') || edge('ArrowDown')) this._moveFocus(menu, 1);
+        if (edge('Space') || edge('Escape')) {
+          const active = global.document.activeElement;
+          if (active && menu.contains(active) && active.tagName === 'BUTTON') active.click();
+          else if (this._menuButtons(menu).length) this._moveFocus(menu, 0);
+          else menu.click();
+        }
+      } else if (edge('Escape')) this._tapKey('Escape');   // Start pauses the game like the Esc key
+      
+      this._padPrev = now;
+      this.padKeys = now;
+    }
+    // Send a real key press, for games that listen for keys themselves (like Esc to pause)
+    _tapKey(code) {
+      const opts = { code, key: code, bubbles: true };
+      global.dispatchEvent(new global.KeyboardEvent('keydown', opts));
+      global.dispatchEvent(new global.KeyboardEvent('keyup', opts));
+    }
+    _menu() {
+      const o = global.document && global.document.getElementById('overlay');
+      if (!o || o.hidden) return null;
+      const st = global.getComputedStyle ? global.getComputedStyle(o) : null;
+      return st && st.display === 'none' ? null : o;
+    }
+    _menuButtons(menu) {
+      return Array.from(menu.querySelectorAll('button')).filter((b) => b.offsetParent !== null && !b.disabled);
+    }
+    _moveFocus(menu, step) {
+      const list = this._menuButtons(menu);
+      if (!list.length) return;
+      const i = list.indexOf(global.document.activeElement);
+      const next = list[i < 0 ? 0 : (i + step + list.length) % list.length];
+      next.focus();
+    }
+
+    // ---- On-screen touch controls ----
+    // layout: { stick: 'move' | 'horizontal' | false, look: true/false,
+    //           left: [{ label, key }], buttons: [{ label, key }] }
+    // Buttons hold their key down while touched. Use key 'Click' for a tap that counts as a mouse click.
+    setTouchControls(layout) {
+      if (this.touch) { this.touch.root.remove(); this.touch = null; }
+      if (global.document && global.document.body) global.document.body.classList.remove('forge-touch-on');
+      this.touchKeys.clear();
+      if (!layout || !global.document) return;
+      const doc = global.document;
+      if (!doc.getElementById('forge-touch-style')) {
+        const css = doc.createElement('style');
+        css.id = 'forge-touch-style';
+        css.textContent = `
+          .forge-touch { position: fixed; inset: 0; z-index: 5; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+          .forge-touch > * { pointer-events: auto; touch-action: none; }
+          .forge-touch .look { position: absolute; top: 0; bottom: 0; right: 0; width: 55%; }
+          .forge-touch .stick { position: absolute; left: 28px; bottom: 28px; width: 132px; height: 132px; border-radius: 50%; background: #ffffff1f; border: 2px solid #ffffff55; }
+          .forge-touch .stick.h { height: 84px; border-radius: 42px; width: 170px; }
+          .forge-touch .knob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: #ffffffcc; box-shadow: 0 2px 8px #0006; }
+          .forge-touch .pad { position: absolute; bottom: 24px; display: flex; gap: 14px; align-items: flex-end; }
+          .forge-touch .pad.r { right: 24px; flex-direction: row-reverse; }
+          .forge-touch .pad.l { left: 24px; }
+          .forge-touch .tb { min-width: 76px; height: 76px; padding: 0 14px; border-radius: 38px; border: 2px solid #ffffff88; background: #00000055; color: #fff;
+                             font: 800 17px system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
+          .forge-touch .tb.on { background: #ffffff55; transform: scale(.94); }
+          .forge-touch .pause { position: absolute; top: 12px; right: 50%; transform: translateX(50%); width: 52px; height: 52px; border-radius: 50%;
+                                border: 2px solid #ffffff88; background: #00000055; color: #fff; font: 800 18px system-ui, sans-serif; }
+          @media (orientation: portrait) and (max-width: 600px) {
+            .forge-touch .pause { top: auto; right: auto; transform: none; left: 28px; bottom: 182px; }
+            .forge-touch .stick { left: 20px; bottom: 22px; }
+          }`;
+        doc.head.appendChild(css);
+      }
+      const root = doc.createElement('div');
+      root.className = 'forge-touch';
+      const hold = (el, key) => {
+        const on = (e) => {
+          e.preventDefault();
+          el.classList.add('on');
+          if (key === 'Click') { this.mousePressed.add(0); return; }
+          if (!this.touchKeys.has(key)) this.pressed.add(key);
+          this.touchKeys.add(key);
+        };
+        const off = () => { el.classList.remove('on'); this.touchKeys.delete(key); };
+        el.addEventListener('pointerdown', on);
+        el.addEventListener('pointerup', off);
+        el.addEventListener('pointercancel', off);
+        el.addEventListener('pointerleave', off);
+      };
+      if (layout.look) {
+        const look = doc.createElement('div');
+        look.className = 'look';
+        let last = null;
+        look.addEventListener('pointerdown', (e) => { last = [e.clientX, e.clientY]; look.setPointerCapture && look.setPointerCapture(e.pointerId); });
+        look.addEventListener('pointermove', (e) => {
+          if (!last) return;
+          this.mouseDX += (e.clientX - last[0]) * 1.6;
+          this.mouseDY += (e.clientY - last[1]) * 1.6;
+          last = [e.clientX, e.clientY];
+        });
+        const end = () => { last = null; };
+        look.addEventListener('pointerup', end);
+        look.addEventListener('pointercancel', end);
+        root.appendChild(look);
+      }
+      if (layout.stick) {
+        const horizontal = layout.stick === 'horizontal';
+        const base = doc.createElement('div');
+        base.className = 'stick' + (horizontal ? ' h' : '');
+        const knob = doc.createElement('div');
+        knob.className = 'knob';
+        base.appendChild(knob);
+        const R = horizontal ? 55 : 46;
+        const keysFor = (x, y) => {
+          const k = [];
+          if (x < -0.35) k.push('KeyA', 'ArrowLeft');
+          if (x > 0.35) k.push('KeyD', 'ArrowRight');
+          if (!horizontal && y < -0.35) k.push('KeyW', 'ArrowUp');
+          if (!horizontal && y > 0.35) k.push('KeyS', 'ArrowDown');
+          return k;
+        };
+        let held = [];
+        const move = (e) => {
+          const r = base.getBoundingClientRect();
+          let x = (e.clientX - (r.left + r.width / 2)) / R, y = horizontal ? 0 : (e.clientY - (r.top + r.height / 2)) / R;
+          const len = Math.hypot(x, y);
+          if (len > 1) { x /= len; y /= len; }
+          knob.style.transform = `translate(${x * R}px, ${y * R}px)`;
+          const want = keysFor(x, y);
+          held.filter((k) => !want.includes(k)).forEach((k) => this.touchKeys.delete(k));
+          want.filter((k) => !held.includes(k)).forEach((k) => { if (!this.touchKeys.has(k)) this.pressed.add(k); this.touchKeys.add(k); });
+          held = want;
+        };
+        const release = () => { held.forEach((k) => this.touchKeys.delete(k)); held = []; knob.style.transform = ''; };
+        base.addEventListener('pointerdown', (e) => { e.preventDefault(); base.setPointerCapture && base.setPointerCapture(e.pointerId); move(e); });
+        base.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') move(e); });
+        base.addEventListener('pointerup', release);
+        base.addEventListener('pointercancel', release);
+        root.appendChild(base);
+      }
+      for (const [side, list] of [['l', layout.left], ['r', layout.buttons]]) {
+        if (!list || !list.length) continue;
+        const pad = doc.createElement('div');
+        pad.className = 'pad ' + side;
+        for (const b of list) {
+          const el = doc.createElement('button');
+          el.type = 'button';
+          el.className = 'tb';
+          el.textContent = b.label;
+          hold(el, b.key);
+          pad.appendChild(el);
+        }
+        root.appendChild(pad);
+      }
+      if (layout.pause !== false) {
+        const pause = doc.createElement('button');
+        pause.type = 'button';
+        pause.className = 'pause';
+        pause.setAttribute('aria-label', 'Pause');
+        pause.textContent = 'II';
+        pause.addEventListener('pointerdown', (e) => { e.preventDefault(); this._tapKey('Escape'); });
+        root.appendChild(pause);
+      }
+      (doc.body || doc.documentElement).appendChild(root);
+      if (doc.body) doc.body.classList.add('forge-touch-on');   // lets games move their HUD out of the way
+      this.touch = { root, layout };
+    }
+    // Hide touch controls while the start/pause screen (#overlay) is showing
+    updateTouch() {
+      if (this.touch) this.touch.root.style.display = this._menu() ? 'none' : '';
+    }
+  }
+
+  // ===================================================================
+  // Audio — synthesized blips, no sound files needed
+  // ===================================================================
+  const Audio = {
+    ctx: null,
+    volume: 0.3,
+    unlock() {
+      if (!this.ctx) {
+        const AC = global.AudioContext || global.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    },
+    tone({ freq = 440, to = null, duration = 0.15, type = 'square', volume = 1 } = {}) {
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (to) osc.frequency.exponentialRampToValueAtTime(to, t + duration);
+      gain.gain.setValueAtTime(this.volume * volume, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + duration + 0.02);
+    },
+  };
+
+  // ===================================================================
+  // Engine — fixed-timestep simulation, variable-rate rendering
+  // ===================================================================
+  class Engine {
+    constructor(canvas, opts = {}) {
+      this.canvas = canvas;
+      this.renderer = new Renderer(canvas, opts);
+      this.input = new Input(canvas);
+      this.scene = new Scene();
+      this.step = 1 / (opts.tickRate || 60);
+      this.timeScale = 1;
+      this.paused = false;
+      this.fps = 0;
+      this.onUpdate = null; // optional global hook (dt)
+      this._acc = 0;
+      this._last = 0;
+      this._frames = 0;
+      this._fpsTimer = 0;
+      this._running = false;
+      const unlock = () => Audio.unlock();
+      addEventListener('mousedown', unlock);
+      addEventListener('keydown', unlock);
+    }
+    setScene(scene) {
+      this.scene = scene;
+      return scene;
+    }
+    start() {
+      if (this._running) return;
+      this._running = true;
+      this._last = performance.now();
+      const frame = (now) => {
+        if (!this._running) return;
+        const elapsed = Math.min((now - this._last) / 1000, 0.25);
+        this._last = now;
+        this._frames++;
+        this._fpsTimer += elapsed;
+        if (this._fpsTimer >= 0.5) {
+          this.fps = Math.round(this._frames / this._fpsTimer);
+          this._frames = 0;
+          this._fpsTimer = 0;
+        }
+        this.input.pollGamepad(elapsed);
+        this.input.updateTouch();
+        if (!this.paused) {
+          this._acc += elapsed * this.timeScale;
+          let steps = 0;
+          while (this._acc >= this.step && steps < 5) {
+            this.scene.update(this.step);
+            if (this.onUpdate) this.onUpdate(this.step);
+            this.input.endFrame();
+            this._acc -= this.step;
+            steps++;
+          }
+          if (steps === 5) this._acc = 0;
+        } else {
+          this.input.endFrame();
+        }
+        this.scene._flush(); // newly spawned entities are visible even while paused
+        this.renderer.render(this.scene);
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    }
+    stop() {
+      this._running = false;
+    }
+  }
+
+  // ===================================================================
+  // Ready-made components — drop these on entities to save time
+  // ===================================================================
+
+  // Spins an entity and bobs it up and down. Great for pickups.
+  class Spinner extends Component {
+    constructor(speed = 1.5, bob = 0.25) {
+      super();
+      this.speed = speed;
+      this.bob = bob;
+      this.phase = Math.random() * Math.PI * 2;
+    }
+    start() { this.baseY = this.entity.position[1]; }
+    update(dt) {
+      const e = this.entity;
+      e.rotation[1] += this.speed * dt;
+      e.rotation[0] += this.speed * 0.6 * dt;
+      e.position[1] = this.baseY + Math.sin(e.scene.time * 2 + this.phase) * this.bob;
+    }
+  }
+
+  // Slides an entity back and forth between two points. Players standing on it ride along.
+  class Mover extends Component {
+    constructor(from, to, period = 4) {
+      super();
+      this.from = from;
+      this.to = to;
+      this.period = period;
+      this.delta = [0, 0, 0];
+    }
+    update() {
+      const e = this.entity;
+      const t = 0.5 - 0.5 * Math.cos((e.scene.time / this.period) * Math.PI * 2);
+      const next = Vec3.lerp(this.from, this.to, t);
+      this.delta = Vec3.sub(next, e.position);
+      e.position = next;
+    }
+  }
+
+  // A complete first-person player: mouse/arrow look, WASD, sprint, jump with
+  // coyote time, gravity, riding Movers, and respawning after a fall.
+  //   player.add(new Forge.FirstPersonController(engine.input, { onLand: (ground) => {} }))
+  class FirstPersonController extends Component {
+    constructor(input, opts = {}) {
+      super();
+      this.input = input;
+      this.speed = opts.speed ?? 6.5;
+      this.sprintSpeed = opts.sprintSpeed ?? 10;
+      this.jumpSpeed = opts.jumpSpeed ?? 9;
+      this.gravity = opts.gravity ?? 25;
+      this.eyeHeight = opts.eyeHeight ?? 0.65;
+      this.sensitivity = opts.sensitivity ?? 0.0025;
+      this.fallLimit = opts.fallLimit ?? -25;
+      this.onLand = opts.onLand || null;   // (groundEntity) => {}
+      this.onJump = opts.onJump || null;   // () => {}
+      this.onFall = opts.onFall || null;   // () => {}  called just before respawning
+      this.velocity = [0, 0, 0];
+      this.grounded = false;
+      this.ground = null;
+      this.coyote = 0;
+      this.jumpBuffer = 0;
+    }
+    start() {
+      const e = this.entity;
+      if (!e.collider) e.collider = { half: [0.35, 0.9, 0.35] };
+      this.respawnPoint = this.respawnPoint || [...e.position];
+    }
+    respawn() {
+      this.entity.position = [...this.respawnPoint];
+      this.velocity = [0, 0, 0];
+    }
+    update(dt) {
+      const e = this.entity, input = this.input, cam = e.scene.camera;
+
+      const [mx, my] = input.consumeMouse();
+      cam.yaw += mx * this.sensitivity + input.axis(['ArrowLeft'], ['ArrowRight']) * 2.4 * dt;
+      cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - my * this.sensitivity));
+
+      const fwd = [Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)];
+      const right = [Math.cos(cam.yaw), 0, Math.sin(cam.yaw)];
+      let wish = Vec3.add(
+        Vec3.scale(fwd, input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp'])),
+        Vec3.scale(right, input.axis(['KeyA'], ['KeyD']))
+      );
+      const len = Vec3.length(wish);
+      if (len > 0) wish = Vec3.scale(wish, 1 / len);
+      const speed = input.isDown('ShiftLeft') || input.isDown('ShiftRight') ? this.sprintSpeed : this.speed;
+      const k = Math.min(1, (this.grounded ? 14 : 5) * dt);
+      this.velocity[0] += (wish[0] * speed - this.velocity[0]) * k;
+      this.velocity[2] += (wish[2] * speed - this.velocity[2]) * k;
+
+      this.coyote = this.grounded ? 0.1 : this.coyote - dt;
+      this.jumpBuffer = input.wasPressed('Space') ? 0.12 : this.jumpBuffer - dt;
+      if (this.jumpBuffer > 0 && this.coyote > 0) {
+        this.velocity[1] = this.jumpSpeed;
+        this.jumpBuffer = this.coyote = 0;
+        if (this.onJump) this.onJump();
+      }
+      this.velocity[1] = Math.max(this.velocity[1] - this.gravity * dt, -40);
+
+      const mover = this.grounded && this.ground && this.ground.get(Mover);
+      if (mover) Physics.moveAndSlide(e, mover.delta, e.scene);
+
+      const wasGrounded = this.grounded;
+      const hit = Physics.moveAndSlide(e, Vec3.scale(this.velocity, dt), e.scene);
+      this.grounded = !!hit.ground;
+      this.ground = hit.ground;
+      if (hit.hitY) this.velocity[1] = hit.ceiling ? Math.min(0, this.velocity[1]) : 0;
+      if (this.grounded && !wasGrounded && this.onLand) this.onLand(this.ground);
+
+      if (e.position[1] < this.fallLimit) {
+        if (this.onFall) this.onFall();
+        this.respawn();
+      }
+      cam.position = [e.position[0], e.position[1] + this.eyeHeight, e.position[2]];
+    }
+  }
+
+  // ===================================================================
+  // Forge Arcade connection: ForgeBucks and shop items
+  // ===================================================================
+  // Games on Forge Arcade run in a safe sandbox. These send messages to the arcade page around them.
+  // Outside the arcade (e.g. testing on your own computer) they quietly do nothing.
+  const Arcade = {
+    items: {},        // things the player owns and has equipped in the ForgeBucks Shop, e.g. { 'pixel-highway-paint': 'gold' }
+    _listeners: [],
+    // Reward the player with ForgeBucks. Up to 50 per call; the arcade also limits how many one game can give per day.
+    earn(amount, reason = '') {
+      const n = Math.max(0, Math.min(50, Math.floor(amount) || 0));
+      if (!n || !global.parent || global.parent === global) return;
+      global.parent.postMessage({ type: 'forgebucks:earn', amount: n, reason: String(reason).slice(0, 40) }, '*');
+    },
+    // Run fn now and whenever the player's equipped shop items arrive or change.
+    onItems(fn) {
+      this._listeners.push(fn);
+      fn(this.items);
+    },
+  };
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('message', (e) => {
+      if (e.source !== global.parent || !e.data || e.data.type !== 'forgebucks:items') return;
+      Arcade.items = Object.assign({}, e.data.items);
+      Arcade._listeners.forEach((fn) => fn(Arcade.items));
+    });
+  }
+
+  // ===================================================================
+  // Multiplayer (on Forge Arcade): rooms, other players, shared random seed, results
+  // ===================================================================
+  // The arcade page runs the room (lobby, connection). The game gets messages through it, so games
+  // never talk to the internet directly. Outside the arcade, Multiplayer.active stays false.
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const Multiplayer = {
+    active: false,      // true when this game was started from a multiplayer room
+    seed: 0,            // same number for everyone in the room: use random() to build identical levels
+    mode: null,         // difficulty the host picked, e.g. 'hard'
+    startAt: 0,         // when everyone starts (milliseconds, Date.now() clock)
+    me: null,           // { id, name, color }
+    players: new Map(), // id -> { id, name, color, state, results }
+    random: Math.random,
+    _handlers: {},
+    _lastSend: 0,
+    on(type, fn) { (this._handlers[type] = this._handlers[type] || []).push(fn); },
+    _emit(type, ...args) { (this._handlers[type] || []).forEach((fn) => fn(...args)); },
+    _post(msg) { if (global.parent && global.parent !== global) global.parent.postMessage(msg, '*'); },
+    // Share where you are and how you're doing (sent at most 10 times a second)
+    send(state, force) {
+      if (!this.active) return;
+      const now = Date.now();
+      if (!force && now - this._lastSend < 100) return;
+      this._lastSend = now;
+      this.me.state = state;
+      this._post({ type: 'forgenet:state', state });
+    },
+    // Tell everyone you've finished. better: 'higher' or 'lower' (lower is better, e.g. a time)
+    finish(score, label = '', better = 'higher') {
+      if (!this.active) return;
+      this.me.result = { score, label, better };
+      this._post({ type: 'forgenet:finish', result: this.me.result });
+      showResults();
+    },
+    backToLobby() { this._post({ type: 'forgenet:lobby' }); },
+    // Shows a big 3, 2, 1, GO! counting down to the shared start time, then runs onGo
+    waitForStart(onGo) {
+      const doc = global.document;
+      const el = doc.createElement('div');
+      el.id = 'forge-countdown';
+      el.style.cssText = 'position:fixed;inset:0;z-index:40;display:grid;place-items:center;pointer-events:none;font:900 120px system-ui,sans-serif;color:#fff;text-shadow:0 6px 0 #000,0 0 30px #000';
+      doc.body.appendChild(el);
+      const tick = () => {
+        const left = Math.ceil(this.secondsToStart());
+        el.textContent = left > 0 ? String(left) : 'GO!';
+        if (left > 0) { setTimeout(tick, 100); return; }
+        onGo();
+        setTimeout(() => el.remove(), 700);
+      };
+      tick();
+    },
+    secondsToStart() { return Math.max(0, (this.startAt - Date.now()) / 1000); },
+
+    // Draw the other players in a 3D scene as coloured figures with name tags.
+    // Call once after making the scene; positions come from each player's state.pos.
+    ghosts(scene, opts = {}) {
+      const height = opts.height || 1.8;
+      const k = height / 1.8;   // everything below is for a 1.8-tall person
+      const figures = new Map();
+      const tags = global.document ? global.document.createElement('div') : null;
+      if (tags) { tags.className = 'forge-tags'; global.document.body.appendChild(tags); }
+      const mp = this;
+      const HEX = /^#[0-9a-f]{6}$/i;
+      const pick = (v, fallback) => hexToLinear(HEX.test(v) ? v : fallback);
+      // Parts of a blocky person. Sizes are [width, height, depth]; positions are
+      // [right, up, forward] from the feet. Arms and legs hang from a pivot and swing.
+      function build(p) {
+        const look = p.look || {};
+        const c = {
+          skin: pick(look.skin, '#f1c27d'), shirt: pick(look.shirt, HEX.test(p.color) ? p.color : '#0099db'),
+          pants: pick(look.pants, '#3a5ea8'), hair: pick(look.hair, '#6b4226'), shoes: pick(look.shoes, '#262b44'), dark: hexToLinear('#1a1a24'),
+        };
+        const part = (size, color, at, limb) => ({ e: scene.spawn({ mesh: Mesh.shared.box, scale: size.map((v) => v * k), color }), at, limb });
+        const parts = [
+          part([0.62, 0.62, 0.34], c.shirt, [0, 1.03, 0]),                                   // body
+          part([0.44, 0.44, 0.44], c.skin, [0, 1.56, 0]),                                    // head
+          part([0.48, 0.12, 0.48], c.hair, [0, 1.8, 0]),                                     // hair on top
+          part([0.48, 0.3, 0.1], c.hair, [0, 1.66, -0.2]),                                   // hair at the back
+          part([0.08, 0.1, 0.03], c.dark, [-0.1, 1.6, 0.225]),                               // eyes
+          part([0.08, 0.1, 0.03], c.dark, [0.1, 1.6, 0.225]),
+          part([0.16, 0.04, 0.03], c.dark, [0, 1.47, 0.225]),                                // smile
+          part([0.2, 0.44, 0.24], c.shirt, [-0.42, 1.32, 0], { side: -1, arm: true, from: 0, to: 0.44 }),   // arms (sleeve + hand)
+          part([0.18, 0.16, 0.2], c.skin, [-0.42, 1.32, 0], { side: -1, arm: true, from: 0.44, to: 0.6 }),
+          part([0.2, 0.44, 0.24], c.shirt, [0.42, 1.32, 0], { side: 1, arm: true, from: 0, to: 0.44 }),
+          part([0.18, 0.16, 0.2], c.skin, [0.42, 1.32, 0], { side: 1, arm: true, from: 0.44, to: 0.6 }),
+          part([0.27, 0.62, 0.3], c.pants, [-0.16, 0.72, 0], { side: -1, from: 0, to: 0.62 }),         // legs (leg + shoe)
+          part([0.29, 0.1, 0.38], c.shoes, [-0.16, 0.72, 0], { side: -1, from: 0.62, to: 0.72, toe: 0.04 }),
+          part([0.27, 0.62, 0.3], c.pants, [0.16, 0.72, 0], { side: 1, from: 0, to: 0.62 }),
+          part([0.29, 0.1, 0.38], c.shoes, [0.16, 0.72, 0], { side: 1, from: 0.62, to: 0.72, toe: 0.04 }),
+        ];
+        return { parts, pos: [...p.state.pos], last: [...p.state.pos], speed: 0, phase: 0, tag: null };
+      }
+      class Ghosts extends Component {
+        update(dt) {
+          for (const [id, p] of mp.players) {
+            if (id === mp.me.id || !p.state || !p.state.pos) continue;
+            let f = figures.get(id);
+            if (!f) {
+              f = build(p);
+              if (tags) { f.tag = global.document.createElement('span'); f.tag.textContent = p.name; tags.appendChild(f.tag); }
+              figures.set(id, f);
+            }
+            // glide towards the latest position, and work out how fast they're walking
+            f.pos = Vec3.lerp(f.pos, p.state.pos, Math.min(1, dt * 12));
+            const moved = Math.hypot(f.pos[0] - f.last[0], f.pos[2] - f.last[2]) / Math.max(dt, 1e-3);
+            f.last = [...f.pos];
+            f.speed += (moved - f.speed) * Math.min(1, dt * 8);
+            f.phase += dt * (2 + f.speed * 1.6);
+            const swing = Math.sin(f.phase) * Math.min(1, f.speed / 5) * 0.75;
+            const feet = f.pos[1] - (opts.eyeAbove || 0.9);
+            const yaw = p.state.yaw || 0;
+            const fw = [Math.sin(yaw), 0, -Math.cos(yaw)], rt = [Math.cos(yaw), 0, Math.sin(yaw)];
+            const place = (r, u, fwd) => [f.pos[0] + (rt[0] * r + fw[0] * fwd) * k, feet + u * k, f.pos[2] + (rt[2] * r + fw[2] * fwd) * k];
+            for (const { e, at, limb } of f.parts) {
+              if (!limb) { e.position = place(at[0], at[1], at[2]); e.rotation = [0, -yaw, 0]; continue; }
+              // arms swing the opposite way to the leg on the same side
+              const a = (limb.arm ? -swing : swing) * limb.side;
+              const mid = (limb.from + limb.to) / 2;
+              e.position = place(at[0], at[1] - Math.cos(a) * mid, at[2] + Math.sin(a) * mid + (limb.toe || 0));
+              e.rotation = [a, -yaw, 0];
+            }
+            if (f.tag) {
+              const sp = project(scene, [f.pos[0], feet + (1.85 * k) + 0.35, f.pos[2]]);
+              f.tag.style.display = sp ? '' : 'none';
+              if (sp) f.tag.style.transform = `translate(${sp[0]}px, ${sp[1]}px) translate(-50%, -100%)`;
+            }
+          }
+          for (const [id, f] of figures) {
+            if (mp.players.has(id)) continue;
+            f.parts.forEach(({ e }) => e.destroy());
+            if (f.tag) f.tag.remove();
+            figures.delete(id);
+          }
+        }
+      }
+      return scene.spawn({ name: 'ghosts' }).add(new Ghosts());
+    },
+    // A live list of players and their scores, top right. format(state) turns a player's state into text.
+    scoreboard(title, format) {
+      if (!global.document) return;
+      const box = global.document.createElement('div');
+      box.className = 'forge-board';
+      global.document.body.appendChild(box);
+      const draw = () => {
+        const rows = [...this.players.values()].map((p) => ({ p, text: p.result ? '✓ ' + (p.result.label || p.result.score) : (p.state ? format(p.state) : '…') }));
+        box.innerHTML = `<b></b>` + rows.map(() => '<div><i></i><span></span><em></em></div>').join('');
+        box.firstChild.textContent = title;
+        [...box.querySelectorAll('div')].forEach((row, i) => {
+          row.querySelector('i').style.background = rows[i].p.color;
+          row.querySelector('span').textContent = rows[i].p.name + (rows[i].p.id === this.me.id ? ' (you)' : '');
+          row.querySelector('em').textContent = rows[i].text;
+          row.classList.toggle('me', rows[i].p.id === this.me.id);
+        });
+      };
+      setInterval(draw, 250);
+      draw();
+    },
+  };
+  function hexToLinear(h) { return [1, 3, 5].map((i) => Math.pow(parseInt(String(h).slice(i, i + 2), 16) / 255, 2.2)); }
+  // Where a point in the world appears on screen (CSS pixels), or null if it's behind the camera
+  function project(scene, p) {
+    const cv = global.document && global.document.querySelector('canvas');
+    if (!cv) return null;
+    const cam = scene.camera, aspect = cv.clientWidth / Math.max(1, cv.clientHeight);
+    const proj = cam.ortho ? Mat4.orthographic(-cam.ortho * aspect, cam.ortho * aspect, -cam.ortho, cam.ortho, cam.near, cam.far) : Mat4.perspective(cam.fov, aspect, cam.near, cam.far);
+    const m = Mat4.multiply(proj, cam.viewMatrix());
+    const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+    if (w <= 0.05) return null;
+    return [(x / w * 0.5 + 0.5) * cv.clientWidth, (1 - (y / w * 0.5 + 0.5)) * cv.clientHeight];
+  }
+  // Results panel: everyone's finishing scores, best first
+  function showResults() {
+    if (!global.document) return;
+    let box = global.document.getElementById('forge-results');
+    if (!box) {
+      box = global.document.createElement('div');
+      box.id = 'forge-results';
+      global.document.body.appendChild(box);
+    }
+    const list = [...Multiplayer.players.values()];
+    const better = (Multiplayer.me.result && Multiplayer.me.result.better) || 'higher';
+    list.sort((a, b) => {
+      if (!a.result !== !b.result) return a.result ? -1 : 1;
+      if (!a.result) return 0;
+      return better === 'lower' ? a.result.score - b.result.score : b.result.score - a.result.score;
+    });
+    const medals = ['🥇', '🥈', '🥉'];
+    box.innerHTML = '<h2>Results</h2><ol></ol><button type="button">Back to lobby</button>';
+    box.querySelector('ol').innerHTML = list.map(() => '<li><span></span><b></b></li>').join('');
+    [...box.querySelectorAll('li')].forEach((li, i) => {
+      const p = list[i];
+      li.querySelector('span').textContent = (p.result ? (medals[i] || `${i + 1}.`) : '⏳') + ' ' + p.name + (p.id === Multiplayer.me.id ? ' (you)' : '');
+      li.querySelector('b').textContent = p.result ? (p.result.label || p.result.score) : 'still playing…';
+      li.classList.toggle('me', p.id === Multiplayer.me.id);
+    });
+    box.querySelector('button').onclick = () => Multiplayer.backToLobby();
+  }
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('message', (e) => {
+      const d = e.data;
+      if (e.source !== global.parent || !d || typeof d.type !== 'string' || !d.type.startsWith('forgenet:')) return;
+      const mp = Multiplayer;
+      if (d.type === 'forgenet:start') {
+        mp.active = true; mp.seed = d.seed >>> 0; mp.mode = d.mode || null; mp.startAt = d.startAt;
+        mp.random = mulberry32(mp.seed);
+        mp.players = new Map(d.players.map((p) => [p.id, { ...p }]));
+        if (!mp.players.has(d.me.id)) mp.players.set(d.me.id, { ...d.me });
+        mp.me = mp.players.get(d.me.id);   // the same object, so the scoreboard and results see my score too
+        if (global.document && !global.document.getElementById('forge-mp-style')) {
+          const css = global.document.createElement('style');
+          css.id = 'forge-mp-style';
+          css.textContent = `
+            .forge-tags { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+            .forge-tags span { position: absolute; left: 0; top: 0; background: #000a; color: #fff; font: 700 13px system-ui, sans-serif; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+            .forge-board { position: fixed; right: 12px; top: 60px; z-index: 6; background: #000a; color: #fff; font: 600 14px system-ui, sans-serif; padding: 8px 10px; border-radius: 10px; min-width: 180px; pointer-events: none; }
+            .forge-board b { display: block; font-size: 12px; opacity: .8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .05em; }
+            .forge-board div { display: flex; align-items: center; gap: 8px; padding: 2px 0; } .forge-board div.me span { color: #ffd23a; }
+            .forge-board i { width: 10px; height: 10px; border-radius: 50%; flex: none; } .forge-board span { flex: 1; } .forge-board em { font-style: normal; opacity: .9; }
+            #forge-results { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; background: #15122bee; color: #fff; border: 2px solid #ffd23a; border-radius: 16px; padding: 20px 24px; min-width: 300px; font: 16px system-ui, sans-serif; box-shadow: 0 20px 60px #000a; }
+            #forge-results h2 { margin: 0 0 10px; font-size: 26px; text-align: center; } #forge-results ol { list-style: none; padding: 0; margin: 0 0 16px; }
+            #forge-results li { display: flex; justify-content: space-between; gap: 18px; padding: 6px 0; border-bottom: 1px solid #ffffff22; } #forge-results li.me { color: #ffd23a; }
+            #forge-results button { width: 100%; min-height: 44px; font: 700 16px system-ui, sans-serif; border: 0; border-radius: 10px; background: #ff7a2f; color: #1a0d05; cursor: pointer; }`;
+          global.document.head.appendChild(css);
+        }
+        mp._emit('start', mp);
+      } else if (!mp.active) {
+        return;
+      } else if (d.type === 'forgenet:join') {
+        mp.players.set(d.player.id, { ...d.player }); mp._emit('join', d.player);
+      } else if (d.type === 'forgenet:leave') {
+        mp.players.delete(d.id); mp._emit('leave', d.id);
+        if (global.document && global.document.getElementById('forge-results')) showResults();
+      } else if (d.type === 'forgenet:state') {
+        const p = mp.players.get(d.id); if (p) p.state = d.state; mp._emit('state', d.id, d.state);
+      } else if (d.type === 'forgenet:finish') {
+        const p = mp.players.get(d.id); if (p) p.result = d.result; mp._emit('finish', d.id, d.result);
+        if (global.document && global.document.getElementById('forge-results')) showResults();
+      }
+    });
+  }
+
+  const VERSION = '0.6.2';
+
+  global.Forge = {
+    VERSION, Vec3, Mat4, Mesh, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
+    Spinner, Mover, FirstPersonController, Arcade, Multiplayer,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
