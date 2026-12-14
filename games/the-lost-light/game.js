@@ -185,6 +185,23 @@
   }
   crystals.forEach((c) => { c.pos[1] = heightAt(c.pos[0], c.pos[2]) - 0.2; });
   crystals.length = 0;   // (The Lost Light has Light Stones instead, in later chapters)
+  // Chapter 2: a clearing deep in the forest for the old shrine
+  const shrinePos = (() => {
+    let best = null, bs = -1;
+    for (let dz = 34; dz <= 90; dz += 4) for (let dx = -50; dx <= 50; dx += 4) {
+      const x = spawn[0] + dx, z = spawn[2] - dz, h = heightAt(x, z);
+      if (h < 4 || h > 30 || normalAt(x, z)[1] < 0.94) continue;
+      let n = 0;
+      for (const t of pines.concat(leafy)) if (Math.hypot(t[0] - x, t[2] - z) < 18) n++;
+      if (n > bs) { bs = n; best = [x, h, z]; }
+    }
+    return best || [spawn[0], heightAt(spawn[0], spawn[2] - 50), spawn[2] - 50];
+  })();
+  {
+    const keep = (t) => Math.hypot(t[0] - shrinePos[0], t[2] - shrinePos[2]) > 9.5;
+    for (const arr of [pines, leafy, bushes, rocks]) { const k = arr.filter(keep); arr.length = 0; arr.push(...k); }
+    for (const [key, list] of colliders) colliders.set(key, list.filter((c) => Math.hypot(c[0] - shrinePos[0], c[1] - shrinePos[2]) > 9.5));
+  }
 
   // ===================================================================
   // Terrain mesh, with soft shadows in hollows (ambient occlusion)
@@ -1916,6 +1933,7 @@ void main() {
         fl.push([1, x, heightAt(x, z) + 0.6 + Math.sin(t * 2 + i) * 0.5 + (i % 3) * 0.4, z, 0.045, 1.5, 3.5, 0.6, blink * story.night]);
       }
     }
+    ch2Particles(fl);
     const n = packParticles(fl);
     gl.enable(gl.BLEND); gl.depthMask(false);
     gl.useProgram(P.part);
@@ -1978,8 +1996,11 @@ void main() {
   // ---- Quest steps ----
   const OBJ = [
     '', 'Collect driftwood from the beach', 'Find flint stones by the big rocks', 'Build a campfire', 'Find a strong branch at the edge of the forest',
-    'Light your torch in the campfire', 'Watch the night fall', 'Chapter 2 is coming soon. Explore the island at night!',
+    'Light your torch in the campfire', 'Watch the night fall', 'Rest at the campfire to begin Chapter 2. Beware the Shadow!',
   ];
+  Object.assign(OBJ, { 10: '', 11: 'Follow the fireflies into the forest', 12: 'Follow the fireflies deeper into the forest', 13: 'Keep following the fireflies',
+    14: 'Find the old shrine', 15: 'Light the fire bowls in the right order', 16: 'Take the Light Stone', 17: 'RUN back to the campfire!', 18: '',
+    19: 'Chapter 3 is coming soon. Beware the Shadow at night!' });
   function setObjective() {
     let t = OBJ[story.step] || '';
     if (story.step === 1) t += ` (${woodSpots.filter((w) => w.got).length}/5)`;
@@ -1992,9 +2013,17 @@ void main() {
     if (story.step <= 3 && f) inv.push(`🪨 ${f}`);
     if (story.hasBranch && !story.torch) inv.push('🦯 branch');
     if (story.torch) inv.push('🔥 torch');
+    if (story.step >= 10) inv.push(`💎 ${story.stones || 0}/5`);
+    if (story.step >= 10 && story.pages && story.pages.some(Boolean)) inv.push(`📓 ${story.pages.filter(Boolean).length}/3`);
+    if (story.step === 15) t += input.touch ? ' (📓 = clue)' : ' (J = clue)';
+    if (story.step === 17) t += input.touch ? ' (Flare scares it away)' : ' (Shift = run, F = flare)';
+    ui.objText.textContent = t; ui.obj.hidden = !t;
+    if (story.journalBtn) story.journalBtn.style.display = story.step >= 11 ? 'block' : 'none';
     ui.inv.textContent = inv.join('   ');
   }
   function target() {
+    const t2 = ch2Target();
+    if (t2 !== undefined) return t2;
     if (story.step === 1) { const w = woodSpots.filter((x) => !x.got).sort((a, b) => dist(a.pos) - dist(b.pos))[0]; return w && w.pos; }
     if (story.step === 2) { const f = flintSpots.filter((x) => !x.got).sort((a, b) => dist(a.pos) - dist(b.pos))[0]; return f && f.pos; }
     if (story.step === 3 || story.step === 5) return camp;
@@ -2003,7 +2032,7 @@ void main() {
   }
   const dist = (p) => Math.hypot(p[0] - player.pos[0], p[2] - player.pos[2]);
   function saveGame(showIt) {
-    Save.write({ v: 1, chapter: 1, step: story.step, wood: woodSpots.filter((w) => w.got).map((w) => w.id), flint: flintSpots.filter((f) => f.got).map((f) => f.id),
+    Save.write({ v: 1, chapter: story.step >= 10 ? 2 : 1, step: story.step, pages: story.pages, stones: story.stones || 0, wood: woodSpots.filter((w) => w.got).map((w) => w.id), flint: flintSpots.filter((f) => f.got).map((f) => f.id),
       fire: story.fire, branch: story.hasBranch, torch: story.torch, pos: player.pos.map((v) => Math.round(v * 10) / 10), yaw: Math.round(player.yaw * 100) / 100 });
     if (showIt) { ui.saved.classList.add('show'); setTimeout(() => ui.saved.classList.remove('show'), 2200); }
   }
@@ -2062,7 +2091,8 @@ void main() {
       'Don\'t worry. It can\'t come near the fire. Light is the one thing it fears.',
       'If we find the five stones and light the lighthouse, the Shadow will be gone for good.',
       { fn: () => { story.look = null; } },
-      'Rest now. At sunrise, we follow the fireflies into the Whispering Forest.',
+      input.touch ? 'But at night it hunts. If it comes close, tap Flare to scare it away with your torch.' : 'But at night it hunts. If it comes close, press F to flare your torch and scare it away.',
+      'Rest by the fire when you\'re ready. At sunrise, we follow the fireflies into the Whispering Forest.',
     ], () => {
       story.lock = false; story.step = 7; story.ended = true; setObjective(); saveGame(true);
       Forge.Arcade.earn(40, 'chapter 1');
@@ -2075,8 +2105,10 @@ void main() {
 
   // ---- Using things (E key, or the Use button on touch screens) ----
   function use() {
+    if (story.reading) { ch2Use(); return; }
     if (talking() && talk.cur && !talk.cur.wait) { talk.skip = true; return; }
     if (story.lock) return;
+    if (ch2Use()) return;
     if (story.step === 3 && dist(camp) < 3) {
       story.fire = true; refreshPickups();
       Audio.tone({ freq: 180, to: 90, duration: 0.6, type: 'sawtooth', volume: 0.15 });
@@ -2162,9 +2194,12 @@ void main() {
       if (story.step === 4 && !branchSpot.got && dist(branchSpot.pos) < 1.8) { branchSpot.got = true; story.hasBranch = true; refreshPickups(); pickupSound(); goStep(5); }
     }
     // "Press E" when you're at the fire spot
+    ch2Update(dt);
     const near = !story.lock && ((story.step === 3 && dist(camp) < 3) || (story.step === 5 && dist(camp) < 3));
-    ui.prompt.textContent = story.step === 3 ? (input.touch ? 'Tap Use to build the fire' : 'Press E to build the fire') : (input.touch ? 'Tap Use to light your torch' : 'Press E to light your torch');
-    ui.prompt.classList.toggle('show', near);
+    let pt = near ? (story.step === 3 ? (input.touch ? 'Tap Use to build the fire' : 'Press E to build the fire') : (input.touch ? 'Tap Use to light your torch' : 'Press E to light your torch')) : '';
+    if (!story.lock && !story.reading && !pt) pt = ch2Prompt();
+    ui.prompt.textContent = pt;
+    ui.prompt.classList.toggle('show', !!pt);
   }
   function pickupSound() { Audio.tone({ freq: 660, to: 990, duration: 0.12, type: 'sine', volume: 0.25 }); setTimeout(() => Audio.tone({ freq: 990, duration: 0.15, type: 'sine', volume: 0.2 }), 80); }
   function applySky() {
@@ -2186,9 +2221,11 @@ void main() {
   }
   function storyLights() {
     const L = [];
+
     if (story.fire) { const f = 0.85 + 0.15 * Math.sin(time * 13) * Math.sin(time * 7.3 + 1); L.push([camp[0], camp[1] + 0.8, camp[2], 9 * f, 4.2 * f, 1.3 * f]); }
     if (story.torch && story.torchTip) { const f = 0.88 + 0.12 * Math.sin(time * 17); L.push([story.torchTip[0], story.torchTip[1] + 0.3, story.torchTip[2], 2.6 * f, 1.2 * f, 0.38 * f]); }
     L.push([...story.pip.pos, 0.25, 0.7, 0.9]);
+    ch2Lights(L);
     return L;
   }
   function drawStory(p, shadow) {
@@ -2196,8 +2233,10 @@ void main() {
     gl.uniform1f(p.u('uSpin'), 0);
     const list = shadow ? ['wreck', 'lighthouse', 'campfire', 'wood', 'flint', 'branch', 'pip'] : ['wreck', 'lighthouse', 'campfire', 'wood', 'flint', 'branch', 'pip', 'torch'];
     for (const k of list) { const m = SM[k]; if (!m.n) continue; gl.bindVertexArray(m.vao); gl.drawElementsInstanced(gl.TRIANGLES, m.count, m.type, 0, m.n); }
+    ch2Draw(p, shadow);
     if (!shadow) {
-      gl.uniform3f(p.u('uEmissive'), 0.5 * 4, 1.6 * 4, 2.2 * 4);
+      if (story.pipGold) gl.uniform3f(p.u('uEmissive'), 3.4 * 3, 2.3 * 3, 0.6 * 3);
+      else gl.uniform3f(p.u('uEmissive'), 0.5 * 4, 1.6 * 4, 2.2 * 4);
       gl.bindVertexArray(SM.pipEyes.vao);
       gl.drawElementsInstanced(gl.TRIANGLES, SM.pipEyes.count, SM.pipEyes.type, 0, 1);
       gl.uniform3f(p.u('uEmissive'), 0, 0, 0);
@@ -2209,13 +2248,26 @@ void main() {
     flintSpots.forEach((f) => { f.got = d.flint.includes(f.id); });
     story.fire = d.fire; story.hasBranch = d.branch; story.torch = d.torch; branchSpot.got = d.branch || d.torch;
     player.pos = d.pos.slice(); player.yaw = d.yaw;
-    story.step = d.step >= 6 ? 7 : d.step; story.ended = story.step === 7;
+    story.step = d.step >= 6 && d.step < 10 ? 7 : d.step; story.ended = story.step === 7;
     story.sunEl = story.sunTarget = story.step >= 6 ? -14 : story.step >= 4 ? 3 : 9;
+    story.pages = Array.isArray(d.pages) ? d.pages.slice(0, 3) : [false, false, false];
+    story.stones = d.stones || 0;
+    if (story.step >= 10) {
+      if (story.step === 10) story.step = 11;
+      if (story.step === 16) story.step = 15;
+      if (story.step === 18) story.step = 19;
+      if (story.step === 17) { story.stones = 1; player.pos = [altar[0] - trailDir[0] * 4, 0, altar[2] - trailDir[2] * 4]; player.pos[1] = heightAt(player.pos[0], player.pos[2]); pillars.forEach((q) => { q.lit = true; }); }
+      story.pipGold = story.step === 19;
+      story.sunAz = 75;
+      story.sunEl = story.sunTarget = story.step >= 17 ? -14 : 14;
+    }
     applySky(); refreshPickups(); setObjective();
   }
   function newGame() {
     woodSpots.forEach((w) => { w.got = false; }); flintSpots.forEach((f) => { f.got = false; }); branchSpot.got = false;
-    Object.assign(story, { step: 0, fire: false, torch: false, hasBranch: false, ended: false, shadowOn: false, look: null, sunEl: 9, sunTarget: 9 });
+    Object.assign(story, { step: 0, fire: false, torch: false, hasBranch: false, ended: false, shadowOn: false, look: null, sunEl: 9, sunTarget: 9, sunAz: 205,
+      pages: [false, false, false], stones: 0, stoneRise: 0, rising: false, pipGold: false, litOrder: [], reading: false, warned: false });
+    pillars.forEach((q) => { q.lit = false; }); shade.pos = null;
     talk.queue.length = 0; talk.cur = null; parts.length = 0;
     player.pos = startPos.slice(); player.vel = [0, 0, 0];
     applySky(); refreshPickups(); setObjective();
@@ -2224,11 +2276,378 @@ void main() {
   }
   let saved = null;
   Save.read().then((d) => {
-    saved = d && d.v === 1 && d.chapter === 1 ? d : null;
+    saved = d && d.v === 1 && (d.chapter === 1 || d.chapter === 2) ? d : null;
     $('go').textContent = saved ? '▶ Continue' : '▶ Start the story';
     $('restart').hidden = !saved;
   });
   $('restart').addEventListener('click', (e) => { e.stopPropagation(); saved = null; newGame(); play(); });
+
+  // ===================================================================
+  // CHAPTER 2 · The Whispering Forest  (and the Shadow that hunts at night)
+  // ===================================================================
+  const PAGES = [
+    { title: 'Day 1', text: 'The lighthouse burns bright tonight, as it has for forty years. But the fog out on the water... it moved against the wind.' },
+    { title: 'Day 9', text: 'The fog came ashore. Wherever it touches, the light dies. Last night it stole a Light Stone from the tower. I followed it into the forest.' },
+    { title: 'Day 10', text: 'I hid the first stone in the old shrine, where the fog cannot reach. Only fire wakes the shrine: first the Moon, then the Sun, and last of all the Star. Pip, if you ever find this, keep the stones safe.' },
+  ];
+  const trailDir = V.norm([shrinePos[0] - camp[0], 0, shrinePos[2] - camp[2]]);
+  const onTrail = (f, side) => {
+    const x = lerp(camp[0], shrinePos[0], f) + trailDir[2] * side, z = lerp(camp[2], shrinePos[2], f) - trailDir[0] * side;
+    return [x, heightAt(x, z), z];
+  };
+  const pageSpots = [0.38, 0.62, 0.84].map((f, i) => ({ id: i, pos: onTrail(f, i % 2 ? -2.2 : 2.2) }));
+  const pillarAt = (deg) => {
+    const a = Math.atan2(-trailDir[2], -trailDir[0]) + deg * Math.PI / 180;
+    const x = shrinePos[0] + Math.cos(a) * 3.4, z = shrinePos[2] + Math.sin(a) * 3.4;
+    return [x, shrinePos[1] + 0.25, z];
+  };
+  // the bowls stand in the order Star, Moon, Sun as you walk up, so the obvious left-to-right order is wrong
+  const pillars = [{ sym: '★', name: 'Star', pos: pillarAt(-60) }, { sym: '☾', name: 'Moon', pos: pillarAt(60) }, { sym: '☀', name: 'Sun', pos: pillarAt(180) }];
+  pillars.forEach((p) => { p.lit = false; p.top = [p.pos[0], p.pos[1] + 2.35, p.pos[2]]; addCollider(p.pos[0], p.pos[2], 0.55); });
+  const ORDER = ['Moon', 'Sun', 'Star'];
+  const altar = [shrinePos[0], shrinePos[1] + 0.25, shrinePos[2]];
+  addCollider(altar[0], altar[2], 0.7);
+
+  function makeShrine() {
+    const b = new Builder(), stone = [0.33, 0.32, 0.29], dark = [0.25, 0.24, 0.22];
+    cyl(b, [0, -0.8, 0], [0, 0.25, 0], 5.6, 5.4, stone, 2, 20);
+    cyl(b, [0, 0.25, 0], [0, 0.32, 0], 1.6, 1.6, dark, 2, 14);
+    obox(b, [0, 0.82, 0], [0.5, 0, 0], [0, 0.5, 0], [0, 0, 0.5], stone, 2);
+    obox(b, [0, 1.36, 0], [0.62, 0, 0], [0, 0.06, 0], [0, 0, 0.62], dark, 2);
+    // fallen and broken columns around the edge
+    cyl(b, [3.8, 0.45, 2.6], [5.6, 0.4, 4.4], 0.38, 0.36, stone, 2, 10);
+    cyl(b, [-4.2, 0.25, 2.2], [-4.2, 1.6, 2.2], 0.4, 0.38, stone, 2, 10);
+    cyl(b, [-3.2, 0.3, -3.9], [-3.2, 0.9, -3.9], 0.4, 0.4, stone, 2, 10);
+    cyl(b, [2.2, 0.4, -4.6], [4.6, 0.45, -5.6], 0.36, 0.34, dark, 2, 10);
+    return b;
+  }
+  function makePillar() {
+    const b = new Builder(), stone = [0.36, 0.35, 0.32];
+    cyl(b, [0, 0, 0], [0, 2.0, 0], 0.4, 0.34, stone, 2, 10);
+    obox(b, [0, 2.05, 0], [0.42, 0, 0], [0, 0.06, 0], [0, 0, 0.42], [0.3, 0.29, 0.27], 2);
+    cyl(b, [0, 2.1, 0], [0, 2.38, 0], 0.32, 0.5, [0.12, 0.1, 0.09], 2, 12);
+    return b;
+  }
+  function makePost() {
+    const b = new Builder();
+    cyl(b, [0, 0, 0], [0, 1.35, 0], 0.06, 0.05, WOOD, 0, 6);
+    obox(b, [0, 1.05, 0.07], [0.17, 0, 0], [0, 0.22, 0], [0, 0, 0.006], [0.82, 0.76, 0.6], 1);
+    return b;
+  }
+  const facing = (from, to) => Math.atan2(to[0] - from[0], to[2] - from[2]);
+  const SM2 = {
+    shrine: model(makeShrine(), [inst(shrinePos, 1, 0)]),
+    pillars: model(makePillar(), pillars.map((p) => inst(p.pos, 1, 0))),
+    posts: model(makePost(), pageSpots.map((p) => inst(p.pos, 1, facing(p.pos, camp)))),
+    stone: model(makeCrystal(), [inst(altar, 0.38, 0)]),
+  };
+  Object.assign(story, { pages: [false, false, false], stones: 0, stoneRise: 0, reading: false });
+
+  // ---- The journal ----
+  const journal = document.createElement('div');
+  journal.id = 'journal';
+  journal.style.cssText = 'position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);cursor:pointer';
+  document.body.appendChild(journal);
+  function showJournal(only) {
+    const list = only !== undefined ? [only] : PAGES.map((p, i) => i).filter((i) => story.pages[i]);
+    const body = list.length ? list.map((i) => `<h3 style="margin:18px 0 6px;font:700 15px system-ui;letter-spacing:.16em;text-transform:uppercase;color:#8a5a20">${PAGES[i].title}</h3><p style="margin:0;font:400 20px/1.55 Georgia,serif">${PAGES[i].text}</p>`).join('')
+      : '<p style="font:400 19px Georgia,serif">No pages yet. Look for old journal pages around the island.</p>';
+    journal.innerHTML = `<div style="max-width:560px;width:86vw;max-height:80vh;overflow:auto;background:linear-gradient(#f3e6c4,#e6d3a5);color:#3a2a14;border-radius:6px;padding:22px 30px 26px;box-shadow:0 20px 60px #000c">
+      <div style="font:800 13px system-ui;letter-spacing:.24em;text-transform:uppercase;color:#8a5a20">📓 The Keeper's journal</div>${body}
+      <div style="margin-top:18px;font:600 13px system-ui;opacity:.6">${input.touch ? 'Tap' : 'Press E or click'} to close</div></div>`;
+    journal.style.display = 'flex';
+    story.reading = true;
+    Audio.tone({ freq: 500, to: 380, duration: 0.18, type: 'triangle', volume: 0.12 });
+  }
+  function closeJournal() { journal.style.display = 'none'; story.reading = false; }
+  journal.addEventListener('pointerdown', (e) => { e.stopPropagation(); closeJournal(); });
+  addEventListener('keydown', (e) => {
+    if (paused || e.code !== 'KeyJ') return;
+    if (story.reading) closeJournal(); else if (story.step >= 10 && !story.lock) showJournal();
+  });
+
+  // ---- The Shadow: it hunts you in the dark ----
+  const shade = { pos: null, stun: 0, cool: 0, rumble: 0 };
+  const dread = document.createElement('div');
+  dread.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 30%, rgba(14,4,30,.75) 70%, rgba(4,0,10,.98) 100%)';
+  document.body.appendChild(dread);
+  const safeZones = () => {
+    const z = [];
+    if (story.fire) z.push([camp, 10]);
+    if (story.step >= 16 && story.step <= 17 && pillars.every((p) => p.lit)) z.push([shrinePos, 6.5]);
+    return z;
+  };
+  const shadeActive = () => !story.lock && ((story.step === 17) || ((story.step === 7 || story.step === 19) && story.night > 0.7));
+  function shadeUpdate(dt) {
+    shade.cool = Math.max(0, shade.cool - dt);
+    if (!shadeActive()) { if (story.step !== 17) shade.pos = null; dread.style.opacity = 0; return; }
+    const me = player.pos;
+    if (!shade.pos) {
+      const away = V.norm([me[0] - camp[0] || 1, 0, me[2] - camp[2]]);
+      const x = me[0] + away[0] * 26 + (R() - 0.5) * 8, z = me[2] + away[2] * 26 + (R() - 0.5) * 8;
+      shade.pos = [x, heightAt(x, z) + 1.2, z];
+    }
+    const zones = safeZones(), inSafe = zones.some(([p, r]) => Math.hypot(me[0] - p[0], me[2] - p[2]) < r);
+    let tx = me[0], tz = me[2];
+    if (inSafe) {   // it waits at the edge of the light
+      const [p, r] = zones.find(([q, rr]) => Math.hypot(me[0] - q[0], me[2] - q[2]) < rr);
+      const d = V.norm([shade.pos[0] - p[0] || 1, 0, shade.pos[2] - p[2]]);
+      tx = p[0] + d[0] * (r + 5); tz = p[2] + d[2] * (r + 5);
+    }
+    let dx = tx - shade.pos[0], dz = tz - shade.pos[2], dl = Math.hypot(dx, dz) || 1;
+    let speed = story.step === 17 ? 6.3 : 4.2;
+    if (shade.stun > 0) { shade.stun -= dt; dx = -(me[0] - shade.pos[0]); dz = -(me[2] - shade.pos[2]); dl = Math.hypot(dx, dz) || 1; speed = 7; }
+    const stepLen = Math.min(dl, speed * dt);
+    shade.pos[0] += dx / dl * stepLen; shade.pos[2] += dz / dl * stepLen;
+    shade.pos[1] += (heightAt(shade.pos[0], shade.pos[2]) + 1.2 - shade.pos[1]) * Math.min(1, dt * 3);
+    // the body: dark smoke that boils around it
+    for (let i = 0; i < 40 * dt; i++) {
+      const a = R() * 6.283, r = R() * 1.4;
+      emit({ add: 0, x: shade.pos[0] + Math.cos(a) * r, y: shade.pos[1] + (R() - 0.4) * 1.6, z: shade.pos[2] + Math.sin(a) * r, vx: (R() - 0.5) * 0.6, vy: 0.2 + R() * 0.3, vz: (R() - 0.5) * 0.6, life: 0, max: 1.2 + R(), s0: 0.9, s1: 1.8, kind: 'shadow' });
+    }
+    const d = Math.hypot(me[0] - shade.pos[0], me[2] - shade.pos[2]);
+    const fear = inSafe ? 0 : clamp((15 - d) / 12, 0, 1);
+    dread.style.opacity = fear * 0.9;
+    shade.rumble -= dt;
+    if (fear > 0.25 && shade.rumble <= 0) { shade.rumble = 1.6; Audio.tone({ freq: 55 + R() * 20, to: 40, duration: 1.4, type: 'sawtooth', volume: 0.05 + fear * 0.12 }); }
+    if (fear > 0.6 && !story.warned) { story.warned = true; say([input.touch ? 'It\'s right behind you! Tap Flare!' : 'It\'s right behind you! Press F to flare your torch!']); }
+    if (!inSafe && d < 1.6 && shade.stun <= 0) caught();
+  }
+  function flare() {
+    if (!story.torch || shade.cool > 0 || story.lock || paused) return;
+    shade.cool = 4;
+    for (let i = 0; i < 60; i++) {
+      const a = R() * 6.283, sp = 3 + R() * 3;
+      emit({ add: 1, x: player.pos[0], y: player.pos[1] + 1.2, z: player.pos[2], vx: Math.cos(a) * sp, vy: (R() - 0.3) * 2, vz: Math.sin(a) * sp, life: 0, max: 0.5 + R() * 0.3, s0: 0.35, s1: 0.05, kind: 'flame', dim: 1 });
+    }
+    story.flareT = 0.5;
+    Audio.tone({ freq: 150, to: 600, duration: 0.35, type: 'sawtooth', volume: 0.2 });
+    if (shade.pos && Math.hypot(player.pos[0] - shade.pos[0], player.pos[2] - shade.pos[2]) < 15) {
+      shade.stun = 3;
+      Audio.tone({ freq: 900, to: 200, duration: 0.6, type: 'sine', volume: 0.15 });
+    }
+  }
+  function caught() {
+    story.lock = true;
+    ui.fade.style.transition = 'opacity .6s'; ui.fade.style.opacity = 1;
+    Audio.tone({ freq: 90, to: 30, duration: 1.5, type: 'sawtooth', volume: 0.25 });
+    later(0.9, () => {
+      const back = story.step === 17 ? [altar[0] + trailDir[0] * -4, 0, altar[2] + trailDir[2] * -4] : [camp[0] + 2, 0, camp[2] + 1.5];
+      back[1] = heightAt(back[0], back[2]);
+      player.pos = back; player.vel = [0, 0, 0];
+      shade.pos = null; shade.stun = 0; story.warned = false;
+      ui.fade.style.transition = 'opacity 1.5s'; ui.fade.style.opacity = 0;
+      story.lock = false;
+      say(story.step === 17
+        ? ['Ugh... it got you. I pulled you back to the shrine. Its fire keeps the Shadow out.', input.touch ? 'Run for the campfire, and tap Flare if it gets close!' : 'Run for the campfire! Hold Shift to run, and press F if it gets close!']
+        : ['Whoa! The Shadow got you! Good thing I dragged you back to the fire.', input.touch ? 'Stay near the light. If it comes close, tap Flare!' : 'Stay near the light. If it comes close, press F to flare your torch!']);
+    });
+  }
+  addEventListener('keydown', (e) => { if (e.code === 'KeyF') flare(); });
+  if (input.touch) {
+    const pad = input.touch.root.querySelector('.pad.r');
+    if (pad) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tb'; b.textContent = 'Flare'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); flare(); }); pad.appendChild(b); }
+  }
+
+  const timers = [];
+  function later(sec, fn) { timers.push({ t: sec, fn }); }
+  function runTimers(dt) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= dt; if (timers[i].t <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } } }
+
+  // ---- Little floating signs over the fire bowls ----
+  const signs = pillars.map((p) => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;transform:translate(-50%,-100%);pointer-events:none;color:#ffe1a3;font:700 26px Georgia,serif;text-shadow:0 0 10px #000,0 0 3px #000;display:none'; d.textContent = p.sym; document.body.appendChild(d); return d; });
+  function updateSigns() {
+    pillars.forEach((p, i) => {
+      const show = story.step >= 14 && story.step <= 16 && story.lastVP && dist(p.pos) < 18 && !document.body.classList.contains('photo');
+      if (!show) { signs[i].style.display = 'none'; return; }
+      const c = M.apply(story.lastVP, [p.top[0], p.top[1] + 0.7, p.top[2]]);
+      if (c[3] < 0 || Math.abs(c[0]) > 1.1 || Math.abs(c[1]) > 1.1) { signs[i].style.display = 'none'; return; }
+      signs[i].style.display = 'block';
+      signs[i].style.left = ((c[0] * 0.5 + 0.5) * innerWidth) + 'px';
+      signs[i].style.top = ((-c[1] * 0.5 + 0.5) * innerHeight) + 'px';
+      signs[i].style.color = p.lit ? '#ffb347' : '#ffe1a3';
+    });
+  }
+
+  // ---- Chapter 2 story ----
+  function startChapter2() {
+    story.lock = true;
+    ui.fade.style.transition = 'opacity 1.2s'; ui.fade.style.opacity = 1;
+    shade.pos = null; dread.style.opacity = 0; story.shadowOn = false;
+    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].kind === 'shadow') parts.splice(i, 1);
+    later(1.3, () => {
+      story.step = 10; setObjective();
+      ui.card.innerHTML = '<small>Chapter 2</small>The Whispering Forest';
+      ui.card.classList.add('show');
+      player.pos = [camp[0] - trailDir[0] * 2.5, 0, camp[2] - trailDir[2] * 2.5]; player.pos[1] = heightAt(player.pos[0], player.pos[2]);
+      player.yaw = Math.atan2(-trailDir[0], -trailDir[2]); player.pitch = 0.05;
+      story.sunAz = 75; story.sunEl = -10; story.sunTarget = 14; story.sunRate = 5; applySky();
+    });
+    say([
+      pause_(4.2),
+      { fn: () => { ui.card.classList.remove('show'); ui.fade.style.transition = 'opacity 2.5s'; ui.fade.style.opacity = 0; } },
+      pause_(1.5),
+      'Good morning! You slept right through the night. The fire kept the Shadow away.',
+      'Look at the trees over there. The fireflies are still glowing... in broad daylight!',
+      'Fireflies always gather near Light Stones. I think they want us to follow them.',
+      'Bring your torch. The forest is dark, even in the daytime.',
+    ], () => { story.lock = false; goStep(11); });
+  }
+  function readPage(i) {
+    story.pages[i] = true;
+    pickupSound();
+    showJournal(i);
+    const lines = [
+      ['A page from a journal! "The lighthouse burns bright..." This must belong to the old lighthouse Keeper!', 'Keep following the fireflies. There might be more pages.'],
+      ['"It stole a Light Stone... I followed it into the forest." So the Keeper came this way too!'],
+      ['W-wait. It says my name. "Pip, if you ever find this..."', 'How did the Keeper know me? I... I don\'t remember.', 'And look: first the Moon, then the Sun, then the Star. That must be how to wake the shrine!'],
+    ][i];
+    const next = [12, 13, 14][i];
+    story.afterRead = () => { say(lines); goStep(next); };
+  }
+  function puzzleUse(p) {
+    if (p.lit || story.resetting) return;
+    p.lit = true;
+    Audio.tone({ freq: 200, to: 420, duration: 0.4, type: 'triangle', volume: 0.2 });
+    const ok = story.litOrder.concat(p.name).every((n, i) => n === ORDER[i]);
+    story.litOrder.push(p.name);
+    if (!ok) {
+      story.resetting = true;
+      later(0.8, () => {
+        pillars.forEach((q) => { q.lit = false; }); story.litOrder = []; story.resetting = false;
+        Audio.tone({ freq: 160, to: 60, duration: 0.7, type: 'sawtooth', volume: 0.15 });
+        say(['Hmm, the flames all went out. That must be the wrong order.', input.touch ? 'Let\'s check the journal again. Tap the 📓 button.' : 'Let\'s check the journal again. Press J to read it.']);
+      });
+      return;
+    }
+    if (story.litOrder.length === 3) {
+      story.lock = true;
+      Audio.tone({ freq: 523, duration: 0.5, type: 'sine', volume: 0.3 });
+      setTimeout(() => Audio.tone({ freq: 784, duration: 0.8, type: 'sine', volume: 0.3 }), 200);
+      story.look = [altar[0], altar[1] + 1.6, altar[2]];
+      story.rising = true;
+      say([pause_(1), 'The shrine is waking up!', pause_(2), 'It\'s... it\'s the first Light Stone!'], () => { story.look = null; story.lock = false; goStep(16); });
+    } else say(['Yes! That one worked. The flame is burning bright.']);
+  }
+  function takeStone() {
+    story.stones = 1; story.rising = false; story.stoneRise = 0;
+    pickupSound();
+    for (let i = 0; i < 50; i++) emit({ add: 1, x: altar[0], y: altar[1] + 1.6, z: altar[2], vx: (R() - 0.5) * 4, vy: R() * 3, vz: (R() - 0.5) * 4, life: 0, max: 1 + R(), s0: 0.06, s1: 0.01, kind: 'sparkle' });
+    story.sunTarget = -14; story.sunRate = 12;
+    goStep(17);
+    say([
+      'It\'s so warm... I can feel it humming.',
+      'Wait. Why is it getting dark? It\'s the middle of the day!',
+      'The Shadow felt the stone! RUN! Back to the campfire!',
+      input.touch ? 'If it gets close, tap Flare to scare it off!' : 'Hold Shift to run, and press F to flare your torch if it gets close!',
+    ]);
+  }
+  function finalScene() {
+    story.lock = true; shade.pos = null; dread.style.opacity = 0;
+    story.look = [story.pip.pos[0], story.pip.pos[1], story.pip.pos[2]];
+    say([
+      'We made it! The fire is too bright for it.',
+      'Now, the stone. There\'s a little door in my chest. I never knew what it was for...',
+      { fn: () => { story.pipGold = true; Audio.tone({ freq: 660, to: 1320, duration: 1.2, type: 'sine', volume: 0.3 }); } },
+      pause_(1.5),
+      'Whoa...',
+      'I remember now. The Keeper built me. A long, long time ago. To guard the Light Stones.',
+      'And when the Shadow took the last stone, the Keeper went into the fog to get it back...',
+      '...and never came out.',
+      { fn: () => { story.look = null; } },
+      'Four stones are still out there. I can feel the next one, far away, under water. Crystal Lake.',
+      'But not tonight. Tonight, we rest by the fire. Thank you, friend.',
+    ], () => {
+      story.lock = false; story.step = 19; setObjective(); saveGame(true);
+      Forge.Arcade.earn(50, 'chapter 2');
+      ui.card.innerHTML = '<small>Chapter 2 complete! 💎 1 / 5 Light Stones</small>Next: Crystal Lake<em>Chapter 3 is coming soon</em>';
+      ui.card.classList.add('show');
+      [523, 659, 784, 1047, 1319].forEach((f, k) => setTimeout(() => Audio.tone({ freq: f, duration: 0.6, type: 'sine', volume: 0.3 }), k * 140));
+      setTimeout(() => ui.card.classList.remove('show'), 6500);
+    });
+  }
+  function ch2Use() {
+    if (story.reading) { closeJournal(); if (story.afterRead) { const f = story.afterRead; story.afterRead = null; f(); } return true; }
+    if (story.lock) return false;
+    if ((story.step === 7) && dist(camp) < 3) { startChapter2(); return true; }
+    if (story.step === 15) { const p = pillars.find((q) => dist(q.pos) < 2.4 && !q.lit); if (p) { puzzleUse(p); return true; } }
+    if (story.step === 16 && dist(altar) < 2.6) { takeStone(); return true; }
+    return false;
+  }
+  function ch2Prompt() {
+    const tap = input.touch ? 'Tap Use to ' : 'Press E to ';
+    if (story.step === 7 && dist(camp) < 3) return tap + 'rest until morning (Chapter 2)';
+    if (story.step === 15) { const p = pillars.find((q) => dist(q.pos) < 2.4 && !q.lit); if (p) return tap + 'light the ' + p.sym + ' ' + p.name + ' bowl'; }
+    if (story.step === 16 && dist(altar) < 2.6) return tap + 'take the Light Stone';
+    return '';
+  }
+  function ch2Update(dt) {
+    runTimers(dt);
+    if (story.reading) { player.vel[0] = 0; player.vel[2] = 0; }
+    if (!story.lock && !story.reading) {
+      if (story.step >= 11 && story.step <= 13) { const i = story.step - 11, p = pageSpots[i]; if (!story.pages[i] && dist(p.pos) < 2.3) readPage(i); }
+      if (story.step === 14 && dist(shrinePos) < 9) {
+        goStep(15);
+        say(['There it is... the Whispering Shrine.', 'Three fire bowls. The journal said only fire wakes the shrine.', input.touch ? 'Light them in the right order. Tap 📓 if you need the clue!' : 'Light them in the right order with your torch. Press J if you need the clue!']);
+      }
+      if (story.step === 17 && dist(camp) < 8) { story.step = 18; setObjective(); finalScene(); }
+    }
+    if (story.rising) story.stoneRise = Math.min(1, story.stoneRise + dt * 0.5);
+    pillars.forEach((p) => { if (p.lit) fireAt(p.top, dt, false); });
+    if (story.rising || story.step === 16) {
+      if (R() < 8 * dt) emit({ add: 1, x: altar[0] + (R() - 0.5), y: altar[1] + 1 + R(), z: altar[2] + (R() - 0.5), vx: 0, vy: 0.6, vz: 0, life: 0, max: 1.5, s0: 0.05, s1: 0.01, kind: 'sparkle' });
+    }
+    if (story.flareT > 0) story.flareT -= dt;
+    shadeUpdate(dt);
+    updateSigns();
+    const stoneY = altar[1] + 1.45 + story.stoneRise * 0.9 + Math.sin(time * 2) * 0.06 * story.stoneRise;
+    setInstances(SM2.stone, story.stones === 0 && story.stoneRise > 0 ? [inst([altar[0], stoneY, altar[2]], 0.38, time * 0.8)] : []);
+    story.stoneAt = [altar[0], stoneY + 0.5, altar[2]];
+  }
+  function ch2Lights(L) {
+    pillars.forEach((p) => { if (p.lit) { const f = 0.85 + 0.15 * Math.sin(time * 15 + p.top[0]); L.push([p.top[0], p.top[1] + 0.5, p.top[2], 4 * f, 1.9 * f, 0.6 * f]); } });
+    if (SM2.stone.n && story.stoneAt) L.push([story.stoneAt[0], story.stoneAt[1], story.stoneAt[2], 4, 3, 1.2]);
+    if (story.flareT > 0) L.push([player.pos[0], player.pos[1] + 1.4, player.pos[2], 14 * story.flareT, 7 * story.flareT, 2 * story.flareT]);
+  }
+  function ch2Particles(fl) {
+    if (story.step >= 11 && story.step <= 14) {   // a trail of fireflies leading into the forest
+      for (let i = 0; i < 44; i++) {
+        const f = ((i / 44) + time * 0.012) % 1, p = onTrail(f, Math.sin(i * 3.7 + time * 0.6) * 2.2);
+        const blink = 0.4 + 0.6 * Math.max(0, Math.sin(time * 2.4 + i * 1.9)) ** 2;
+        fl.push([1, p[0], p[1] + 0.8 + Math.sin(time * 1.6 + i) * 0.5, p[2], 0.07, 4, 9, 1.4, blink]);
+      }
+    }
+    if (shade.pos) {   // two glowing eyes in the smoke
+      const toMe = V.norm([player.pos[0] - shade.pos[0], 0, player.pos[2] - shade.pos[2]]), side = [toMe[2], 0, -toMe[0]];
+      for (const s of [-1, 1]) fl.push([1, shade.pos[0] + side[0] * 0.28 * s + toMe[0] * 0.9, shade.pos[1] + 0.35, shade.pos[2] + side[2] * 0.28 * s + toMe[2] * 0.9, 0.09, 3, 0.4, 5, 1]);
+    }
+  }
+  function ch2Draw(p, shadow) {
+    for (const k of ['shrine', 'pillars', 'posts']) { const m = SM2[k]; gl.bindVertexArray(m.vao); gl.drawElementsInstanced(gl.TRIANGLES, m.count, m.type, 0, m.n); }
+    if (!shadow && SM2.stone.n) {
+      gl.uniform3f(p.u('uEmissive'), 3.2 * 2.5, 2.2 * 2.5, 0.6 * 2.5);
+      gl.bindVertexArray(SM2.stone.vao);
+      gl.drawElementsInstanced(gl.TRIANGLES, SM2.stone.count, SM2.stone.type, 0, 1);
+      gl.uniform3f(p.u('uEmissive'), 0, 0, 0);
+    }
+  }
+  function ch2Target() {
+    if (story.step >= 11 && story.step <= 13) return pageSpots[story.step - 11].pos;
+    if (story.step === 14) return shrinePos;
+    if (story.step === 15) return null;
+    if (story.step === 16) return altar;
+    if (story.step === 17) return camp;
+    return undefined;
+  }
+  story.litOrder = [];
+  SM2.stone.n = 0;
+  if (input.touch) {   // a journal button for touch screens
+    const jb = document.createElement('button'); jb.type = 'button'; jb.textContent = '📓';
+    jb.style.cssText = 'position:fixed;top:56px;right:14px;z-index:7;width:46px;height:46px;border-radius:50%;border:1px solid #ffffff55;background:rgba(0,0,0,.45);font-size:22px;display:none';
+    jb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (story.reading) closeJournal(); else showJournal(); });
+    document.body.appendChild(jb);
+    story.journalBtn = jb;
+  }
+
   story.begin = () => { if (started) return; if (saved) { restore(saved); started = true; say(['Welcome back! Let\'s keep going.']); } else newGame(); };
 
   // ===================================================================
@@ -2241,7 +2660,7 @@ void main() {
     if (!paused) {
       time += dt;
       playTime += finished ? 0 : dt;
-      if (!window.__TE_FREEZE && !story.lock) updatePlayer(dt);
+      if (!window.__TE_FREEZE && !story.lock && !story.reading) updatePlayer(dt);
       else if (story.lock) { input.consumeMouse(); player.vel = [0, player.vel[1], 0]; }
       storyUpdate(dt);
     } else {
@@ -2270,7 +2689,7 @@ void main() {
 
   // For testing
   window.__TE = {
-    step, render, player, story, setSun, setQuality, play, pause, summit, spawn, camp, woodSpots, flintSpots, branchSpot, use, goStep,
+    step, render, player, story, shrinePos, pageSpots, pillars, altar, shade, flare, setSun, setQuality, play, pause, summit, spawn, camp, woodSpots, flintSpots, branchSpot, use, goStep,
     look(x, z, yaw, pitch, y) { player.pos = [x, y !== undefined ? y : Math.max(heightAt(x, z), -1.1), z]; player.yaw = yaw; player.pitch = pitch; },
     get time() { return time; }, set time(v) { time = v; },
     heightAt,
