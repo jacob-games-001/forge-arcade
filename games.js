@@ -5,6 +5,16 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'outlaw-express',
+    title: 'Outlaw Express',
+    creator: 'Forge Graphics Team',
+    description: '1873, the Wild West. Ride your horse after the Gold Express, jump onto the moving steam train, fight the Black Hat Gang across the roofs, duck under rock arches, dodge dynamite and take down Black Hat Jack.',
+    genre: 'Action · Wild West · Realistic 3D',
+    realistic: true,
+    cover: 'cover.jpg',
+    added: '2026-12-14',
+  },
+  {
     id: 'forge-gt',
     title: 'Forge GT',
     creator: 'Forge Graphics Team',
