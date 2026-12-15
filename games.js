@@ -28,7 +28,7 @@ window.FORGE_GAMES = [
     id: 'outlaw-express',
     title: 'Outlaw Express',
     creator: 'Forge Graphics Team',
-    description: '1873, the Wild West. Ride your horse after the Gold Express, jump onto the moving steam train, fight the Black Hat Gang across the roofs, duck under rock arches, dodge dynamite and take down Black Hat Jack.',
+    description: '1873, the Wild West. 3 missions! Ride after the train, jump aboard, fight bandits across the roofs, grab money bags, dodge dynamite and take down Black Hat Jack, Rattlesnake Rosa and Dynamite Dan. Earn up to 3 stars per mission, or start right on the train.',
     genre: 'Action · Wild West · Realistic 3D',
     realistic: true,
     cover: 'cover.jpg',
