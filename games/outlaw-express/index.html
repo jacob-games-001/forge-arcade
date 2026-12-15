@@ -33,6 +33,9 @@
   #card small { display: block; font: 700 16px system-ui, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: #ffd27a; margin-bottom: 12px; }
   #card em { display: block; font: 500 18px system-ui, sans-serif; font-style: normal; opacity: .85; margin-top: 12px; }
   #card button { margin-top: 20px; background: #ffd27a; color: #2a1606; border: 0; border-radius: 999px; padding: 12px 30px; font: 800 18px system-ui, sans-serif; cursor: pointer; }
+  #bags { margin-top: 6px; font: 700 15px system-ui, sans-serif; opacity: .9; }
+  #card .stars { font-size: 46px; margin-top: 10px; letter-spacing: 6px; }
+  .row button:disabled { opacity: .45; cursor: not-allowed; }
   #fps { position: fixed; bottom: 6px; left: 12px; color: #fff; font-size: 11px; opacity: .5; pointer-events: none; }
   body.photo .panel, body.photo #ammo, body.photo #crosshair, body.photo #fps { display: none; }
   body.forge-touch-on #ammo { bottom: auto; top: 16px; }
@@ -55,10 +58,10 @@
 </head>
 <body>
 <canvas id="view"></canvas>
-<div class="panel" id="top"><div id="hearts"></div><div id="obj"></div></div>
+<div class="panel" id="top"><div id="hearts"></div><div id="obj"></div><div id="bags"></div></div>
 <div id="ammo"></div>
 <div id="crosshair"></div>
-<div id="bossbar" hidden>BLACK HAT JACK<div class="bar"><div id="bossfill"></div></div></div>
+<div id="bossbar" hidden><span id="bossname">BLACK HAT JACK</span><div class="bar"><div id="bossfill"></div></div></div>
 <div id="warn">⚠️ DUCK! (C)</div>
 <div id="prompt"></div>
 <div id="hurt"></div>
@@ -69,8 +72,10 @@
 <div id="overlay">
   <h1 id="overlay-title">Outlaw Express</h1>
   <div class="by">by Forge Graphics Team</div>
-  <p id="overlay-text">1873. The Gold Express is crossing the desert, and the Black Hat Gang wants its gold. Ride up on your horse, jump aboard, and stop them, Sheriff.</p>
+  <p id="overlay-text">1873. Outlaws are robbing the trains crossing the desert. Ride up on your horse, jump aboard, grab the gold and stop them, Sheriff. 3 missions!</p>
   <div class="opts" id="opts">
+    <div class="row" id="m-row"><b>Mission</b></div>
+    <div class="row" id="s-row"><b>Start</b></div>
     <div class="row" id="q-row"><b>Graphics</b></div>
     <div class="row" id="t-row"><b>Time of day</b></div>
   </div>

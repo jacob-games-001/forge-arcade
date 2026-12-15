@@ -1864,8 +1864,8 @@ void main() {
     if (opts && opts.cupola) { obox(b, [0, 4.35, -1], [0.95, 0, 0], [0, 0.5, 0], [0, 0, 1.3], color, 9); obox(b, [0, 4.9, -1], [1.05, 0, 0], [0, 0.06, 0], [0, 0, 1.45], [0.16, 0.1, 0.07], 9); }
     return b;
   }
-  function makeCowboy(boss) {
-    const b = new Builder(), coat = boss ? [0.05, 0.05, 0.06] : [0.28, 0.18, 0.1], skin = [0.55, 0.36, 0.25], hat = [0.04, 0.035, 0.03];
+  function makeCowboy(boss, coatCol) {
+    const b = new Builder(), coat = coatCol || (boss ? [0.05, 0.05, 0.06] : [0.28, 0.18, 0.1]), skin = [0.55, 0.36, 0.25], hat = [0.04, 0.035, 0.03];
     for (const s of [-1, 1]) { cyl(b, [s * 0.12, 0, 0], [s * 0.12, 0.25, 0], 0.08, 0.08, [0.15, 0.08, 0.04], 9, 8); cyl(b, [s * 0.12, 0.25, 0], [s * 0.11, 0.85, 0], 0.085, 0.1, [0.18, 0.2, 0.3], 9, 8); }
     obox(b, [0, 1.17, 0], [0.24, 0, 0], [0, 0.34, 0], [0, 0, 0.14], coat, 9);
     if (boss) obox(b, [0, 0.9, -0.02], [0.26, 0, 0], [0, 0.35, 0], [0, 0, 0.15], coat, 9);
@@ -1892,6 +1892,25 @@ void main() {
     for (const [x, z, k] of [[-0.25, 0.6, 0], [0.25, 0.6, 1], [-0.25, -0.55, 2], [0.25, -0.55, 3]]) cyl(b, [x, 1.15, z], [x, 0.05, z + (k % 2 ? 0.1 : -0.1)], 0.1, 0.06, c, 9, 8);
     cyl(b, [0, 1.5, -0.85], [0, 0.85, -1.15], 0.09, 0.05, dark, 9, 6);                  // tail
     obox(b, [0, 1.85, 0], [0.32, 0, 0], [0, 0.07, 0], [0, 0, 0.35], [0.3, 0.16, 0.08], 9);   // saddle
+    return b;
+  }
+  // a sack of gold coins, and a water canteen (gives you a heart back)
+  function makeBag() {
+    const b = new Builder();
+    blob(b, [0, 0.26, 0], 0.27, [0.46, 0.34, 0.2], 9, () => 0, 31, 0.95);
+    cyl(b, [0, 0.46, 0], [0, 0.56, 0], 0.09, 0.12, [0.46, 0.34, 0.2], 9, 10);
+    cyl(b, [0, 0.47, 0], [0, 0.51, 0], 0.11, 0.11, [0.25, 0.14, 0.07], 9, 10);
+    for (const [x, z] of [[0.1, 0.12], [-0.08, 0.15], [0.02, 0.19]]) cyl(b, [x, 0.56, z], [x, 0.585, z], 0.07, 0.07, [0.95, 0.68, 0.18], 8, 12);
+    return b;
+  }
+  function makeCanteen() {
+    const b = new Builder();
+    cyl(b, [0, 0.3, -0.07], [0, 0.3, 0.07], 0.24, 0.24, [0.5, 0.5, 0.52], 8, 18);
+    cyl(b, [0, 0.3, -0.08], [0, 0.3, 0.08], 0.2, 0.2, [0.36, 0.22, 0.12], 9, 18);
+    cyl(b, [0, 0.53, 0], [0, 0.62, 0], 0.05, 0.05, [0.5, 0.5, 0.52], 8, 10);
+    obox(b, [0, 0.3, 0.085], [0.06, 0, 0], [0, 0.06, 0], [0, 0, 0.01], [0.9, 0.08, 0.08], 9);
+    obox(b, [0, 0.3, 0.09], [0.018, 0, 0], [0, 0.11, 0], [0, 0, 0.01], [0.9, 0.08, 0.08], 9);
+    obox(b, [0, 0.3, 0.09], [0.11, 0, 0], [0, 0.018, 0], [0, 0, 0.01], [0.9, 0.08, 0.08], 9);
     return b;
   }
   function makeHat() { const b = new Builder(); cyl(b, [0, 0, 0], [0, 0.03, 0], 0.33, 0.33, [0.04, 0.035, 0.03], 9, 14); cyl(b, [0, 0.03, 0], [0, 0.22, 0], 0.17, 0.15, [0.04, 0.035, 0.03], 9, 12); return b; }
@@ -1950,6 +1969,10 @@ void main() {
     coach: model(makeCarBody(12, [0.1, 0.22, 0.13], { windows: true }), one([0, 0, 0])), caboose: model(makeCarBody(9, [0.5, 0.08, 0.05], { cupola: true, windows: true }), one([0, 0, 0])),
     bandit: model(makeCowboy(false), new Array(24).fill(0).map(() => [0, -500, 0, 1, 0, 1, 0, 0])),
     boss: model(makeCowboy(true), one([0, -500, 0])),
+    boss2: model(makeCowboy(true, [0.42, 0.05, 0.05]), one([0, -500, 0])),
+    boss3: model(makeCowboy(true, [0.36, 0.27, 0.15]), one([0, -500, 0])),
+    bag: model(makeBag(), new Array(12).fill(0).map(() => [0, -500, 0, 1, 0, 1, 0, 0])),
+    canteen: model(makeCanteen(), new Array(6).fill(0).map(() => [0, -500, 0, 1, 0, 1, 0, 0])),
     horse: model(makeHorse(), new Array(6).fill(0).map(() => [0, -500, 0, 1, 0, 1, 0, 0])),
     hat: model(makeHat(), new Array(12).fill(0).map(() => [0, -500, 0, 1, 0, 1, 0, 0])),
     gun: model(makeRevolver(), one([0, -500, 0])),
@@ -2032,6 +2055,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
       else if (p.kind === 'fire') { const h = 1 - u; put(1, p.x, p.y, p.z, s, 6 * h + 1, 3 * h * h + 0.4, 0.8 * h * h * h, 1 - u); }
       else if (p.kind === 'flash') put(1, p.x, p.y, p.z, s, 9, 6, 2.5, 1 - u);
       else if (p.kind === 'spark') put(1, p.x, p.y, p.z, s, 8, 4, 1, 1 - u);
+      else if (p.kind === 'fw') { const h = 1 - u; put(1, p.x, p.y, p.z, s, p.col[0] * 16 * h + 1 * h, p.col[1] * 16 * h + 0.6 * h, p.col[2] * 16 * h, Math.min(1, h * 1.5)); }
       else if (p.kind === 'star') put(1, p.x, p.y, p.z, s, 5, 4.5, 1.5, Math.sin(u * Math.PI));
     }
     gl.enable(gl.BLEND); gl.depthMask(false);
@@ -2044,6 +2068,38 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
     if (na) { gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.uniform1f(P.part.u('uAdd'), 1); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pbAdd, 0, na * 8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, na); }
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
+
+  // ---- Missions ----
+  const MISSIONS = [
+    { name: 'The Gold Express', story: 'Stop the Black Hat Gang!', time: 'golden', boss: 'Black Hat Jack', model: 'boss', hp: 14, burst: 3, toss: 4.2, helpAt: [0.5], acc: 0.33,
+      bandits: [[5, -2, 0.5], [5, 3, -0.6, 1], [4, -3.5, 0.4], [4, 1, -0.7], [4, 4.5, 0.6, 1], [3, -3, -0.5, 1], [3, 2.5, 0.6], [2, 2, 0]],
+      riders: [[22, 14.5], [-18, 13], [45, 15]], bags: [[5, 1, -0.8], [4, -1.2, 0.9], [4, 3.5, -0.9], [3, 0, 0.9], [3, 4, -0.8], [2, -2.5, 0.8]], canteens: [[4, -4.8, -0.6], [3, -4.5, 0.7]] },
+    { name: 'Sunset Raid', story: 'Rattlesnake Rosa wants the payroll!', time: 'sunset', boss: 'Rattlesnake Rosa', model: 'boss2', hp: 18, burst: 4, toss: 3.6, helpAt: [0.66, 0.33], acc: 0.34,
+      bandits: [[5, -3, 0.5], [5, 0.5, -0.7, 1], [5, 3.5, 0.6], [4, -4, 0.5], [4, -1, -0.6, 1], [4, 2, 0.7], [4, 5, -0.4], [3, -4, -0.5, 1], [3, -0.5, 0.7], [3, 3.5, -0.6, 1], [2, 2, 0], [2, -2, 0.6]],
+      riders: [[22, 14.5], [-18, 13], [45, 15], [70, 12.5]], bags: [[5, -1, 0.9], [5, 3.6, -0.8], [4, -2.5, -0.9], [4, 3.5, 0.9], [3, -2, 0.9], [3, 1.5, -0.9], [2, -3.5, -0.7], [2, 4, 0.8]], canteens: [[5, -4, -0.7], [4, 0.5, 0.2], [3, -4.6, 0]] },
+    { name: 'Dynamite Canyon', story: 'Dynamite Dan is blowing up the line!', time: 'noon', boss: 'Dynamite Dan', model: 'boss3', hp: 22, burst: 4, toss: 2.6, helpAt: [0.75, 0.5, 0.25], acc: 0.36,
+      bandits: [[5, -3, 0.5, 1], [5, 0.5, -0.7], [5, 3.5, 0.6, 1], [4, -4.5, 0.5, 1], [4, -1.5, -0.6], [4, 1.5, 0.7, 1], [4, 4.5, -0.4], [3, -4, -0.5, 1], [3, -1, 0.7], [3, 2, -0.6, 1], [3, 4.5, 0.4], [2, 2, 0, 1], [2, -2, 0.6], [2, 4, -0.6]],
+      riders: [[22, 14.5], [-18, 13], [45, 15], [70, 12.5], [-40, 14]], bags: [[5, -1.5, 0.9], [5, 2, -0.9], [4, -3, -0.9], [4, 0, 0.9], [4, 3, -0.9], [3, -2.5, 0.9], [3, 1, -0.9], [3, 3.8, 0.9], [2, -3.5, -0.8], [2, 4.2, 0.8]], canteens: [[5, -4.2, 0], [4, -5, 0.7], [3, -4.8, -0.7], [2, 0, -0.9]] },
+  ];
+  const Save = {
+    inArcade: window.parent && window.parent !== window,
+    write(data) {
+      if (this.inArcade) window.parent.postMessage({ type: 'forgesave:set', data }, '*');
+      else store.set('outlaw-express-save', JSON.stringify(data));
+    },
+    read() {
+      return new Promise((resolve) => {
+        if (!this.inArcade) { let d = null; try { d = JSON.parse(store.get('outlaw-express-save')); } catch (e) { /* none */ } resolve(d); return; }
+        const on = (e) => { if (e.source === window.parent && e.data && e.data.type === 'forgesave:data') { removeEventListener('message', on); resolve(e.data.data); } };
+        addEventListener('message', on);
+        window.parent.postMessage({ type: 'forgesave:get' }, '*');
+        setTimeout(() => { removeEventListener('message', on); resolve(null); }, 1500);
+      });
+    },
+  };
+  const progress = { unlocked: 1, stars: [0, 0, 0] };
+  let mission = 0, startOnTrain = false, bags = [], bagsGot = 0, canteens = [], fireworksT = 0;
+  const MI = () => MISSIONS[mission];
 
   // ---- Game state ----
   const pl = { mode: 'horse', s: 0, lat: 9, speed: 0, hy: 0, hv: 0, u: 0, v: 0, h: 0, vy: 0, ground: true, relYaw: 0, yaw: 0, pitch: 0.02, crouch: false,
@@ -2065,22 +2121,24 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
     train.speed = TRAIN_SPEED;
     Object.assign(pl, { mode: 'horse', s: train.s - TRAIN_LEN - 55, lat: 9, speed: TRAIN_SPEED + 4, hy: 0, hv: 0, hearts: 5, inv: 2, ammo: 6, reload: 0, cp: 5, relYaw: 0, pitch: 0.02, crouch: false });
     pl.yaw = Math.atan2(railAt(pl.s).tx, railAt(pl.s).tz);
-    bandits = [
-      { u: CARS[5].uc - 2, v: 0.5, hp: 1 }, { u: CARS[5].uc + 3, v: -0.6, hp: 1, thrower: true },
-      { u: CARS[4].uc - 3.5, v: 0.4, hp: 1 }, { u: CARS[4].uc + 1, v: -0.7, hp: 1 }, { u: CARS[4].uc + 4.5, v: 0.6, hp: 1, thrower: true },
-      { u: CARS[3].uc - 3, v: -0.5, hp: 1, thrower: true }, { u: CARS[3].uc + 2.5, v: 0.6, hp: 1 },
-      { u: CARS[2].uc + 2, v: 0, hp: 1 },
-    ].map((b) => Object.assign(b, { alive: true, fire: 1.5 + R() * 2, toss: 3 + R() * 3, phase: R() * 6, h: roofAt(b.u, 0) }));
-    boss = { u: CARS[1].uc, v: 0, hp: 14, max: 14, alive: true, fire: 2.5, burst: 0, toss: 4, active: false, called: false };
-    riders = [{ ds: 22, lat: 14.5, alive: true, fire: 2 }, { ds: -18, lat: 13, alive: true, fire: 3 }, { ds: 45, lat: 15, alive: true, fire: 2.5 }]
+    const m = MI();
+    bandits = m.bandits.map(([c, du, v, th]) => ({ u: CARS[c].uc + du, v, hp: 1, thrower: !!th }))
+      .map((b) => Object.assign(b, { alive: true, fire: 1.5 + R() * 2, toss: 3 + R() * 3, phase: R() * 6, h: roofAt(b.u, 0) }));
+    boss = { u: CARS[1].uc, v: 0, hp: m.hp, max: m.hp, alive: true, fire: 2.5, burst: 0, toss: 4, active: false, calls: 0 };
+    riders = m.riders.map(([ds, lat], i) => ({ ds, lat, alive: true, fire: 2 + (i % 3) * 0.5 }))
       .map((r) => Object.assign(r, { s: pl.s + r.ds, speed: TRAIN_SPEED + 4, gal: R() * 6 }));
+    bags = m.bags.map(([c, du, v]) => ({ u: CARS[c].uc + du, v, got: false }));
+    canteens = m.canteens.map(([c, du, v]) => ({ u: CARS[c].uc + du, v, got: false }));
+    bagsGot = 0; fireworksT = 0;
+    $('bossname').textContent = m.boss.toUpperCase();
     dyns = []; hats = []; won = false; defeated = 0;
     ui.boss.hidden = true; ui.card.classList.remove('show');
-    setObj('Ride up to the Gold Express! Shoot the bandits chasing you.');
+    setObj('Ride up to the train! Shoot the bandits chasing you.');
   }
   function setObj(t) { ui.obj.textContent = t; }
   function drawHUD() {
     ui.hearts.textContent = '❤️'.repeat(Math.max(0, pl.hearts)) + '🖤'.repeat(Math.max(0, 5 - pl.hearts));
+    $('bags').textContent = '💰 ' + bagsGot + ' / ' + bags.length + '   🤠 ' + defeated;
     ui.ammo.innerHTML = pl.reload > 0 ? '<span style="opacity:.7">reloading…</span>' : '🟡'.repeat(pl.ammo) + '⚫'.repeat(6 - pl.ammo);
     if (boss && boss.active && boss.alive) { ui.boss.hidden = false; ui.bossFill.style.width = (boss.hp / boss.max * 100) + '%'; } else ui.boss.hidden = true;
     ui.hurt.style.opacity = flashT > 0 ? Math.min(0.6, flashT * 1.5) : 0;
@@ -2223,7 +2281,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
   }
   function respawnOnTrain(full) {
     const c = CARS[pl.cp];
-    Object.assign(pl, { mode: 'train', u: c.u1 - 1.2, v: 0, h: roofAt(c.u1 - 1.2, 0), vy: 0, ground: true, relYaw: Math.PI, inv: 1.5, crouch: false });
+    Object.assign(pl, { mode: 'train', u: c.u1 - 1.2, v: 0, h: roofAt(c.u1 - 1.2, 0), vy: 0, ground: true, relYaw: 0, inv: 1.5, crouch: false });
     if (full) pl.ammo = 6;
   }
   // ---- Bandits ----
@@ -2245,7 +2303,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
       b.h = roofAt(b.u, b.v) || b.h;
       if (!b.on || pl.mode !== 'train') continue;
       b.fire -= dt;
-      if (b.fire <= 0) { b.fire = 1.7 + R() * 1.8; const p = trainToWorld(b.u, b.v, b.h); banditFire([p[0], p[1] + 1.4, p[2]], 0.33); }
+      if (b.fire <= 0) { b.fire = 1.7 + R() * 1.8; const p = trainToWorld(b.u, b.v, b.h); banditFire([p[0], p[1] + 1.4, p[2]], MI().acc); }
       if (b.thrower && pl.mode === 'train') { b.toss -= dt; if (b.toss <= 0 && Math.abs(b.u - pl.u) < 16) { b.toss = 4 + R() * 3; throwDyn(b.u, b.v, b.h); } }
     }
     // riders
@@ -2260,34 +2318,77 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
     }
     // the boss
     if (boss && boss.alive && pl.mode === 'train') {
-      if (!boss.active && pl.u < CARS[2].u1 - 1) { boss.active = true; setObj('Defeat Black Hat Jack!'); toast('😈 Black Hat Jack!'); whistle(); }
+      if (!boss.active && pl.u < CARS[2].u1 - 1) { boss.active = true; setObj('Defeat ' + MI().boss + '!'); toast('😈 ' + MI().boss + '!'); whistle(); }
       if (boss.active) {
         boss.v = Math.sin(time * 0.9) * 1.0;
         boss.fire -= dt;
         if (boss.fire <= 0) {
-          if (boss.burst < 3) { boss.burst++; boss.fire = 0.28; const p = trainToWorld(boss.u, boss.v, roofAt(boss.u, 0)); banditFire([p[0], p[1] + 1.4, p[2]], 0.28); }
+          if (boss.burst < MI().burst) { boss.burst++; boss.fire = 0.28; const p = trainToWorld(boss.u, boss.v, roofAt(boss.u, 0)); banditFire([p[0], p[1] + 1.4, p[2]], 0.28); }
           else { boss.burst = 0; boss.fire = 2.4 + R(); }
         }
         boss.toss -= dt;
-        if (boss.toss <= 0) { boss.toss = 4.2 + R() * 2; throwDyn(boss.u, boss.v, roofAt(boss.u, 0)); }
-        if (!boss.called && boss.hp <= boss.max / 2) {
-          boss.called = true; toast('Jack calls for help!');
+        if (boss.toss <= 0) { boss.toss = MI().toss + R() * 2; throwDyn(boss.u, boss.v, roofAt(boss.u, 0)); }
+        const at = MI().helpAt[boss.calls];
+        if (at !== undefined && boss.hp <= boss.max * at) {
+          boss.calls++; toast(MI().boss.split(' ').pop() + ' calls for help!');
           for (const v of [-0.8, 0.8]) bandits.push({ u: CARS[2].u0 + 1.5, v, hp: 1, alive: true, fire: 2 + R(), toss: 9, phase: R() * 6, h: roofAt(CARS[2].u0 + 1.5, v) });
         }
       }
     }
   }
   function bossDefeated() {
-    won = true;
-    setObj('You saved the Gold Express! 🎉');
+    won = true; fireworksT = 6;
+    setObj('You saved the train! 🎉');
     whistle();
+    const stars = 1 + (pl.hearts >= 3 ? 1 : 0) + (bagsGot === bags.length ? 1 : 0);
+    const isNew = stars > progress.stars[mission];
+    progress.stars[mission] = Math.max(progress.stars[mission], stars);
+    const unlockedNew = mission + 2 > progress.unlocked && mission + 1 < MISSIONS.length;
+    progress.unlocked = Math.max(progress.unlocked, Math.min(MISSIONS.length, mission + 2));
+    Save.write(progress);
+    buildMissionRow();
     setTimeout(() => {
-      ui.card.innerHTML = '<small>🤠 Victory!</small>You saved the Gold Express!<em>Bandits defeated: ' + defeated + ' · Hearts left: ' + pl.hearts + '</em><button type="button" id="again">🚂 Ride again</button>';
+      const next = mission + 1 < MISSIONS.length;
+      const starTxt = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+      ui.card.innerHTML = '<small>🤠 Mission ' + (mission + 1) + ' complete!</small>' + MI().name + '<div class="stars">' + starTxt + '</div>'
+        + '<em>' + (pl.hearts >= 3 ? '✅' : '❌') + ' 3 or more hearts left &nbsp; ' + (bagsGot === bags.length ? '✅' : '❌') + ' all ' + bags.length + ' money bags (' + bagsGot + ')<br>Bandits defeated: ' + defeated + (isNew && stars > 1 ? ' · New best!' : '') + (unlockedNew ? '<br>🔓 Mission ' + (mission + 2) + ' unlocked!' : '') + '</em>'
+        + '<button type="button" id="again">🔁 Play again</button>' + (next ? ' <button type="button" id="next">▶ Next mission</button>' : '<em>🏆 You beat every mission, Sheriff!</em>');
       ui.card.classList.add('show');
       $('again').addEventListener('click', (e) => { e.stopPropagation(); startRace(); });
-      Forge.Arcade.earn(40 + pl.hearts * 4, 'saved the train');
+      if (next) $('next').addEventListener('click', (e) => { e.stopPropagation(); mission++; startRace(); });
+      Forge.Arcade.earn(30 + mission * 15 + pl.hearts * 4 + bagsGot * 2, 'saved the train');
       if (document.pointerLockElement) document.exitPointerLock();
     }, 2500);
+  }
+  function updateFireworks(dt) {
+    if (fireworksT <= 0) return;
+    fireworksT -= dt;
+    if (R() < 2.2 * dt) {
+      const at = trainToWorld(CARS[2].uc + (R() - 0.5) * 40, (R() - 0.5) * 30, 22 + R() * 14);
+      const cols = [[1, 0.25, 0.2], [0.3, 0.6, 1], [1, 0.85, 0.3], [0.4, 1, 0.45], [1, 0.4, 0.9]], col = cols[Math.floor(R() * cols.length)];
+      for (let i = 0; i < 46; i++) {
+        const a = R() * 6.283, e = Math.acos(R() * 2 - 1), sp = 9 + R() * 3;
+        emit({ kind: 'fw', col, x: at[0], y: at[1], z: at[2], vx: Math.cos(a) * Math.sin(e) * sp, vy: Math.cos(e) * sp, vz: Math.sin(a) * Math.sin(e) * sp, max: 1.3 + R() * 0.5, s0: 0.5, s1: 0.15, drag: 1.6, grav: -4 });
+      }
+      setTimeout(() => noiseHit(180, 0.5, 0.25, 'lowpass'), 300);
+    }
+  }
+  // money bags and canteens on the roofs
+  function updatePickups() {
+    if (pl.mode !== 'train') return;
+    for (const b of bags) if (!b.got && Math.abs(b.u - pl.u) < 0.95 && Math.abs(b.v - pl.v) < 0.85 && pl.h < (roofAt(b.u, 0) || 4) + 1.2) {
+      b.got = true; bagsGot++;
+      const w = trainToWorld(b.u, b.v, roofAt(b.u, 0) || 4);
+      for (let i = 0; i < 10; i++) emit({ kind: 'star', x: w[0], y: w[1] + 0.5, z: w[2], vx: (R() - 0.5) * 2, vy: 1 + R() * 2, vz: (R() - 0.5) * 2, max: 0.8, s0: 0.12, s1: 0.03 });
+      [988, 1319].forEach((f, k) => setTimeout(() => Audio.tone({ freq: f, duration: 0.15, type: 'square', volume: 0.12 }), k * 70));
+      toast(bagsGot === bags.length ? '💰 All the gold! ⭐' : '💰 Money bag ' + bagsGot + ' / ' + bags.length);
+    }
+    for (const c of canteens) if (!c.got && Math.abs(c.u - pl.u) < 0.95 && Math.abs(c.v - pl.v) < 0.85 && pl.h < (roofAt(c.u, 0) || 4) + 1.2) {
+      if (pl.hearts >= 5) continue;
+      c.got = true; pl.hearts = Math.min(5, pl.hearts + 1);
+      Audio.tone({ freq: 520, to: 780, duration: 0.25, type: 'sine', volume: 0.2 });
+      toast('💧 Canteen: +1 ❤️');
+    }
   }
 
   // ---- The player ----
@@ -2352,6 +2453,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
     if (roof !== null && pl.h <= roof && pl.h > roof - 0.6) { pl.h = roof; pl.vy = 0; pl.ground = true; }
     else if (roof === null || pl.h > roof + 0.05) pl.ground = false;
     if (pl.ground && f !== 0) pl.bob += dt * 8;
+    updatePickups();
     // checkpoints
     const car = carAtU(pl.u), ci = car ? CARS.indexOf(car) : -1;
     if (ci >= 0 && ci < pl.cp && pl.ground) { pl.cp = ci; pl.hearts = Math.min(5, pl.hearts + 2); toast('🚩 Checkpoint! +2 ❤️'); }
@@ -2398,6 +2500,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
     if (racing) updateEnemies(dt);
     updateDyn(dt);
     for (let i = hats.length - 1; i >= 0; i--) { const h = hats[i]; h.t += dt; h.v[1] -= 9.8 * dt; for (let k = 0; k < 3; k++) h.p[k] += h.v[k] * dt; h.rot += h.spin * dt; if (h.t > 3) hats.splice(i, 1); }
+    updateFireworks(dt);
     updateParticles(dt);
     updateSound(dt);
     drawHUD();
@@ -2417,7 +2520,9 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
     for (const b of bandits) if (b.alive) { const w = trainToWorld(b.u, b.v, b.h), me2 = playerWorld(); bl.push([w[0], w[1], w[2], 1, Math.atan2(me2[0] - w[0], me2[2] - w[2]), 1, 0, 0]); }
     for (const r of riders) if (r.alive) { const w = riderPos(r), me2 = playerWorld(); bl.push([w[0], w[1] + 1.55, w[2], 1, Math.atan2(me2[0] - w[0], me2[2] - w[2]), 1, 0, 0]); }
     putMany(W.bandit, bl); drawModel(W.bandit);
-    if (boss && boss.alive) { const w = trainToWorld(boss.u, boss.v, roofAt(boss.u, 0)), me2 = playerWorld(); putOne(W.boss, w, Math.atan2(me2[0] - w[0], me2[2] - w[2]), 1.15); drawModel(W.boss); }
+    if (boss && boss.alive) { const bm = W[MI().model], w = trainToWorld(boss.u, boss.v, roofAt(boss.u, 0)), me2 = playerWorld(); putOne(bm, w, Math.atan2(me2[0] - w[0], me2[2] - w[2]), 1.15); drawModel(bm); }
+    putMany(W.bag, bags.filter((b) => !b.got).map((b, i) => { const w = trainToWorld(b.u, b.v, roofAt(b.u, 0) || 4); return [w[0], w[1] + Math.sin(time * 3 + i) * 0.06, w[2], 1, time * 1.2 + i, 1, 0, 0]; })); drawModel(W.bag);
+    putMany(W.canteen, canteens.filter((c) => !c.got).map((c, i) => { const w = trainToWorld(c.u, c.v, roofAt(c.u, 0) || 4); return [w[0], w[1] + Math.sin(time * 3 + i) * 0.06, w[2], 1, time * 1.5 + i, 1, 0, 0]; })); drawModel(W.canteen);
     const hl = [];
     for (const r of riders) if (r.alive) { const w = riderPos(r), q = railAt(r.s); hl.push([w[0], w[1], w[2], 1, Math.atan2(q.tx, q.tz), 1, 0, 0]); }
     if (pl.mode === 'horse') { const w = playerWorld(), q = railAt(pl.s); hl.push([w[0], w[1] + pl.hy + Math.abs(Math.sin(pl.bob)) * 0.1, w[2], 1, Math.atan2(q.tx, q.tz), 1, 0, 0]); }
@@ -2437,8 +2542,14 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
   }
   function startRace() {
     resetLevel(false);
+    setTime(MI().time);
     phase = 'intro'; introT = 0; racing = false;
-    ui.card.innerHTML = '<small>1873 · The Gold Express</small>Stop the Black Hat Gang!';
+    if (startOnTrain) {
+      for (const r of riders) r.alive = false;
+      pl.cp = 5; respawnOnTrain(true);
+      setObj('Fight your way to the front of the train!');
+    }
+    ui.card.innerHTML = '<small>1873 · Mission ' + (mission + 1) + ' · ' + MI().name + '</small>' + MI().story;
     ui.card.classList.add('show');
     parts.length = 0;
   }
@@ -2446,6 +2557,37 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
     input.setTouchControls({ stick: 'move', look: true, buttons: [{ label: 'Fire', key: 'KeyF' }, { label: 'Jump', key: 'Space' }, { label: 'Duck', key: 'KeyC' }, { label: 'Use', key: 'KeyE' }] });
   }
   resetLevel(false);
+  // ---- Mission and start choices on the menu ----
+  function buildMissionRow() {
+    const row = $('m-row');
+    row.querySelectorAll('button').forEach((b) => b.remove());
+    MISSIONS.forEach((m, i) => {
+      const b = document.createElement('button'); b.type = 'button';
+      const locked = i + 1 > progress.unlocked;
+      b.textContent = (locked ? '🔒 ' : '') + (i + 1) + '. ' + m.name + (progress.stars[i] ? ' ' + '⭐'.repeat(progress.stars[i]) : '');
+      b.disabled = locked; b.classList.toggle('on', i === mission);
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (locked) return; mission = i; started = false; buildMissionRow(); $('go').textContent = '🤠 Saddle up!'; hud.title.textContent = 'Outlaw Express'; hud.text.textContent = 'Mission ' + (i + 1) + ': ' + m.story; });
+      row.appendChild(b);
+    });
+  }
+  function buildStartRow() {
+    const row = $('s-row');
+    row.querySelectorAll('button').forEach((b) => b.remove());
+    [[false, '🐎 Horse chase first'], [true, '🚂 Start on the train']].forEach(([v, label]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.classList.toggle('on', startOnTrain === v);
+      b.addEventListener('click', (e) => { e.stopPropagation(); startOnTrain = v; store.set('oe-start', v ? 'train' : 'horse'); started = false; $('go').textContent = '🤠 Saddle up!'; buildStartRow(); });
+      row.appendChild(b);
+    });
+  }
+  startOnTrain = store.get('oe-start') === 'train';
+  buildMissionRow(); buildStartRow();
+  Save.read().then((d) => {
+    if (d && typeof d === 'object') {
+      progress.unlocked = clamp(d.unlocked | 0, 1, MISSIONS.length);
+      if (Array.isArray(d.stars)) progress.stars = MISSIONS.map((m, i) => clamp(d.stars[i] | 0, 0, 3));
+    }
+    buildMissionRow();
+  });
 
   // ===================================================================
   // Main loop
@@ -2485,7 +2627,7 @@ void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; float a = pow(1.0 - r
 
   // For testing
   window.__TE = {
-    step, render, pl, train, CARS, startRace, setTime, setSun, setQuality, play, pause, shoot, get bandits() { return bandits; }, trainToWorld, trainYawAt, camera, ARCHES, LAP, throwDyn, get riders() { return riders; }, get boss() { return boss; }, get racing() { return racing; },
+    step, render, pl, train, CARS, startRace, MISSIONS, progress, get bags() { return bags; }, setMission(i) { mission = i; }, setStartOnTrain(v) { startOnTrain = v; }, bossDefeated, updatePickups, setTime, setSun, setQuality, play, pause, shoot, get bandits() { return bandits; }, trainToWorld, trainYawAt, camera, ARCHES, LAP, throwDyn, get riders() { return riders; }, get boss() { return boss; }, get racing() { return racing; },
     look(x, z, yaw, pitch, y) { player.pos = [x, y !== undefined ? y : Math.max(heightAt(x, z), -1.1), z]; player.yaw = yaw; player.pitch = pitch; },
     get time() { return time; }, set time(v) { time = v; },
     heightAt,
