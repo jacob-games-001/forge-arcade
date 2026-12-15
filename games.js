@@ -5,6 +5,16 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'the-spire',
+    title: 'The Spire',
+    creator: 'Forge Graphics Team',
+    description: 'Climb a giant stone tower on an island in a mountain crater lake! Stepping stones, wobbly beams, crumbling sandstone, sliding marble, jump pads and lava. 4 floors with checkpoints, and every round builds a brand new tower.',
+    genre: 'Tower obby · Realistic 3D',
+    realistic: true,
+    cover: 'cover.jpg',
+    added: '2026-12-14',
+  },
+  {
     id: 'third-person-tester',
     title: 'Third Person Tester',
     creator: 'Forge Graphics Team',
