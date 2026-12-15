@@ -5,6 +5,16 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'test-engine-ultra',
+    title: 'Test Engine Ultra',
+    creator: 'Forge Graphics Team',
+    description: 'Our most detailed world ever. Real photo-scanned grass, ground, rock and bark textures, up to 10 million grass triangles, 590 oak trees made of 7 million single leaves, flowers, fallen logs, stumps, boulders, smooth meadows and rough rocky ground. Find all 8 light crystals. Pick Ultra on a strong computer!',
+    genre: 'Exploration · Realistic 3D',
+    realistic: true,
+    cover: 'cover.jpg',
+    added: '2026-12-15',
+  },
+  {
     id: 'the-spire',
     title: 'The Spire',
     creator: 'Forge Graphics Team',
