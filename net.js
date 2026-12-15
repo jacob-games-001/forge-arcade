@@ -174,6 +174,111 @@
     };
   }
 
+  // ---- Chat: only with the players in your room, with a safety filter ----
+  // Blocked words are kept scrambled so they don't show up when reading the code
+  const BLOCK = JSON.parse(atob('eyJzIjogWyJmdWNrIiwgImZ1ayIsICJzaGl0IiwgImJpdGNoIiwgImJpYXRjaCIsICJhc2hvbGUiLCAiYmFzdGFyZCIsICJwdXN5IiwgImN1bnQiLCAid2hvcmUiLCAic2x1dCIsICJmYWdvdCIsICJuaWdlciIsICJuaWdhIiwgInJldGFyZCIsICJwb3JuIiwgIm51ZGUiLCAibmFrZWQiLCAia2lseW91cnNlbGYiLCAicmFwaXN0IiwgInBlbmlzIiwgInZhZ2luYSIsICJkaWxkbyIsICJob3JueSIsICJzdGZ1IiwgImRpY2toZWFkIiwgImRpc2NvcmQiLCAic25hcGNoYXQiLCAiaW5zdGFncmFtIiwgIndoYXRzYXBwIiwgInRpa3RvayIsICJ0ZWxlZ3JhbSIsICJmYWNlYm9rIiwgImdtYWlsIiwgImhvdG1haWwiLCAicGFzd29yZCIsICJkdW1iYXMiLCAiamFja2FzIiwgImlkaW90IiwgInN0dXBpZCIsICJzZXh5IiwgInN0b3BpZCJdLCAiZSI6IFsiZGljayIsICJjb2NrIiwgImZhZyIsICJzZXgiLCAia3lzIiwgInRpdHMiLCAidGl0IiwgImN1bSIsICJ3dGYiLCAiZGFtbiIsICJhc3MiLCAiaG9lIiwgImJvYiIsICJib2JzIiwgInJhcGUiLCAic25hcCIsICJpbnN0YSIsICJraWsiLCAicGhvbmUiLCAiZW1haWwiLCAiYWRyZXMiLCAiZHVtYiIsICJsb3NlciIsICJzaHV0dXAiLCAicGlzIiwgInNodCIsICJmY2siLCAic3VjayIsICJzdWNrcyJdfQ=='));
+  const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', '$': 's', '!': 'i', '|': 'i' };
+  const squash = (w) => String(w).toLowerCase().replace(/[0134578@$!|]/g, (c) => LEET[c]).replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+  const isBad = (tok) => { const q = squash(tok); return q && (BLOCK.e.includes(q) || BLOCK.s.some((w) => q.includes(w))); };
+  // Returns the message made safe: bad words, links, numbers and emails become ####
+  function cleanChat(raw) {
+    let t = String(raw || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    let changed = false;
+    const hide = (m) => { changed = true; return '#'.repeat(Math.min(m.length, 6)); };
+    t = t.replace(/\S+@\S+/g, hide)                                                                      // emails
+      .replace(/(https?:\/\/|www\.)\S*/gi, hide)                                                            // links
+      .replace(/\S+\.(com|net|org|gg|io|me|co|uk|tv|app|ly|xyz)\b\S*/gi, hide)                              // web addresses
+      .replace(/\d[\d\s\-().]{3,}\d/g, (m) => (m.replace(/\D/g, '').length >= 4 ? hide(m) : m));            // phone numbers and long numbers
+    t = t.split(' ').map((tok) => (isBad(tok) ? hide(tok) : tok)).join(' ');
+    // words hidden with spaces or dots in between, like "b a d"
+    const joined = squash(t);
+    if (BLOCK.s.some((w) => w.length >= 4 && joined.includes(w))) { t = '####'; changed = true; }
+    return { text: t, changed };
+  }
+  const QUICK = ['👋 Hi!', 'GG!', 'Nice!', 'Follow me!', 'Wait for me!', "Let's go!", 'Help!', 'Good luck!', '😂', '👍'];
+  function makeChat(host, frame, sendFn, getMe, getPeers) {
+    const root = document.createElement('div');
+    root.className = 'chat'; root.hidden = true;
+    root.innerHTML = `<button class="chat-toggle" type="button" aria-label="Chat" title="Chat (press /)">💬<b class="chat-dot" hidden></b></button>
+      <div class="chat-box"><div class="chat-log" aria-live="polite"></div>
+        <div class="chat-tools"><form class="chat-bar"><input maxlength="100" autocomplete="off" placeholder="Say something nice…" aria-label="Chat message"><button type="submit">Send</button></form>
+        <div class="chat-quick"></div>
+        <div class="chat-foot"><span>Only players in your room can see this. Never share your real name, address, school or passwords.</span><button class="chat-off" type="button"></button></div></div></div>`;
+    host.appendChild(root);
+    const log = root.querySelector('.chat-log'), input = root.querySelector('input'), dot = root.querySelector('.chat-dot');
+    const muted = new Set();
+    let off = false, last = 0, lastText = '', open = false;
+    try { off = localStorage.getItem('forge-chat-off') === '1'; } catch (e) { /* not allowed */ }
+    const offBtn = root.querySelector('.chat-off');
+    const markOff = () => { offBtn.textContent = off ? '💬 Chat on' : '🔕 Chat off'; root.classList.toggle('is-off', off); };
+    markOff();
+    function line(html, cls) {
+      const el = document.createElement('div');
+      el.className = 'chat-line ' + (cls || '');
+      el.appendChild(html);
+      log.appendChild(el);
+      while (log.children.length > 60) log.firstChild.remove();
+      log.scrollTop = log.scrollHeight;
+      setTimeout(() => el.classList.add('old'), 12000);
+      if (!open && cls !== 'sys') dot.hidden = false;
+    }
+    function system(text) {
+      const s = document.createElement('span'); s.textContent = text; line(s, 'sys');
+    }
+    function say(from, text) {
+      if (off || muted.has(from.id)) return;
+      const frag = document.createDocumentFragment();
+      const name = document.createElement('button');
+      name.type = 'button'; name.className = 'chat-name'; name.textContent = from.name + ':';
+      name.style.color = from.color || '#ffd23a';
+      const me = getMe();
+      if (me && from.id !== me.id) {
+        name.title = 'Click to mute ' + from.name;
+        name.onclick = () => { muted.add(from.id); [...log.querySelectorAll('.chat-line')].forEach((l) => { if (l.dataset.from === from.id) l.remove(); }); system('🔇 You muted ' + from.name + '. You won\'t see their messages.'); };
+      }
+      const msg = document.createElement('span'); msg.textContent = ' ' + text;
+      frag.append(name, msg);
+      line(frag, me && from.id === me.id ? 'mine' : '');
+      log.lastChild.dataset.from = from.id;
+    }
+    function send(raw) {
+      const me = getMe();
+      if (!me || off) return;
+      const now = Date.now();
+      const { text } = cleanChat(raw);
+      if (!text || /^#+$/.test(text.replace(/\s/g, ''))) { if (text) system('⚠️ That message wasn\'t sent. Please keep chat friendly!'); return; }
+      if (now - last < 1200 || (text === lastText && now - last < 8000)) { system('⏳ Slow down a little!'); return; }
+      last = now; lastText = text;
+      sendFn({ id: me.id, text });
+      say(me, text);
+    }
+    function receive(d) {
+      if (!d || typeof d.text !== 'string') return;
+      const p = getPeers().find((q) => q.id === d.id);
+      if (!p) return;                                    // only people in this room
+      const { text } = cleanChat(d.text);               // clean it again here; never trust the sender
+      if (text && !/^#+$/.test(text.replace(/\s/g, ''))) say(p, text);
+    }
+    function setOpen(v) {
+      open = v; root.classList.toggle('open', v); dot.hidden = true;
+      if (v) { if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => input.focus(), 0); log.scrollTop = log.scrollHeight; }
+      else { input.blur(); frame.focus(); }
+    }
+    root.querySelector('.chat-toggle').onclick = () => setOpen(!open);
+    root.querySelector('.chat-bar').onsubmit = (e) => { e.preventDefault(); if (input.value.trim()) send(input.value); input.value = ''; setOpen(false); };
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') setOpen(false); });
+    const quick = root.querySelector('.chat-quick');
+    for (const q of QUICK) { const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.onclick = () => { send(q); setOpen(false); }; quick.appendChild(b); }
+    offBtn.onclick = () => { off = !off; try { localStorage.setItem('forge-chat-off', off ? '1' : '0'); } catch (e) { /* not allowed */ } markOff(); system(off ? 'Chat is off. You won\'t see or send messages.' : 'Chat is on.'); };
+    addEventListener('keydown', (e) => { if (!root.hidden && !open && e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); setOpen(true); } });
+    addEventListener('message', (ev) => { if (!root.hidden && ev.source === frame.contentWindow && ev.data && ev.data.type === 'forgechat:open') setOpen(true); });
+    return {
+      show(v) { root.hidden = !v; if (!v) setOpen(false); },
+      clear() { log.innerHTML = ''; muted.clear(); },
+      receive, system, send, get open() { return open; },
+    };
+  }
+
   // ---- The lobby (shown over the game area on the play page) ----
   function lobby({ game, frame, panel, startGame, playSolo }) {
     let conn = null, code = null, me = null, peers = [], inGame = false, gamePlayers = [], status = '', statusWhy = '';
@@ -181,6 +286,18 @@
     const hostOf = () => [...peers].sort((a, b) => (a.joined - b.joined) || (a.id < b.id ? -1 : 1))[0];
     const amHost = () => { const h = hostOf(); return h && me && h.id === me.id; };
     const toGame = (msg) => { if (frame.contentWindow) frame.contentWindow.postMessage(msg, '*'); };
+    const chat = makeChat(panel.parentElement, frame, (d) => conn && conn.send('chat', d), () => me, () => peers);
+    let knownIds = null;
+    // say who joined and left
+    function peopleChanged(list) {
+      const ids = list.map((p) => p.id);
+      if (knownIds) {
+        list.filter((p) => !knownIds.includes(p.id) && p.id !== me.id).forEach((p) => chat.system('👋 ' + p.name + ' joined'));
+        knownIds.filter((id) => !ids.includes(id)).forEach((id) => { const p = lastPeers.find((q) => q.id === id); if (p) chat.system(p.name + ' left'); });
+      }
+      knownIds = ids; lastPeers = list;
+    }
+    let lastPeers = [];
 
     function show(html) { panel.hidden = false; panel.innerHTML = html; }
     function choose() {
@@ -216,7 +333,8 @@
       code = c;
       peers = [];
       status = 'connecting';
-      conn = connect(game.id, code, me, onMessage, (list) => { peers = list; checkFull(creating); room(); }, (st, why) => { status = st; statusWhy = why || ''; room(); });
+      chat.clear(); chat.show(true); knownIds = null;
+      conn = connect(game.id, code, me, onMessage, (list) => { peopleChanged(list); peers = list; checkFull(creating); room(); }, (st, why) => { status = st; statusWhy = why || ''; room(); });
       room();
     }
     let fullChecked = false;
@@ -268,6 +386,7 @@
     }
     function onMessage(e, d) {
       if (e === 'state') debug.received++;
+      if (e === 'chat') { chat.receive(d); return; }
       if (e === 'start' && !inGame && d.players.some((p) => p.id === me.id)) begin(d);
       else if (e === 'state' && inGame) toGame({ type: 'forgenet:state', id: d.id, state: d.state });
       else if (e === 'finish' && inGame) toGame({ type: 'forgenet:finish', id: d.id, result: d.result });
@@ -288,11 +407,11 @@
       lastIds.filter((id) => !ids.includes(id) && gamePlayers.some((p) => p.id === id)).forEach((id) => toGame({ type: 'forgenet:leave', id }));
       lastIds = ids;
     }, 1000);
-    function leave() { if (conn) conn.leave(); conn = null; code = null; peers = []; inGame = false; fullChecked = false; }
+    function leave() { if (conn) conn.leave(); conn = null; code = null; peers = []; inGame = false; fullChecked = false; chat.show(false); }
     addEventListener('pagehide', leave);
     choose();
     return { leave };
   }
 
-  window.ForgeNet = { lobby, available, testMode, MAX_PLAYERS, debug };
+  window.ForgeNet = { lobby, available, testMode, MAX_PLAYERS, debug, cleanChat };
 })();

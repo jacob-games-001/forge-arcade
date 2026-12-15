@@ -183,7 +183,7 @@
   fsExit.addEventListener('click', () => setFakeFs(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape') setFakeFs(false); });
   document.getElementById('fs').addEventListener('click', () => {
-    const el = vid.hidden ? frame : vid;
+    const el = vid.hidden ? frame.parentElement : vid;   // the game area, so the chat stays on screen too
     if (document.fullscreenEnabled && el.requestFullscreen) {
       const p = el.requestFullscreen();
       if (p && p.catch) p.catch(() => setFakeFs(true));

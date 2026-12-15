@@ -619,6 +619,13 @@
       this.touch = null;             // on-screen touch controls, if shown
       this._padPrev = new Set();
       addEventListener('keydown', (e) => {
+        // "/" opens the arcade's chat in multiplayer rooms (the arcade page ignores it otherwise)
+        if (e.key === '/' && global.parent !== global && global.__forgeChat) {
+          e.preventDefault(); this.down.clear();
+          if (document.pointerLockElement) document.exitPointerLock();
+          global.parent.postMessage({ type: 'forgechat:open' }, '*');
+          return;
+        }
         if (!this.down.has(e.code)) this.pressed.add(e.code);
         this.down.add(e.code);
         if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -1348,6 +1355,7 @@
       if (e.source !== global.parent || !d || typeof d.type !== 'string' || !d.type.startsWith('forgenet:')) return;
       const mp = Multiplayer;
       if (d.type === 'forgenet:start') {
+        global.__forgeChat = true;   // multiplayer: "/" opens the chat
         mp.active = true; mp.seed = d.seed >>> 0; mp.mode = d.mode || null; mp.startAt = d.startAt;
         mp.random = mulberry32(mp.seed);
         mp.players = new Map(d.players.map((p) => [p.id, { ...p }]));
@@ -1386,7 +1394,7 @@
     });
   }
 
-  const VERSION = '0.6.3';
+  const VERSION = '0.6.4';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
