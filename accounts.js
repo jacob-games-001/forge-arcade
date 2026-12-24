@@ -99,6 +99,70 @@
       if (profile) { for (const [slot, id] of Object.entries(FREE_EQUIPPED)) if (!profile.equipped[slot]) profile.equipped[slot] = id; profile.boosts = profile.boosts || {}; }
     };
     load();
+    const randomHex = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+    function currentWallet(owner) {
+      const latest = JSON.parse(localStorage.getItem(KEY));
+      const user = latest?.users?.[latest.current];
+      if (!owner || user?.profile.id !== owner || profile?.id !== owner) throw Error('Profile changed');
+      store = latest; load();
+      return user.profile;
+    }
+    function persistWallet() {
+      localStorage.setItem(KEY, JSON.stringify(store));
+      emit();
+    }
+    async function updateWallet(owner, action, details) {
+      const p = currentWallet(owner);
+      if (!p.packKey && action !== 'checkout') return {credited: 0};
+      if (!p.packKey) {
+        p.packKey = randomHex(32);
+        persistWallet();
+      }
+      const secret = p.packKey;
+      const r = await fetch('https://forge-download.sbmgp57t9d.workers.dev/forge-bucks', {
+        method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+        headers: {'Content-Type':'application/json'}, body: JSON.stringify({...details, action, secret}),
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!r.ok) throw Error('Wallet unavailable');
+      const result = await r.json();
+      const fresh = currentWallet(owner);
+      if (fresh.packKey !== secret) throw Error('Wallet changed');
+      if (action === 'checkout') {
+        const url = new URL(result.url);
+        if (url.origin !== 'https://buy.stripe.com') throw Error('Checkout unavailable');
+        return url.href;
+      }
+      if (!Number.isSafeInteger(result.balance) || result.balance < 0 || !Array.isArray(result.grants)) throw Error('Bad wallet response');
+      fresh.packBalance = result.balance;
+      fresh.packReceipts ||= [];
+      const seen = new Set(fresh.packReceipts);
+      for (const grant of result.grants) {
+        if (seen.has(grant.receipt)) continue;
+        const it = window.ForgeBucks?.SHOP.find(i=>i.id===grant.item);
+        if (!it) continue;
+        fresh.forgebucks = Math.max(0, fresh.forgebucks - grant.free);
+        if (it.slot === 'boost') fresh.boosts[it.id]=(fresh.boosts[it.id]||0)+(it.uses||1);
+        else {
+          if (!fresh.owned.includes(it.id)) fresh.owned.push(it.id);
+          fresh.equipped[it.slot]=it.id;
+        }
+        fresh.packReceipts.push(grant.receipt);
+        seen.add(grant.receipt);
+      }
+      if (fresh.pendingPackSpend && seen.has(fresh.pendingPackSpend.receipt)) delete fresh.pendingPackSpend;
+      persistWallet();
+      return result;
+    }
+    const withWallet = fn => navigator.locks?.request ? navigator.locks.request('forge-wallet',fn) : fn();
+    window.addEventListener('storage', e=>{
+      if (e.key === KEY && e.newValue) {
+        const latest=JSON.parse(e.newValue);
+        if (latest.current===store.current && latest.users?.[latest.current]?.profile?.packKey) {
+          store=latest;load();emit();
+        }
+      }
+    });
     const mine = () => store.users[store.current];
     const touch = () => { mine().profile.updated_at = new Date().toISOString(); save(); load(); emit(); };
     // Code format: "FA1-" + base64(JSON) + "-" + checksum
@@ -148,7 +212,40 @@
       async refresh() { load(); emit(); return profile; },
       async deleteAccount() { delete store.users[store.current]; store.current = null; save(); load(); emit(); },
       async earn() { return 0; },
+      checkoutPack(units,owner) {
+        return withWallet(()=>updateWallet(owner,'checkout',{units,adult:true}));
+      },
+      syncPacks(session) {
+        const owner=profile?.id;
+        return withWallet(()=>updateWallet(owner,'balance',{session}));
+      },
       async buy(item) {
+        const owner=profile?.id;
+        return withWallet(async()=>{
+          const buyer=currentWallet(owner);
+          const product=window.ForgeBucks.SHOP.find(i=>i.id===item);
+          if(!product||product.price<=0||(product.slot!=='boost'&&buyer.owned.includes(item)))return false;
+          if(buyer.packKey && (buyer.packBalance>0||buyer.pendingPackSpend)){
+            if(buyer.pendingPackSpend && buyer.pendingPackSpend.item!==item){
+              await updateWallet(owner,'balance',{});
+              if(profile.pendingPackSpend)throw Error('Retry previous purchase');
+              return false;
+            }
+            if(!buyer.pendingPackSpend){
+              if(buyer.packBalance+buyer.forgebucks<product.price)return false;
+              buyer.pendingPackSpend={item,receipt:randomHex(16),units:Math.min(product.price,buyer.packBalance)};
+              persistWallet();
+            }
+            const pending=buyer.pendingPackSpend;
+            const result=await updateWallet(owner,'spend',pending);
+            if(result.grants.some(g=>g.receipt===pending.receipt))return true;
+            delete profile.pendingPackSpend; persistWallet();
+            return false;
+          }
+          return this.buyLocal(item);
+        });
+      },
+      async buyLocal(item) {
         const p = mine().profile, it = (window.ForgeBucks ? window.ForgeBucks.SHOP : []).find((i) => i.id === item);
         if (!it || p.forgebucks < it.price) return false;
         if (it.slot === 'boost') {   // boosts: buy more uses any time
@@ -236,7 +333,7 @@
         if (!USERNAME.test(to)) throw new Error("Type your friend's username exactly.");
         if (to.toLowerCase() === p.username.toLowerCase()) throw new Error("You can't send a gift to yourself.");
         if (!(amount >= 1 && amount <= GIFT_MAX)) throw new Error(`Gifts can be 1 to ${GIFT_MAX.toLocaleString()} ForgeBucks.`);
-        if (amount > p.forgebucks) throw new Error("You don't have that many ForgeBucks.");
+        if (amount > p.forgebucks) throw new Error('You can gift up to '+p.forgebucks+' ForgeBucks. Purchased credits stay on your profile.');
         const code = await makeGiftCode(to, amount);
         p.forgebucks -= amount;
         p.sentGifts = [{ to, amount, code, at: new Date().toISOString() }, ...(p.sentGifts || [])].slice(0, 20);
@@ -266,6 +363,7 @@
         const k = key(data.profile.username);
         const here = store.users[k];
         if (here && here.profile.id !== data.profile.id) throw new Error(`A different account called ${data.profile.username} is already on this device.`);
+        if(here?.profile.packKey && !data.profile.packKey)throw new Error('This code predates your paid wallet. Use a new account code.');
         store.users[k] = { salt: data.salt, hash: data.hash, profile: data.profile };
         store.current = k;
         save(); load(); emit();

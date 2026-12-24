@@ -30,8 +30,10 @@
 
   <section class="packs" aria-labelledby="packs-h">
     <h2 id="packs-h">Get more ForgeBucks</h2>
-    <p>Buying ForgeBucks uses real money, so you must be 18 or older, or have a parent or guardian do it with you. ForgeBucks packs are coming soon.</p>
+    <p>One-time purchases in USD. You must be 18 or older to pay. Younger players need a parent or guardian to complete checkout.</p>
+    <div id="pack-status" role="status" aria-live="polite" hidden></div>
     <div class="items" id="packs"></div>
+    <p class="pack-info">Stripe handles payment. Return to this browser to see your balance. Purchased ForgeBucks are for this profile only and cannot be gifted or exchanged for cash.</p>
   </section>
 
   <dialog id="agecheck" aria-labelledby="age-title">
@@ -44,8 +46,7 @@
 
   <div id="shelves"></div>
 
-  <p class="fine">Buying ForgeBucks with real money requires being 18 or older, or a parent or guardian giving permission and completing the purchase. They can't be swapped for money or anything outside Forge Arcade.
-  They're saved in this browser, so they won't follow you to another computer, and clearing your browser data resets them.</p>
+  <p class="fine">Keep your profile safe. After your first purchase, save a new private account code under <a href="account.html">Account → Use on another device</a>. Clearing browser data without a current code can permanently lose access to your wallet.</p>
 </main>
 <footer><div class="wrap">
   <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
@@ -66,14 +67,48 @@
     ['pixel-highway-paint', 'Pixel Highway paint', 'Repaint your race car in Pixel Highway.'],
   ];
   $('wallet-coin').innerHTML = FB.COIN;
-  // Real-money packs: shown but switched off until payments are set up by the account owner (an adult)
+  const account = window.ForgeAccount;
   const PACKS = [
     { fb: 80, price: '$0.99' },
     { fb: 400, price: '$4.99' },
     { fb: 850, price: '$9.99', tag: 'Best value' },
   ];
-  $('packs').innerHTML = PACKS.map((p, i) => `<div class="item pack"><div class="art">${FB.COIN}</div><h3>${p.fb} ForgeBucks</h3>` +
-    `<div class="price">${p.price}${p.tag ? ` · ${p.tag}` : ''}</div><button class="btn" type="button" data-pack="${i}">Buy</button></div>`).join('');
+  $('packs').innerHTML = PACKS.map((p,i)=>`<div class="item pack ${p.tag?'featured':''}">
+    <div class="art" aria-hidden="true">${FB.COIN.repeat(1+i*2)}</div>
+    <h3>${p.fb} ForgeBucks</h3>
+    <button class="btn" type="button" data-pack="${i}">Buy for ${p.price}</button>
+    ${p.tag?'<strong class="pack-tag">Best value</strong>':''}</div>`).join('');
+  const notice=(text,success=false)=>{
+    const box=$('pack-status'); box.hidden=false;box.textContent=text;box.classList.toggle('success',success);
+  };
+  const session=new URLSearchParams(location.hash.slice(1)).get('purchase');
+  async function sync(){
+    if(!account?.profile || !account.syncPacks)return;
+    const owner=account.profile.id;
+    if(session){
+      notice('Checking your payment with Stripe…');
+      $('packs').inert=true;
+    }
+    for(let i=0;i<(session?20:1);i++){
+      if(account.profile?.id!==owner)return;
+      try{
+        const result=await account.syncPacks(session);
+        if(!session)return;
+        if(result.credited){
+          history.replaceState(null,'',location.pathname);
+          notice('Payment confirmed for '+result.credited+' ForgeBucks. Your balance is '+FB.balance.toLocaleString()+'. Save a new account code before changing devices.',true);
+          $('packs').inert=false;
+          return;
+        }
+      }catch{
+        if(!session){notice('Wallet offline. Showing the last saved balance. Refresh to reconnect.');return;}
+      }
+      await new Promise(r=>setTimeout(r,3000));
+    }
+    notice('Payment is still unconfirmed for this profile. Keep your receipt and refresh in this browser. Please do not pay again.');
+  }
+  sync();
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
   // ---- Age check: 18+ to buy, or a parent/guardian does it with you. Nothing is saved. ----
   const dlg = $('agecheck'), title = $('age-title'), body = $('age-body'), actions = $('age-actions');
@@ -91,7 +126,7 @@
     actions.append(b);
     return b;
   };
-  let pack = null;
+  let pack = null, owner = null;
   function step(name) {
     actions.textContent = '';
     body.textContent = '';
@@ -109,7 +144,8 @@
       p(guardian ? 'Please enter YOUR date of birth (the adult), and confirm you give permission.' : 'Please enter your date of birth.');
       const label = document.createElement('label');
       label.className = 'age-field';
-      label.innerHTML = '<span>Date of birth</span><input type="date" id="dob" required max="${new Date().toISOString().slice(0, 10)}">';
+      label.innerHTML = '<span>Date of birth</span><input type="date" id="dob" required>';
+      label.querySelector('input').max = new Date().toISOString().slice(0,10);
       body.append(label);
       let ok = null;
       if (guardian) {
@@ -141,9 +177,21 @@
       button('Close', '', () => dlg.close());
     }
     if (name === 'pay') {
-      title.textContent = 'Payments are coming soon';
-      p(`Thanks! Buying ForgeBucks isn't switched on yet, so nothing was charged. When it is, this step will take you to a secure payment page to pay ${pack.price}.`);
-      button('OK', '', () => dlg.close());
+      title.textContent = 'Confirm your purchase';
+      p(pack.fb+' ForgeBucks for '+account.profile.username+' · '+pack.price+' USD once.');
+      p('Purchased credits stay on this profile. Save a new account code after purchase to protect your wallet.');
+      const cancel=button('Cancel','ghost',()=>dlg.close());
+      const pay=button('Continue to Stripe · '+pack.price,'',async()=>{
+        if(account.profile?.id!==owner)return dlg.close();
+        pay.disabled=cancel.disabled=true;
+        pay.textContent='Opening Stripe…';
+        try{
+          const url=await account.checkoutPack(pack.fb,owner);
+          if(dlg.open && account.profile?.id===owner)location.assign(url);
+        }catch{
+          dlg.close();notice('Checkout did not open. Check your connection and allow browser storage. No payment was taken.');
+        }
+      });
     }
     const first = dlg.querySelector('input, .btn');
     if (first) first.focus();
@@ -151,6 +199,12 @@
   $('packs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pack]');
     if (!b) return;
+    if(location.origin!=='https://jacob-games-001.github.io' && !['127.0.0.1','localhost'].includes(location.hostname)){
+      notice('Pack purchases are available in the Forge Arcade web shop. Use your account code to bring your profile there. ');
+      const link=document.createElement('a');link.href='https://jacob-games-001.github.io/forge-arcade/shop.html';link.textContent='Open web shop';$('pack-status').append(link);return;
+    }
+    if(!account?.profile||account.mode!=='device'||!account.checkoutPack){notice('Sign in to your Forge profile and refresh the shop before buying.');return;}
+    owner=account.profile.id;
     pack = PACKS[+b.dataset.pack];
     step('start');
     dlg.showModal();
@@ -178,7 +232,7 @@
         btn.className = 'btn' + (owned ? ' ghost' : '');
         if (on) { btn.textContent = 'Equipped ✓'; btn.disabled = true; }
         else if (owned) { btn.textContent = 'Equip'; btn.onclick = async () => { btn.disabled = true; await FB.equip(item.id); draw(); }; }
-        else if (FB.balance >= item.price) { btn.textContent = 'Buy'; btn.onclick = async () => { btn.disabled = true; if (await FB.buy(item.id)) FB.toast(`Bought ${item.name}!`); draw(); }; }
+        else if (FB.balance >= item.price) { btn.textContent = 'Buy'; btn.onclick = async () => { btn.disabled = true; if (await FB.buy(item.id)) FB.toast(`Bought ${item.name}!`); else FB.toast('Check your balance or reconnect and retry the same item.'); draw(); }; }
         else { btn.textContent = `Need ${item.price - FB.balance} more`; btn.disabled = true; }
         card.append(btn);
         grid.append(card);

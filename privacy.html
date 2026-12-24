@@ -43,6 +43,7 @@
   <p>Right now, accounts are saved <b>only on the device you make them on</b>. If you move your account to another device with an account code, it's copied there.</p>
   <p>Later, accounts may move online so they work on every device. Then they'll be stored by our database provider, Supabase, which keeps them on our behalf, and we'll update this page.</p>
   <p>When you choose to buy The Island, we send Stripe a reference derived from your Forge profile ID so the seller can issue a matching activation code. Stripe collects your payment details and checkout email. The seller uses your purchase information and email to verify payment and deliver your game. Never send your Forge password or account code to the seller.</p>
+  <p>For ForgeBucks, Stripe receives a wallet reference and collects the buyer’s payment information and checkout email. The adult checkout age check runs in your browser. Cloudflare stores a wallet reference, payment references, credits and item purchases so we can verify and apply your balance. Your device and account transfer code contain the private wallet key. Never share that code.</p>
   <h2>Multiplayer, gifts and live counts</h2>
   <ul>
     <li><b>Multiplayer (Beta)</b> sends your moves, score, <b>username</b> and avatar colours to the other players in your room, through a free public server (HiveMQ). Everything is scrambled with your room code, so only people with the code can read it. There is no chat.</li>

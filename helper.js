@@ -287,7 +287,7 @@
     { k: 'forgebucks forgebuck bucks currency money reward rewards robux earn earning', p: ['forge bucks', 'give forgebucks', 'earn forgebucks', 'get forgebucks', 'reward the player'],
       a: "Spend ForgeBucks in the shop on avatars, themes and car paint. You can claim your purchase bonus on The Island’s game page. Playing games does not add ForgeBucks to your balance." },
     { k: 'age kid kids child children minor minors permission guardian parent', p: ['buy forgebucks', 'buying forgebucks', 'how old to buy', 'can kids buy', 'under 18', 'real money'],
-      a: "Buying ForgeBucks with real money needs someone 18 or older. If you're under 18, a parent or guardian has to do it with you: they confirm their own age and give permission. Real-money purchases are coming soon." },
+      a: "Buying ForgeBucks with real money needs someone 18 or older. If you're under 18, a parent or guardian has to do it with you: they confirm their own age and give permission. Choose a pack in the Shop and complete the one-time payment on Stripe." },
     { k: 'shop spend spending buy buying avatar avatars theme themes paint', p: ['forgebucks shop', 'spend my forgebucks', 'what can i buy'],
       a: "Open the Shop at the top of any Forge Arcade page. You can buy pixel avatars, arcade colour themes and car paint for Pixel Highway. Things you buy are equipped straight away, and you can switch between things you own any time." },
 

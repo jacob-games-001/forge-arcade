@@ -450,3 +450,17 @@ body.fake-fs .fs-exit { display: grid; place-items: center; position: absolute; 
 .chat.is-off .chat-bar, .chat.is-off .chat-quick { display: none; }
 .player .frame:fullscreen { max-width: none; max-height: none; aspect-ratio: auto; width: 100vw; height: 100vh; background: #000; }
 .chat-foot span { flex: 1; } .chat-off { flex-shrink: 0; }
+
+#packs{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+#packs .pack{position:relative;background:linear-gradient(155deg,#30224c,var(--panel) 75%);padding:24px 16px 18px;overflow:hidden}
+#packs .featured{border-color:var(--gold);background:linear-gradient(155deg,#493126,var(--panel) 80%)}
+#packs .art{display:flex;align-items:center;justify-content:center;height:92px;background:radial-gradient(ellipse closest-side,#ffaf3226,transparent)}
+#packs .art svg{width:54px;flex-shrink:0;filter:drop-shadow(0 4px 0 #241427)}
+#packs .art svg+svg{margin-left:-29px}
+#packs .art svg:nth-child(even){margin-top:-20px}
+#packs .btn{min-height:44px;width:100%;margin-top:10px}
+.pack-tag{position:absolute;top:0;right:0;padding:4px 12px;background:var(--gold);color:#281509;font-size:12px;border-radius:0 0 0 12px}
+.pack-info{font-size:14px;color:var(--soft);margin:14px 0}
+#pack-status{border:1px solid #ffb05e59;background:#ffb05e15;padding:14px 18px;border-radius:12px;margin:14px 0}
+#pack-status.success{background:#75ffb410;border-color:#75ffb45e;color:#aaffd3}
+@media(max-width:670px){#packs{grid-template-columns:1fr}#packs .pack{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:6px}#packs .art{grid-row:span 2}#packs .btn{margin:0}#packs .featured{padding-top:28px}}

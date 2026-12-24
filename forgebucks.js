@@ -1,4 +1,4 @@
-// ForgeBucks: Forge Arcade's free play currency.
+// ForgeBucks: Forge Arcade's in-game currency.
 // Gameplay does not credit the wallet.
 (() => {
   'use strict';
@@ -76,7 +76,7 @@
 
   const ForgeBucks = {
     SHOP, COIN, online,
-    get balance() { return online ? (prof() ? prof().forgebucks : 0) : wallet.balance; },
+    get balance() { return online ? (prof() ? prof().forgebucks + (prof().packBalance || 0) : 0) : wallet.balance; },
     get wallet() { return wallet; },
     owns: (id) => { const it = byId(id); if (it && it.price === 0 && it.slot !== 'boost') return true; return online ? !!prof() && prof().owned.includes(id) : wallet.owned.includes(id); },
     boosts: (id) => ((online && prof() && prof().boosts) || {})[id] || 0,
@@ -118,6 +118,9 @@
     },
   };
   window.ForgeBucks = ForgeBucks;
+  if (online && ACC.syncPacks && prof()?.packKey && !location.pathname.endsWith('/shop.html')) {
+    ACC.syncPacks().catch(()=>{ /* Keep the last known balance when offline. */ });
+  }
 
   // ---- Page: theme colour + balance in the header ----
   const equippedNow = () => (online ? (prof() ? prof().equipped : {}) : wallet.equipped);
