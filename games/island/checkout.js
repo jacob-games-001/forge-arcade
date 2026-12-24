@@ -5,7 +5,7 @@
   if (!account || !el('buy')) return;
   const button = el('buy'), consent = el('consent'), feedback = el('feedback');
   const platform = el('platform');
-  if (/Windows/i.test(navigator.userAgent)) platform.value = 'win';
+  if (new URLSearchParams(location.search).get('edition') === 'windows' || /Windows/i.test(navigator.userAgent)) platform.value = 'win';
   platform.addEventListener('change', refresh);
   let buyer = null;
   el('claim').addEventListener('click', async () => {
