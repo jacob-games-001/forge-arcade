@@ -959,6 +959,13 @@
         gl.uniform2f(u.uTileAngle,Math.cos(a),Math.sin(a));
         const legacy=e.textureFit==='Stretch';
         const axes=legacy?[1,1,1]:e.scale.map(Math.abs);
+        // Cancel uniform resizing. The middle dimension keeps a 3:1:1 beam
+        // tiled along its length and a 10:10:1 wall at one tile per broad face.
+        if(e.textureFit==='Tile'){
+          const [x,y,z]=axes;
+          const middle=Math.max(Math.min(x,y),Math.min(y,z),Math.min(z,x))||1;
+          for(let i=0;i<3;i++)axes[i]/=middle;
+        }
         // Road markings run down the center of one lane across its width.
         if(!legacy&&(e.texture===24||e.texture===25)){
           const width=axes[Math.abs(Math.sin(a))>.5?2:0]||1;
@@ -2092,7 +2099,7 @@
     }
   };
 
-  const VERSION = '0.8.1';
+  const VERSION = '0.8.2';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

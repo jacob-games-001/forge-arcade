@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.8.1)
+# Forge Engine API reference (v0.8.2)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -338,7 +338,7 @@ async function loadCar(scene) {
 
 ## 4K texture library
 
-Select a part in Modeler and click **Browse 75 textures**. Search by name or category. Choosing a texture sets the base tint to white. Use the color picker to tint the surface, Repeat to adjust pattern size, or Clear to restore the original color. Keep proportions compensates for uneven scaling and centers lane markings. Stretch to fit restores the original mapping. Use the arrow button to turn a pattern in 90-degree steps. Projects save the ID, tint, mapping, angle and repeat value. In code use textureFit ("Tile" or "Stretch") and textureAngle (0, 90, 180 or 270 degrees). OBJ files contain geometry only.
+Select a part in Modeler and click **Browse 75 textures**. Search by name or category. Choosing a texture sets the base tint to white. Use the color picker to tint the surface, Repeat to adjust pattern size, or Clear to restore the original color. Scale with object keeps the same pattern when resizing uniformly. When stretching one axis, Forge keeps the pattern proportional by repeating along the long dimension. Tile per unit repeats the pattern at a fixed physical size as you enlarge the mesh. Lane markings stay centered across the road width in both modes. Stretch to fit restores the original mapping. Use the arrow button to turn a pattern in 90-degree steps. Projects save the ID, tint, mapping, angle and repeat value. In code use textureFit ("Tile" for Scale with object, "World" for Tile per unit or "Stretch") and textureAngle (0, 90, 180 or 270 degrees). OBJ files contain geometry only.
 
 ```js
 const finish = Forge.Textures.catalog.find(t => t.name === 'Silver Twill');

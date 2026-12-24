@@ -189,7 +189,7 @@ function validate(p){
  for(const o of p.objects){
   if(o.texture!=null&&(!Number.isInteger(o.texture)||o.texture<0||o.texture>75)||
      o.textureScale!=null&&(!Number.isFinite(o.textureScale)||o.textureScale<.05||o.textureScale>64)||
-     o.textureFit!=null&&!['Stretch','Tile'].includes(o.textureFit)||
+     o.textureFit!=null&&!['Stretch','Tile','World'].includes(o.textureFit)||
      o.textureAngle!=null&&![0,90,180,270].includes(o.textureAngle)||
      o.originalColor!=null&&(!vector(o.originalColor)||o.originalColor.some(x=>x<0||x>1)))throw Error('Invalid texture settings.');
   Model.validate(o.geometry);total+=o.geometry.points.length;
