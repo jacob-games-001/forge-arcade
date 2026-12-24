@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.7.1)
+# Forge Engine API reference (v0.8.0)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -333,7 +333,7 @@ async function loadCar(scene) {
 - `Mesh.cylinder(segments = 32)` runs along Y. `Mesh.torus(radius = .38, tube = .12)` lies in XY.
 - `Model.geometry(mesh)` and `Model.parseOBJ(text)` return local XYZ points and flat triangle indices in `{points, faces}`. `Model.mesh(g)` builds a renderable mesh with area-weighted normals. Dispose replaced meshes with `renderer.disposeMesh(mesh)`.
 - `Model.subdivide(g)` splits each triangle into four. `Model.extrude(g, offset, distance)` moves one triangle along its normal and adds side walls. Offset is the first index in faces, a multiple of three. Both return geometry and share unchanged point arrays with the input.
-- Set entity roughness, metalness and clearcoat from 0 to 1 for studio reflections. Omitting roughness preserves legacy shading. Reflections use procedural lighting and do not show nearby objects.
+- Set entity roughness, metalness and clearcoat from 0 to 1 for studio reflections. Omitting roughness preserves legacy shading. Object materials use procedural reflections. The optional mirror floor reflects scene geometry.
 - Transform keys use frames 0 through 120 at 24 fps. Rotation is in radians in files and degrees in the editor. Keys are sorted and linearly interpolated. Once a part has a key, editing a transform at a new frame creates another key.
 
 ## 4K texture library
@@ -373,3 +373,16 @@ Select a part, then use the toolbar or press G, R or S. These tools switch to Ob
 - **Scale (S)** stretches along local axes. Drag a colored square outward to stretch, or drag the gold center upward to enlarge all three dimensions proportionally.
 - **Snap** rounds movement to 0.1-unit increments, rotation to 15 degrees and scale factors to 10% steps.
 - **Ground** puts the lowest point on the floor. **Center** places the pivot at the origin. Reset rotation sets all angles to zero, and Reset scale returns all scale values to one.
+
+### Studio lighting in 0.8
+
+Click **Lighting** to hide the grid and transform handles and preview the scene. Set the environment, direction and height of the key light, brightness, ambient fill and rim light. Control shadow darkness and softness, then enable the floor and adjust its reflection. Click **Done** to return to editing. Lighting saves in .forge files and appears in PNG captures. OBJ exports only the geometry.
+
+In game code, set the light direction, color and ambient as usual, then opt into the extra rendering passes.
+
+```js
+scene.light.direction = [-0.83, -1, 0.46];
+scene.studio = { shadow: 0.8, softness: 1.45, rim: 0.38, floor: true, reflection: 0.42 };
+```
+
+Shadow and reflection strength range from 0 to 1. Modeler supports softness from 0 to 3 and rim from 0 to 2. Opaque geometry casts directional shadows using a filtered 2048 px depth map. The horizontal floor follows the lowest opaque point and mirrors opaque objects above it. Object materials still use the procedural environment. Set scene.studio to null to disable these passes.

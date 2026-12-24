@@ -80,3 +80,6 @@ label{display:block;margin-top:10px;font-size:12px;color:#cad0dc}label output,#f
 #resetTools{margin-top:10px;display:grid;grid-template-columns:1fr 1fr}
 #resetTools button{font-size:12px;padding:6px 2px}
 #hint{max-width:calc(100% - 20px)}
+#lighting h2{margin:0}#lighting label{margin-top:14px}
+#lighting p{color:var(--muted);font-size:12px}
+#lighting select{margin-top:6px}#lighting output{font-size:12px}

@@ -24,7 +24,7 @@
 <div class="toolbar"><button id="custom">✎ Draw shape</button><select id="shape" aria-label="Primitive"><option>Cube</option><option>Sphere</option><option>Cylinder</option><option>Torus</option><option>Plane</option></select><button id="add">＋ Add</button>
 <select id="mode" aria-label="Edit mode"><option>Object</option><option>Vertex</option><option>Face</option></select>
 <button id="focus" title="Frame selection (F)">Focus</button><button id="all">Fit all</button>
-<button id="wire">Wire</button><button id="grid" aria-pressed="true">Grid</button>
+<button id="lights" aria-pressed="false">☀ Lighting</button><button id="wire">Wire</button><button id="grid" aria-pressed="true">Grid</button>
 </div>
 <div id="transformBar" class="row" role="group" aria-label="Object transform">
 <button id="positionTool" title="Move (G)">✥ Move</button>
@@ -40,7 +40,7 @@
 <div class="track"><input type="range" id="timeline" min="0" max="120" step="1" value="0" aria-label="Frame"><div id="marks"></div></div></footer>
 </article>
 <aside id="right">
-<h2>Inspector</h2>
+<section id="inspector"><h2>Inspector</h2>
 <div id="props">
 <input id="label" aria-label="Object name" maxlength="60">
 <h3>Transform</h3><div id="trs"></div>
@@ -59,7 +59,17 @@
 <div id="vertex" hidden></div>
 <div id="face" hidden><label>Depth <input type="number" id="depth" step=".05" value=".15"></label><button id="extrude">Extrude face</button></div>
 </div>
-<h3>Lighting</h3><select id="light"><option>Studio</option><option>Sunset</option><option>Midnight</option></select>
+</section>
+<section id="lighting" hidden>
+<div class="row"><h2>Lighting</h2><div class="spacer"></div><button id="returnProps">Done</button></div>
+<label>Environment<select id="light"><option>Studio</option><option>Sunset</option><option>Midnight</option></select></label>
+<div id="illumination"></div>
+<h3>Studio floor</h3>
+<label><input id="floorOn" type="checkbox"> Show floor</label>
+<div id="floorOptions"></div>
+<p>The floor follows the lowest visible point. Orbit above it to see reflections.</p>
+<button id="resetLights">Reset lighting</button>
+</section>
 <p id="status" role="status"></p>
 <details><summary>Controls &amp; files</summary><p>Click a mesh or select a part in Scene. G moves, R rotates and S scales. Escape cancels a drag. Snap uses 0.1 units, 15 degrees or 10% increments. Ground places the bottom of the part on the grid. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
 </aside>

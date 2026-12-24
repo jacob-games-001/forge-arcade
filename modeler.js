@@ -170,9 +170,20 @@ function starter(type){
  return p;
 }
 
+const lightingDefaults={azimuth:119,elevation:48,power:1.1,fill:.88,rim:.38,shadow:.8,softness:1.45,reflection:.42,floor:true};
+const channels=[
+ ['azimuth','Direction',0,360,1],['elevation','Height',5,89,1],
+ ['power','Key light',0,3,.05],['fill','Ambient fill',0,2,.01],['rim','Rim light',0,2,.01],
+ ['shadow','Shadow strength',0,1,.01],['softness','Shadow softness',0,3,.05],
+ ['reflection','Floor reflection',0,1,.01]
+];
 const skies={Studio:[[.036,.047,.071],[.42,.46,.56],[1.18,1.12,1.04]],Sunset:[[.13,.066,.08],[.53,.32,.37],[1.42,.75,.4]],Midnight:[[.007,.012,.035],[.15,.23,.4],[.33,.65,1.44]]};
 function validate(p){
  if(!p||p.format!=='forge-model-1'||!Array.isArray(p.objects)||p.objects.length>500||!Object.hasOwn(skies,p.light)||typeof p.name!=='string')throw Error('Choose a Forge model project or OBJ.');
+ if(p.lighting!==undefined){
+  const l=p.lighting;
+  if(!l||typeof l.floor!=='boolean'||channels.some(([k,,min,max])=>!Number.isFinite(l[k])||l[k]<min||l[k]>max))throw Error('Invalid lighting settings.');
+ }
  const vector=v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6);
  let total=0;
  for(const o of p.objects){
@@ -252,7 +263,11 @@ function draw(){
  if(overlay.width!==Math.round(w*ratio)||overlay.height!==Math.round(h*ratio)){overlay.width=Math.round(w*ratio);overlay.height=Math.round(h*ratio)}
  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
  const [fog,amb,sun]=skies[doc.light];
- scene.fogColor=fog;scene.fogDensity=0;scene.ambient=amb;scene.light.direction=[-.83,-1,.46];scene.light.color=sun;
+ const fx=doc.lighting||lightingDefaults,az=fx.azimuth*rad,alt=fx.elevation*rad;
+ scene.studio=fx;
+ scene.fogColor=fog;scene.fogDensity=0;scene.ambient=V.scale(amb,fx.fill);
+ scene.light.direction=[-Math.sin(az)*Math.cos(alt),-Math.sin(alt),-Math.cos(az)*Math.cos(alt)];
+ scene.light.color=V.scale(sun,fx.power);
  cam.yaw=-yaw;cam.pitch=-pitch;cam.fov=.79;cam.near=Math.max(.001,radius/1500);cam.far=Math.max(500,radius*120);
  cam.position=V.sub(target,V.scale(cam.forward(),radius));cam.ortho=ortho?radius*.41:0;
  const vp=M.multiply(ortho?M.orthographic(-cam.ortho*w/h,cam.ortho*w/h,-cam.ortho,cam.ortho,cam.near,cam.far):M.perspective(cam.fov,w/h,cam.near,cam.far),cam.viewMatrix());
@@ -265,7 +280,7 @@ function draw(){
  });
  renderer.textureFocus=active()?.texture||0;
  renderer.render(scene);textureStatus();
- if(grid){
+ if(grid&&$('lighting').hidden){
   const step=10**Math.floor(Math.log10(radius/3)),cx=Math.round(target[0]/step),cz=Math.round(target[2]/step);
   for(let i=-16;i<=16;i++)for(let j=-16;j<16;j++){
    const x=(cx+i)*step,z=(cz+j)*step,u=(cx+j)*step,v=(cz+i)*step;
@@ -276,6 +291,9 @@ function draw(){
  $('timeline').value=frame;$('frame').textContent=frame+' / 120 · 24 fps';
  handles=[];projected=[];
  const o=active();$('info').textContent=(ortho?'Orthographic':'Perspective')+(o?'  /  '+o.name:'');
+ if(!$('lighting').hidden){
+  $('hint').textContent='Lighting preview · Drag to orbit · Wheel to zoom';return;
+ }
  if(!o||!o.visible||playing)return;
  const m=objects[index].worldMatrix(),g=o.geometry,mode=$('mode').value;
  projected=g.points.map(p=>project(point(m,p)));
@@ -338,6 +356,7 @@ const transformHints={
 };
 function chooseTool(kind){
  if(drag)return;
+ if(!$('lighting').hidden)showLights(false);
  pause();tool=kind;$('mode').value='Object';select(index);
 }
 for(const kind of props){
@@ -513,9 +532,10 @@ function updateTexture(o){
 function update(){
  const o=active(),mode=$('mode').value;
  for(const kind of props)$(kind+'Tool').setAttribute('aria-pressed',mode==='Object'&&kind===tool);
- $('hint').textContent=!o?'Drag to orbit · Shift-drag to pan · Wheel to zoom':mode==='Object'?transformHints[tool]:
+ $('hint').textContent=!$('lighting').hidden?'Lighting preview · Drag to orbit · Wheel to zoom':!o?'Drag to orbit · Shift-drag to pan · Wheel to zoom':mode==='Object'?transformHints[tool]:
   mode==='Vertex'?'Select a point and drag its axis handle':'Select a triangle to extrude it';
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
+ syncLights();
  $('name').value=doc.name;$('light').value=doc.light;$('num').textContent=doc.objects.length;
  const scroll=$('tree').scrollTop;
  $('tree').replaceChildren(...doc.objects.map((item,i)=>{
@@ -548,7 +568,35 @@ $('preset').onchange=()=>{
 };
 $('label').onchange=()=>change(()=>active().name=$('label').value.trim()||'Part');
 $('name').onchange=()=>change(()=>doc.name=$('name').value.trim()||'Untitled');
+function showLights(on){
+ $('lighting').hidden=!on;$('inspector').hidden=on;
+ $('lights').setAttribute('aria-pressed',on);$('right').scrollTop=0;
+ $('grid').disabled=on;$('wire').disabled=on;update();draw();
+}
+$('lights').onclick=()=>showLights($('lighting').hidden);
+$('returnProps').onclick=()=>showLights(false);
 $('light').onchange=()=>change(()=>doc.light=$('light').value);
+$('floorOn').onchange=()=>change(()=>{(doc.lighting??={...lightingDefaults}).floor=$('floorOn').checked});
+$('resetLights').onclick=()=>change(()=>{delete doc.lighting;doc.light='Studio'});
+function syncLights(){
+ const fx=doc.lighting||lightingDefaults;
+ $('floorOn').checked=fx.floor;$('floorOptions').hidden=!fx.floor;
+ for(const [k,,,max] of channels){
+  const input=$('fx-'+k);input.value=fx[k];
+  input.previousSibling.value=k==='softness'?fx[k].toFixed(2)+'×':max>3?fx[k]+'°':Math.round(fx[k]*100)+'%';
+ }
+}
+for(const [k,title,min,max,step] of channels){
+ const label=el('label',title),input=el('input'),out=el('output');
+ input.type='range';input.id='fx-'+k;input.min=min;input.max=max;input.step=step;
+ label.append(out,input);$(k==='reflection'?'floorOptions':'illumination').append(label);
+ let old;
+ input.oninput=()=>{
+  old??=snapshot();(doc.lighting??={...lightingDefaults})[k]=input.valueAsNumber;
+  syncLights();draw();
+ };
+ input.onchange=()=>{if(old){record(old);old=null;update()}};
+}
 $('undo').onclick=()=>history(past,future);$('redo').onclick=()=>history(future,past);
 function insert(o){index=doc.objects.push(o)-1;face=vertex=-1;$('mode').value='Object'}
 $('add').onclick=()=>change(()=>{
@@ -570,7 +618,7 @@ $('smooth').onclick=()=>change(()=>{
  });
  active().geometry={points,faces:g.faces.map(i=>map[i])};face=vertex=-1;
 });
-$('mode').onchange=()=>select(index);
+$('mode').onchange=()=>{if(!$('lighting').hidden)showLights(false);select(index)};
 $('focus').onclick=()=>focus();$('all').onclick=()=>focus(true);
 for(const [id,a,b] of [['front',pi,0],['side',pi/2,0],['top',0,pi/2-.001]]){
  $(id).onclick=()=>{yaw=a;pitch=b;draw()};

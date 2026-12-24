@@ -493,9 +493,47 @@
   uniform float uChecker;     // checker tile size in world units, 0 = off
   uniform float uOpacity;
   uniform vec3 uSurface; // roughness (negative for classic shading), metalness, clearcoat
+  uniform highp sampler2D uDepth;
+  uniform mat4 uSunVP;
+  uniform float uShadow, uSpread, uFloor, uReflection, uRim;
+  uniform vec3 uFloorCenter;
+  float visibility(vec3 n){
+    if(uShadow<=0.)return 1.;
+    vec3 q=(uSunVP*vec4(vWorld,1.)).xyz*.5+.5;
+    vec3 dx=dFdx(q),dy=dFdy(q);
+    if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 1.;
+    float bias=.00024+.00075*(1.-clamp(dot(n,-uLightDir),0.,1.));
+    float sum=0.;
+    if(uFloor>0. && uSpread>0.){
+      // Filter a wider disk on the floor. Correct the receiver depth at each tap.
+      float det=dx.x*dy.y-dx.y*dy.x;
+      vec2 slope=abs(det)>1.e-12?vec2(dx.z*dy.y-dx.y*dy.z,dx.x*dy.z-dx.z*dy.x)/det:vec2(0.);
+      vec2 tap=vec2(1.,0.);
+      for(int i=0;i<24;i++){
+        vec2 delta=tap*sqrt((float(i)+.5)/24.)*uSpread*4.;
+        sum+=step(q.z+dot(slope,delta)-bias,texture(uDepth,q.xy+delta).r);
+        tap=mat2(-.73737,.67549,-.67549,-.73737)*tap;
+      }
+      return mix(1.,sum/24.,uShadow);
+    }
+    for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+      vec2 offset=vec2(float(x),float(y))*uSpread;
+      sum+=step(q.z-bias,texture(uDepth,q.xy+offset).r);
+    }
+    return mix(1.,sum/9.,uShadow);
+  }
   out vec4 outColor;
   void main() {
     vec3 n = normalize(vNormal);
+    float light=visibility(n);
+    if(uFloor>0.){
+      float fade=exp(-.45*length(vWorld-uFloorCenter)/uFloor);
+      vec3 floorColor=uFogColor*(1.+1.55*fade)+uLightColor*.014*fade;
+      floorColor*=.18+.82*light;
+      float alpha=1.-uReflection*fade*(.65+.35*light);
+      outColor=vec4(pow(floorColor,vec3(1./2.2)),alpha);
+      return;
+    }
     vec3 base = uColor;
     if (uTile > 0.) {
       vec3 weights = pow(abs(vAxis),vec3(6.));
@@ -511,6 +549,7 @@
       float k = mod(c.x + c.y + c.z, 2.0);
       base *= mix(0.82, 1.0, k);
     }
+    vec3 direct=uLightColor*light;
     vec3 L = -uLightDir;
     float diff = max(dot(n, L), 0.0);
     vec3 V = normalize(uCameraPos - vWorld);
@@ -518,7 +557,7 @@
     float spec = pow(max(dot(n, H), 0.0), 32.0) * 0.25 * step(0.0, diff);
     // Hemisphere-style ambient: brighter from above.
     vec3 amb = uAmbient * (0.75 + 0.25 * n.y);
-    vec3 lit = base * (amb + uLightColor * diff) + uLightColor * spec;
+    vec3 lit = base * (amb + direct * diff) + direct * spec;
     if (uSurface.x >= 0.0) {
       // GGX direct light plus a procedural studio reflection environment.
       float r = clamp(uSurface.x, .055, 1.), metal = clamp(uSurface.y, 0., 1.);
@@ -537,10 +576,12 @@
       env += vec3(3.7,3.95,4.)*(1.-smoothstep(.02,.09+.42*r,strip))*pow(1.-r,2.);
       env += vec3(2.6,1.38,.7)*pow(max(dot(R,normalize(vec3(-.8,.25,.5))),0.),12.)*(1.-r);
       vec3 rim = f0+(1.-f0)*pow(1.-nv,5.);
-      lit = base*(1.-metal)*(amb+uLightColor*diff*.8)+specular*diff*uLightColor;
+      lit = base*(1.-metal)*(amb+direct*diff*.8)+specular*diff*direct;
       lit += env*(rim*(1.-.62*r)+uSurface.z*(.045+.42*pow(1.-nv,4.)));
       lit = lit/(1.+lit*.64);
     }
+    float edge=pow(1.-clamp(dot(n,V),0.,1.),3.);
+    lit+=uRim*edge*max(0.,dot(n,normalize(vec3(-L.x,.6,-L.z))))*vec3(.53,.77,1.);
     vec3 color = mix(lit, base, uEmissive);
     float dist = length(uCameraPos - vWorld);
     float fog = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
@@ -693,6 +734,119 @@
       this.gl.viewport(0, 0, w, h);
     }
 
+    // Fit a directional shadow camera and an optional mirror to visible geometry.
+    _studioBounds(parts) {
+      const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+      for(const e of parts){
+        const m=e.worldMatrix(),v=e.mesh.vertices;
+        for(let i=0;i<v.length;i+=6){
+          for(let k=0;k<3;k++){
+            const n=m[k]*v[i]+m[4+k]*v[i+1]+m[8+k]*v[i+2]+m[12+k];
+            if(n<lo[k])lo[k]=n;
+            if(n>hi[k])hi[k]=n;
+          }
+        }
+      }
+      const size=Math.max(.01,Vec3.distance(lo,hi));
+      return {center:Vec3.lerp(lo,hi,.5),size,y:lo[1]-.0004*size};
+    }
+
+    _shadowTarget(){
+      const gl=this.gl,size=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      const program=this._buildProgram(`#version 300 es
+        layout(location=0) in vec3 aPos;
+        uniform mat4 uMVP;
+        void main(){gl_Position=uMVP*vec4(aPos,1.);}`,`#version 300 es
+        precision highp float;
+        void main(){}`);
+      const texture=gl.createTexture(),fbo=gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,size,size);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      for(const side of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,side,gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,texture,0);
+      gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+      const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      if(!ok){gl.deleteFramebuffer(fbo);gl.deleteTexture(texture);gl.deleteProgram(program);return false}
+      return {texture,fbo,program,size,mvp:gl.getUniformLocation(program,'uMVP')};
+    }
+
+    _shadowPass(parts,box,direction){
+      const gl=this.gl,s=this.shadowTarget??=this._shadowTarget();
+      if(!s)return null;
+      const r=box.size*.53,eye=Vec3.sub(box.center,Vec3.scale(direction,2*r));
+      const view=Mat4.lookAt(eye,box.center,Math.abs(direction[1])>.98?[0,0,1]:[0,1,0]);
+      const vp=Mat4.multiply(Mat4.orthographic(-r,r,-r,r,.5*r,4*r),view);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,s.fbo);
+      gl.viewport(0,0,s.size,s.size);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(s.program);
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);
+      for(const e of parts){
+        const gpu=this.buffers.get(e.mesh)||this._upload(e.mesh);
+        gl.uniformMatrix4fv(s.mvp,false,Mat4.multiply(vp,e.worldMatrix()));
+        gl.bindVertexArray(gpu.vao);
+        gl.drawElements(gl.TRIANGLES,gpu.count,gl.UNSIGNED_SHORT,0);
+        this.drawCalls++;
+      }
+      gl.disable(gl.POLYGON_OFFSET_FILL);gl.enable(gl.CULL_FACE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,this.canvas.width,this.canvas.height);
+      gl.useProgram(this.program);
+      return vp;
+    }
+
+    _studio(scene,parts,vp){
+      const gl=this.gl,u=this.u,fx=scene.studio,cam=scene.camera;
+      gl.uniform1i(u.uDepth,1);
+      gl.uniform1f(u.uShadow,0);gl.uniform1f(u.uFloor,0);
+      gl.uniform1f(u.uRim,fx?.rim??0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D,this.blank);
+      gl.activeTexture(gl.TEXTURE0);
+      if(!fx||!parts.length)return;
+      const box=this._studioBounds(parts);
+      if(fx.shadow>0){
+        const matrix=this._shadowPass(parts,box,Vec3.normalize(scene.light.direction));
+        if(matrix){
+          gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadowTarget.texture);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.uniformMatrix4fv(u.uSunVP,false,matrix);
+          gl.uniform1f(u.uShadow,fx.shadow);
+          gl.uniform1f(u.uSpread,(fx.softness??1)/this.shadowTarget.size);
+        }
+      }
+      if(!fx.floor||cam.position[1]<=box.y)return;
+      const y=box.y,reflect=fx.reflection??0;
+      // Reflect the camera across the floor. The winding reverses under reflection.
+      if(reflect>0){
+        const mirror=Mat4.identity();mirror[5]=-1;mirror[13]=2*y;
+        gl.uniformMatrix4fv(u.uViewProj,false,Mat4.multiply(vp,mirror));
+        gl.uniform3f(u.uCameraPos,cam.position[0],2*y-cam.position[1],cam.position[2]);
+        gl.frontFace(gl.CW);
+        for(const e of parts)this._draw(e);
+        gl.frontFace(gl.CCW);
+        gl.uniformMatrix4fv(u.uViewProj,false,vp);
+        gl.uniform3fv(u.uCameraPos,cam.position);
+      }
+      const floor=this.studioPlane??=new Entity({mesh:Mesh.shared.plane});
+      floor.position=[box.center[0],y,box.center[2]];
+      floor.scale=[box.size*80,1,box.size*80];
+      gl.uniform1f(u.uFloor,box.size);
+      gl.uniform3fv(u.uFloorCenter,floor.position);
+      gl.uniform1f(u.uReflection,reflect);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      this._draw(floor);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.BLEND);
+      gl.uniform1f(u.uFloor,0);
+    }
+
     render(scene) {
       const gl = this.gl;
       this.resize();
@@ -731,6 +885,7 @@
       this.drawCalls = 0;
       gl.disable(gl.BLEND);
       gl.depthMask(true);
+      this._studio(scene,opaque,viewProj);
       for (const e of opaque) this._draw(e);
       if (transparent.length) {
         gl.enable(gl.BLEND);
@@ -1873,7 +2028,7 @@
     }
   };
 
-  const VERSION = '0.7.1';
+  const VERSION = '0.8.0';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
