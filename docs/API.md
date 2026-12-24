@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.9.1)
+# Forge Engine API reference (v0.9.2)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -337,6 +337,8 @@ async function loadCar(scene) {
 - Transform keys use frames 0 through 120 at 24 fps. Rotation is in radians in files and degrees in the editor. Keys are sorted and linearly interpolated. Once a part has a key, editing a transform at a new frame creates another key.
 
 ## 4K texture library
+
+Skin materials share a tile derived from [Human Skin.jpg by Bot1036](https://commons.wikimedia.org/wiki/File:Human_Skin.jpg) (CC0). The engine uses the photograph’s fine lines and pores for color variation and estimated relief across 15 tones. Raise Repeat for finer detail on larger parts. Adjust Relief to soften or emphasize the surface under side lighting.
 
 For character parts, click **Skin · 15** (IDs 76–90) or **Clothing · 10** (IDs 91–100). These shortcuts apply a nonmetallic finish and adjust roughness and relief for the material. Clear restores your earlier color and surface settings. Use separate parts for skin and clothing. Textures stay attached as you pose or animate a part.
 
