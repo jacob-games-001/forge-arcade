@@ -10,7 +10,7 @@ window.FORGE_GAMES = [
     title: 'The Island',
     creator: 'Forge Arcade',
     description: 'Survive a helicopter crash, spend a night in the ranger tower and race across the dinosaur plains. Can you reach Kestrel Air Base and fly the C-17 out with Priya and Tank?',
-    genre: 'Dinosaur survival · Mac only',
+    genre: 'Dinosaur survival · Mac + Windows',
     cover: 'cover.jpg',
     added: '2026-12-23',
   },

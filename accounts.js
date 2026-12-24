@@ -175,6 +175,27 @@
         touch();
         return true;
       },
+      async claimIsland(token) {
+        const p = mine().profile;
+        const [ref, signature, ...extra] = token.replace(/\s/g,'').split('.');
+        const expected = 'win_' + hex(await crypto.subtle.digest('SHA-256', enc.encode('island-v1:' + p.id)));
+        if (extra.length || ref !== expected || !signature) throw Error();
+        const bytes = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+        const pub = await crypto.subtle.importKey('raw', bytes('WDrG3OBH2s1mlSZ7uxo66xdcTB4+m+iWK5EkLFI0A04='), 'Ed25519', false, ['verify']);
+        if (!await crypto.subtle.verify('Ed25519', pub, bytes(signature), enc.encode('island-v1:' + ref))) throw Error();
+        const latest = JSON.parse(localStorage.getItem(KEY));
+        const current = latest.users[latest.current].profile;
+        if (current.id !== p.id || mine().profile !== p || !Number.isSafeInteger(current.forgebucks)) throw Error();
+        current.redeemed ||= [];
+        if (current.redeemed.includes(ref)) return false;
+        current.redeemed.push(ref);
+        current.forgebucks += 1000;
+        current.updated_at = new Date().toISOString();
+        localStorage.setItem(KEY, JSON.stringify(latest));
+        store = latest;
+        load(); emit();
+        return true;
+      },
       // Gift codes from Forge Arcade's owner. Only a scrambled (hashed) copy of each code is stored here.
       async redeem(code) {
         const p = mine().profile;
