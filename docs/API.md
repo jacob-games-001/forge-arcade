@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.10.0)
+# Forge Engine API reference (v0.10.1)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -430,3 +430,9 @@ Open **Character → Add catch animation** for a five-second example. Pause play
 ### Forge.Character
 
 Use `Character.sample(object, frame)` to get the interpolated pose. Each bone has local bind endpoints `a` and `b` and a parent index. Parents precede children. The pose stores three rotation angles in degrees per bone followed by three expression values. `Character.solve(rig, pose)` returns the posed bones. `Character.skin(points, rig.weights, bones)` produces deformed points without changing the bind mesh. Call `Character.reach(rig, pose, boneIndex, localTarget, chainLength)` to adjust the pose in place. The Modeler generates companion meshes for the example figure.
+
+### Grabbing objects
+
+Choose a rigged character, open **Character → Hands**, pick either hand and a visible unrigged object, then click **Grab**. A cube or sphere can also be created here. The prop snaps to the palm on that frame, with automatic finger curl. Disable **Fit large props to palm** to retain its full size. Set pose keys to animate the arm. On a later frame choose **Release**. The prop stays at the release transform and interpolates toward any later object key. The teal timeline bar shows each grip. Click its entry in Hands to jump to the pickup or × to remove that interval.
+
+The prop’s holds array records half-open intervals by character index, hand, start and optional end. Each hand can carry one object at a time. The grip uses mesh bounds and the palm pose, without collision or gravity simulation. Save .forge for editable animation or export OBJ for the current pose. Download the grab example from Character and load it with Open to inspect both hands.

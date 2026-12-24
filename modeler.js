@@ -306,6 +306,119 @@ function clearRigs(){
  }
  rigs.clear();
 }
+// A prop owns its pickup intervals. The last release is a virtual key until
+// the next authored transform, so scrubbing never depends on playback order.
+const holding=(h,f)=>h.start<=f&&f<(h.end??121);
+const held=(o,f)=>o.holds?.find(h=>holding(h,f));
+function samplePart(o,f){
+ const h=o.holds?.findLast(h=>h.start<=f);
+ if(!h)return Model.sample(o,f);
+ const end=h.end??121;
+ if(f<end)return Rig.grasp(doc.objects[h.owner],h,f);
+ const next=o.keys.find(t=>t.frame>=end);
+ if(next&&f>=next.frame)return Model.sample(o,f);
+ const tr=Rig.grasp(doc.objects[h.owner],h,end);
+ if(next){
+  const u=(f-end)/(next.frame-end);
+  for(const k of props)tr[k]=V.lerp(tr[k],next[k],u);
+ }
+ return tr;
+}
+function checkHolds(p,vector){
+ const slots=new Set();
+ for(const o of p.objects){
+  if(o.holds===undefined)continue;
+  if(o.rig||!Array.isArray(o.holds)||o.holds.length>121)throw Error('Invalid grab track.');
+  let until=0;
+  for(const h of o.holds){
+   const to=h.end??121;
+   if(!Number.isInteger(h.owner)||!p.objects[h.owner]?.rig?.human||!['Left','Right'].includes(h.side)||
+      !Number.isInteger(h.start)||h.start<until||!Number.isInteger(to)||to<=h.start||to>121||
+      !vector(h.center)||!vector(h.scale)||h.scale.some(n=>n<.001)||!vector(h.rotation)||
+      !Number.isFinite(h.depth)||h.depth<0||h.depth>10000)throw Error('Invalid or overlapping grab. Release the object first.');
+   for(let f=h.start;f<to;f++){
+    const id=h.owner+h.side+f;
+    if(slots.has(id))throw Error('This hand already has a prop during those frames.');
+    slots.add(id);
+   }
+   until=to;
+  }
+ }
+}
+let hand='Right',chosen=-1,fitHeld=true;
+function grabPart(part,side){
+ const tr=samplePart(part,frame),actorScale=Model.sample(active(),frame).scale;
+ const size=Math.min(...actorScale);
+ const rot=M.fromTRS([0,0,0],tr.rotation,tr.scale);
+ const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
+ const a=lo.slice(),b=hi.slice();
+ for(const p of part.geometry.points){
+  const q=point(rot,p);
+  for(let i=0;i<3;i++){
+   lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i]);
+   a[i]=Math.min(a[i],q[i]);b[i]=Math.max(b[i],q[i]);
+  }
+ }
+ const factor=fitHeld?Math.min(1,.17*size/(Math.max(...V.sub(b,a))||1)):1;
+ const scale=V.scale(tr.scale,factor);
+ if(scale.some(x=>x<.001))throw Error('Mesh too large to fit. Turn off Fit to palm.');
+ const track=part.holds??=[];
+ const future=track.find(h=>h.start>frame);
+ const h={owner:index,side,start:frame,center:V.lerp(lo,hi,.5),depth:(b[2]-a[2])*factor/(2*size),scale,rotation:tr.rotation.slice()};
+ if(future)h.end=future.start;
+ track.push(h);track.sort((x,y)=>x.start-y.start);
+}
+function handControls(panel,o){
+ const box=el('div');box.id='grabBox';panel.append(box);
+ const control=(text,id,fn)=>{
+  const btn=el('button',text);btn.id=id;btn.onclick=fn;box.append(btn);return btn;
+ };
+ const side=el('select');side.id='gripHand';side.setAttribute('aria-label','Grabbing hand');
+ for(const s of ['Right','Left'])side.add(new Option(s+' hand',s));
+ side.value=hand;side.onchange=()=>{hand=side.value;update()};box.append(side);
+ const entries=[];
+ doc.objects.forEach((p,i)=>{for(const h of p.holds||[])if(h.owner===index&&h.side===hand)entries.push({p,i,h})});
+ entries.sort((a,b)=>a.h.start-b.h.start);
+ const current=entries.find(t=>holding(t.h,frame));
+ if(current){
+  const {h,p}=current;
+  box.append(el('strong','Holding '+p.name));
+  const release=control('Release at frame '+frame,'dropProp',()=>change(()=>h.end=frame));
+  release.disabled=h.start===frame;
+  box.append(el('p',release.disabled?'Move the timeline forward to release.':'The prop stays at the release pose until you animate it.'));
+ }else if(hand==='Right'&&o.rig.ball){
+  control('Remove demo ball','removeBall',()=>change(()=>o.rig.ball=false));
+ }else{
+  const pick=el('select');pick.id='gripObject';pick.setAttribute('aria-label','Object to grab');
+  doc.objects.forEach((p,i)=>{
+   if(!p.rig&&p.visible&&!held(p,frame))pick.add(new Option(p.name+' · '+(i+1),i));
+  });
+  pick.add(new Option('＋ New cube','cube'));pick.add(new Option('＋ New sphere','sphere'));
+  if([...pick.options].some(t=>t.value===String(chosen)))pick.value=chosen;
+  pick.onchange=()=>chosen=pick.value;box.append(pick);
+  const label=el('label'),fit=el('input');fit.type='checkbox';fit.checked=fitHeld;
+  fit.onchange=()=>fitHeld=fit.checked;label.append(fit,' Fit large props to palm');box.append(label);
+  control('Grab at frame '+frame,'grabProp',()=>change(()=>{
+   const type=pick.value;
+   let part=doc.objects[Number(type)];
+   const spawned=!part;
+   if(!part){
+    const cube=type==='cube';
+    part=object(cube?'Grip cube':'Grip sphere',cube?Mesh.box():Mesh.sphere(),cube?'#ff9c3f':'#4ed2cb',target.slice(),[.16,.16,.16]);
+    part.visible=true;doc.objects.push(part);
+   }
+   grabPart(part,hand);if(spawned)part.holds[0].spawned=true;chosen=doc.objects.indexOf(part);
+  }));
+  box.append(el('p','Snaps to the palm. Move the arm in Pose, then return here to release.'));
+ }
+ for(const {p,h} of entries){
+  const row=el('div'),jump=el('button',p.name+' · '+h.start+'–'+(h.end??'end')),remove=el('button','×');
+  row.className='row';jump.title='Go to pickup';remove.title='Remove grab';
+  jump.onclick=()=>{pause();frame=h.start;update();draw()};
+  remove.onclick=()=>change(()=>{p.holds=p.holds.filter(x=>x!==h);if(!p.holds.length)delete p.holds});
+  row.append(jump,remove);box.append(row);
+ }
+}
 function renderRig(o,e){
  const r=o.rig;
  e.scatter=o.scatter;
@@ -322,7 +435,12 @@ function renderRig(o,e){
    }
   }
  }
- const pose=Rig.sample(o,frame),key=pose.join()+':'+rigVersion;
+ const pose=Rig.sample(o,frame);
+ if(r.human)for(const part of doc.objects){
+  const h=held(part,frame);
+  if(h&&doc.objects[h.owner]===o)Rig.curl(r,pose,h,frame);
+ }
+ const key=pose.join()+':'+rigVersion;
  const changed=key!==state.key;
  if(changed){
   state.key=key;state.s=Rig.solve(r,pose);
@@ -436,6 +554,7 @@ function poseEdit(){
  return t===active()?t.rig.pose:t.pose;
 }
 function fitRig(){
+ if(active().holds)throw Error("Remove the object’s grabs before rigging it.");
  const o=active(),ps=o.geometry.points,min=[Infinity,Infinity,Infinity],max=min.map(x=>-x);
  for(const p of ps)p.forEach((n,i)=>{min[i]=Math.min(min[i],n);max[i]=Math.max(max[i],n)});
  const span=V.sub(max,min),axis=span.indexOf(Math.max(...span));
@@ -547,6 +666,7 @@ function rigPanel(o){
   }else panel.append(el('p','This character has a fixed skeleton. Use Pose to rotate its joints or Weights to edit their influence.'));
  }
  if(tab==='Hands'){
+  handControls(panel,o);
   for(const side of ['Left','Right']){
    panel.append(el('h3',side+' hand'));
    for(const finger of ['thumb','index','middle','ring','little']){
@@ -556,7 +676,7 @@ function rigPanel(o){
     });
    }
   }
-  button(r.ball?'Release prop':'Attach ball to right palm',()=>r.ball=!r.ball);
+  panel.append(el('p','Finger sliders adjust the base pose. Gripping adds an automatic curl.'));
  }
  if(tab==='Face')for(const [i,n] of ['Blink','Smile','Talk'].entries())slider(n,pose.at(i-3),0,1,.01,v=>poseEdit()[pose.length+i-3]=v);
  if(tab==='Style'){
@@ -598,7 +718,7 @@ function validate(p){
   }
   o.keys.forEach((k,i)=>{if(!Number.isInteger(k.frame)||k.frame<0||k.frame>120||i&&k.frame<=o.keys[i-1].frame)throw Error('Invalid keyframes.')});
  }
- return p;
+ checkHolds(p,vector);return p;
 }
 const humanNames=JSON.stringify(actor().rig.bones.map(b=>b.name));
 let doc;
@@ -678,9 +798,9 @@ function draw(){
  const vp=M.multiply(ortho?M.orthographic(-cam.ortho*w/h,cam.ortho*w/h,-cam.ortho,cam.ortho,cam.near,cam.far):M.perspective(cam.fov,w/h,cam.near,cam.far),cam.viewMatrix());
  project=p=>{const [x,y,z,t]=transform(vp,p);return t<=0||z< -t||z>t?null:[(1+x/t)*w/2,(1-y/t)*h/2,z/t]};
  objects.forEach((e,i)=>{
-  const o=doc.objects[i],tr=Model.sample(o,frame);
+  const o=doc.objects[i],tr=samplePart(o,frame);
   for(const k of props)e[k]=tr[k];
-  e.color=o.color;e.visible=o.visible;
+  e.color=o.color;e.visible=o.visible&&!(o.holds?.[0]?.spawned&&frame<o.holds[0].start);
   for(const k in material)e[k]=o[k];
   renderRig(o,e);
  });
@@ -704,6 +824,8 @@ function draw(){
  }
  if(!o||!o.visible||playing)return;
  const m=objects[index].worldMatrix(),g=o.geometry,mode=$('mode').value;
+ const grip=held(o,frame);
+ if(grip){$('hint').textContent='Held by '+doc.objects[grip.owner].name+' · Edit in Character → Hands';return}
  if(!$('rigPanel').hidden){showRig(objects[index]);$('hint').textContent=tab==='Weights'?'Drag to paint · Option-drag to orbit':'Character · Drag joints in Pose · Wheel to zoom';return}
  if(mode==='Sculpt'&&!wire)return;
  projected=g.points.map(p=>project(point(m,p)));
@@ -825,10 +947,12 @@ function select(i){
 }
 function edit(force=false){
  const o=active();
- if(!force&&!o.keys.length)return o;
+ if(held(o,frame))throw Error('Release the prop before editing its transform.');
+ if(!force&&!o.keys.length&&!o.holds)return o;
+ if(o.holds&&!o.keys.length&&frame>0)o.keys.push({frame:0,...Object.fromEntries(props.map(k=>[k,o[k].slice()]))});
  let t=o.keys.find(k=>k.frame===frame);
  if(!t){
-  const src=Model.sample(o,frame);t={frame};
+  const src=samplePart(o,frame);t={frame};
   for(const k of props)t[k]=src[k].slice();
   if(o.rig)t.pose=Rig.sample(o,frame);
   o.keys.push(t);o.keys.sort((a,b)=>a.frame-b.frame);
@@ -1011,8 +1135,18 @@ function update(){
  updateTexture(o);
  $('label').value=o.name;$('color').value=hex(o.color);$('preset').value='Custom';
  for(const k in material){$(k).value=o[k];$(k).previousSibling.value=fmt(o[k])}
- $('trs').replaceChildren();const t=Model.sample(o,frame);
+ $('trs').replaceChildren();const t=samplePart(o,frame);
  for(const k of props)triple($('trs'),k,t[k]);
+ if(held(o,frame)){
+  $('key').disabled=true;
+  for(const input of $('trs').querySelectorAll('input'))input.disabled=true;
+ }
+ for(const part of doc.objects)for(const h of part.holds||[]){
+  if(part!==o&&h.owner!==index)continue;
+  const mark=el('i');mark.className='grabMark';
+  mark.style.left=h.start/1.2+'%';mark.style.width=((h.end??120)-h.start)/1.2+'%';
+  $('marks').append(mark);
+ }
  const g=o.geometry;
  $('meshStats').textContent=g.points.length+' vertices · '+g.faces.length/3+' triangles';
  $('vertex').hidden=vertex<0;$('vertex').replaceChildren();
@@ -1069,9 +1203,15 @@ $('add').onclick=()=>change(()=>{
  insert(object(n,mesh,'#ef9944',target.slice()));
 });
 $('copy').onclick=()=>change(()=>{
- const o=clone(active());o.name+=' copy';for(const t of [o,...o.keys])t.position[0]+=.5;insert(o);
+ const o=clone(active());delete o.holds;o.name+=' copy';for(const t of [o,...o.keys])t.position[0]+=.5;insert(o);
 });
-$('delete').onclick=()=>change(()=>{doc.objects.splice(index,1);face=vertex=-1});
+$('delete').onclick=()=>change(()=>{doc.objects.splice(index,1);
+ for(const o of doc.objects)if(o.holds){
+  o.holds=o.holds.filter(h=>h.owner!==index);
+  for(const h of o.holds)if(h.owner>index)h.owner--;
+  if(!o.holds.length)delete o.holds;
+ }
+ face=vertex=-1});
 $('bevel').onclick=()=>change(()=>{
  const o=active(),s=Model.sample(o,frame).scale;
  const g={points:o.geometry.points.map(p=>p.map((x,i)=>x*s[i])),faces:o.geometry.faces};
@@ -1365,7 +1505,7 @@ overlay.onpointerdown=e=>{
  drag={x,y,axis,pan,yaw,pitch,target,id:e.pointerId};
  if(axis){
   drag.old=snapshot();
-  drag.start=(axis.kind==='vertex'?active().geometry.points[vertex]:Model.sample(active(),frame)[axis.kind]).slice();
+  drag.start=(axis.kind==='vertex'?active().geometry.points[vertex]:samplePart(active(),frame)[axis.kind]).slice();
   if(axis.r){drag.angle=Math.atan2(y-axis.center[1],x-axis.center[0]);drag.turn=0}
  }
 };
@@ -1409,7 +1549,7 @@ overlay.onlostpointercapture=overlay.onpointerup=overlay.onpointercancel=e=>{
 overlay.onwheel=e=>{e.preventDefault();if(drag)return;radius=clamp(radius*Math.exp(e.deltaY*.001),.02,1e6);draw()};
 $('key').onclick=()=>change(()=>edit(true));
 $('unkey').onclick=()=>change(()=>{
- const o=active(),last=Model.sample(o,frame);if(o.rig)o.rig.pose=Rig.sample(o,frame);
+ const o=active(),last=samplePart(o,frame);if(o.rig)o.rig.pose=Rig.sample(o,frame);
  o.keys=o.keys.filter(k=>k.frame!==frame);
  if(!o.keys.length)for(const k of props)o[k]=last[k];
 });
@@ -1596,6 +1736,7 @@ function merge(project){
  const start=doc.objects.length;
  const dx=start?bounds(objects.map((_,i)=>i))[1][0]+.5:0;
  const added=clone(project.objects);
+ for(const o of added)for(const h of o.holds||[])h.owner+=start;
  if(start){
   let min=Infinity;
   for(const o of added){

@@ -2506,9 +2506,43 @@
         return x;
       };
     }
-    return {solve,reach,bind,skin,sample,validate,cloth};
+    // Place the mesh's bounds center in the posed palm, even for off-center OBJ pivots.
+    function grasp(actor,hold,frame){
+      const rig=actor.rig,pose=sample(actor,frame),tr=Model.sample(actor,frame);
+      const index=rig.bones.findIndex(b=>b.name===hold.side+' palm');
+      const palm=solve(rig,pose)[index],joint=rig.bones[index];
+      const offset=add(joint.b,[0,.007,-.053-hold.depth]);
+      const local=palm.move(offset);
+      const root=Mat4.fromTRS(tr.position,tr.rotation,[1,1,1]);
+      const axes=[0,4,8].map(i=>Array.from(root.slice(i,i+3)));
+      const center=add(tr.position,apply(axes,local.map((x,i)=>x*tr.scale[i])));
+      const rot=Mat4.fromTRS(zero(),hold.rotation,[1,1,1]);
+      const basis=[0,4,8].map(i=>apply(axes,apply(palm.basis,rot.slice(i,i+3))));
+      const [x,y,z]=basis;
+      // Inverse of Forge's Y-X-Z rotation order.
+      const pitch=Math.asin(Math.min(1,Math.max(-1,-z[1])));
+      const rotation=Math.abs(z[1])<.9999999?
+        [pitch,Math.atan2(z[0],z[2]),Math.atan2(x[1],y[1])]:
+        [pitch,Math.atan2(-x[2],x[0]),0];
+      const position=sub(center,apply(basis,hold.center.map((n,i)=>n*hold.scale[i])));
+      return {position,rotation,scale:hold.scale.slice()};
+    }
+    function curl(rig,pose,hold,frame){
+      const amount=Math.min(1,(frame-hold.start+1)/4,((hold.end??125)-frame)/4);
+      if(amount<=0)return;
+      const bend=Math.max(25,Math.min(74,79-hold.depth*330));
+      rig.bones.forEach(({name},i)=>{
+        if(name.startsWith(hold.side+' ')&&/ [123]$/.test(name)){
+          const thumb=name.includes('thumb');
+          const delta=bend*(thumb?.45:name.endsWith('3')?.82:1);
+          pose[3*i]=Math.min(100,pose[3*i]+amount*delta);
+          if(thumb&&name.endsWith('1'))pose[3*i+2]+=(hold.side==='Right'?1:-1)*amount*27;
+        }
+      });
+    }
+    return {grasp,curl,solve,reach,bind,skin,sample,validate,cloth};
   })();
-  const VERSION = '0.10.0';
+  const VERSION = '0.10.1';
 
   global.Forge = {
     VERSION, Character, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

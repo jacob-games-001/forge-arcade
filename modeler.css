@@ -108,3 +108,11 @@ label{display:block;margin-top:10px;font-size:12px;color:#cad0dc}label output,#f
 #rigTabs button{padding:7px 1px}
 #rigControls h3,#scatterBox{padding-top:12px;border-top:1px solid var(--line);margin-top:14px}
 #rigControls input[type=color]{vertical-align:middle;margin-left:10px}
+
+#grabBox{background:#141c24;border:1px solid #355359;border-radius:8px;padding:10px;margin:12px 0}
+#grabBox strong{display:block;font-size:13px;overflow-wrap:anywhere}
+#grabBox>button{width:100%;margin-top:10px;background:#86ded1;color:#122d32;font-weight:650}
+#grabBox p{margin:8px 0 2px;line-height:1.35}
+#grabBox .row{margin-top:8px;flex-wrap:nowrap}
+#grabBox .row button:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#marks .grabMark{transform:none;height:4px;min-width:3px;top:-3px;border-radius:3px;background:#86ded1;pointer-events:none}
