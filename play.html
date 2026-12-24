@@ -39,6 +39,7 @@
 <script src="config.js"></script>
 <script src="avatar.js"></script>
 <script src="accounts.js"></script>
+<script src="cloud-accounts.js"></script>
 <script src="forgebucks.js"></script>
 <script>window.ForgeAccount && window.ForgeAccount.requireLogin();</script>
 <script src="intro.js"></script>
@@ -63,7 +64,7 @@
     if (d.type === 'forgesave:set') {
       let text = null;
       try { text = JSON.stringify(d.data === undefined ? null : d.data); } catch (err) { return; }
-      if (text.length <= 100000) try { localStorage.setItem(key, text); } catch (err) { /* storage full */ }
+      if (text.length <= 100000) try { localStorage.setItem(key, text); window.ForgeCloud?.schedule(); } catch (err) { /* storage full */ }
     } else {
       let data = null;
       try { data = JSON.parse(localStorage.getItem(key)); } catch (err) { /* no save */ }

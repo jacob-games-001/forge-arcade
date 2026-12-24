@@ -34,6 +34,7 @@
 
     <form id="login" novalidate>
       <h1>Log in</h1>
+      <p class="acct-intro">Use your cloud username and password on any device. For a device-only account, log in where you created it and turn on cloud sync.</p>
       <label>Username<input id="li-user" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
       <label>Password<input id="li-pass" type="password" autocomplete="current-password" required></label>
       <p class="acct-error" id="li-err" role="alert"></p>
@@ -70,6 +71,7 @@
         <span>I'm under 13, and my parent or guardian is helping me sign up and agrees to the <a href="terms.html" target="_blank">Terms</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</span></label>
       <label class="acct-check"><input type="checkbox" id="su-terms">
         <span>I agree to the <a href="terms.html" target="_blank">Terms</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</span></label>
+      <label class="acct-check" id="cloud-opt"><input type="checkbox" id="su-cloud"><span>Enable cloud sync so I can log in on other devices. Forge will store an encrypted copy of my profile and supported saves. Keep your password safe. Forgotten passwords cannot be reset.</span></label>
       <p class="acct-error" id="su-err" role="alert"></p>
       <button class="btn" type="submit">Make my account</button>
       <p class="acct-small">Already have an account? <a href="#" id="go-login">Log in</a></p>
@@ -84,16 +86,33 @@
 
     </div>
     <p class="acct-note" id="me-young" hidden>Your account has extra safety settings because you're under 13.</p>
-    <p class="acct-note" id="me-device" hidden>This account is saved on this device. To play it on another device, use <b>Use on another device</b> below.</p>
+    <section id="sync-panel" hidden>
+      <div class="sync-head"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 18a4 4 0 0 1-.7-7.94A7 7 0 0 1 19 11a3.5 3.5 0 0 1-.5 7H16M12 20v-9m-3 3 3-3 3 3"/></svg><h2>Cloud sync</h2><small id="sync-tag"></small></div>
+      <form id="sync-form">
+        <p>Sign in on another browser with this username and password. Forge saves an encrypted copy of your profile, wallet access, items and supported browser game saves.</p>
+        <p>Keep your password safe. There’s no email reset. Players under 13 need a parent or guardian’s help.</p>
+        <label>Current password<input type="password" id="sync-pass" autocomplete="current-password" required></label>
+        <label class="acct-check" id="sync-parent-row" hidden><input type="checkbox" id="sync-parent"><span>I’m the parent or guardian and agree to cloud sync for this player.</span></label>
+        <button class="btn" type="submit">Enable cloud sync</button>
+      </form>
+      <div id="sync-on" hidden><p>Log in on another device using the same username and password. Sync before switching devices. Downloaded games keep their own saves.</p>
+      <button class="btn ghost" type="button" id="sync-now">Sync now</button>
+      <details id="sync-stop"><summary>Turn off cloud sync</summary><p>This removes the cloud copy for every device. This browser keeps your current profile, wallet and saves. Other browsers may retain their local copies.</p>
+      <form id="sync-stop-form"><label>Password<input id="stop-pass" type="password" autocomplete="current-password" required></label><button type="submit" class="btn ghost">Delete cloud copy</button></form></details></div>
+      <p role="status" id="sync-status"></p>
+      <div id="sync-choice" hidden><button class="btn ghost" id="sync-pull">Use cloud copy</button> <button class="btn ghost" id="sync-push">Keep this device’s copy</button></div>
+    </section>
+    <p class="acct-note" id="me-device" hidden>Prefer to stay offline? Use a private account code to transfer a copy.</p>
     <details class="me-move" id="me-move" hidden><summary>Use on another device</summary>
       <p>Copy this code and send it to your other device (for example with AirDrop, Notes or Messages). On that device, tap <b>Log in → I have an account code</b>, paste it, and type your password.</p>
       <textarea id="me-code" rows="4" readonly></textarea>
       <button class="btn ghost" type="button" id="me-copy">Copy code</button>
-      <p class="acct-small">Keep your latest account code private. It includes access to purchased ForgeBucks. Create a fresh code after your first pack purchase. If your balance changes on the other device, move it back the same way. Don't share it with anyone else.</p>
+      <p class="acct-small">For cloud profiles, log in directly on the other browser. Only use this code for offline transfers or the Mac game. It contains private wallet access. Never share it.</p>
     </details>
     <div class="me-actions"><a class="btn" id="me-continue" href="index.html#games">Play games</a><a class="btn ghost" href="shop.html">Shop</a><button class="btn ghost" type="button" id="logout">Log out</button></div>
     <details class="me-danger"><summary>Delete my account</summary>
-      <p>This permanently deletes your account, your ForgeBucks and everything you own. It can't be undone.</p>
+      <p>This deletes this device’s profile, its supported saves and the linked cloud copy. Other devices may keep local copies. You may lose access to your purchases. This cannot be undone.</p>
+      <label id="del-pass-row" hidden>Confirm your password <input id="del-pass" type="password" autocomplete="current-password"></label>
       <label class="acct-check"><input type="checkbox" id="del-sure"><span>Yes, delete my account forever</span></label>
       <button class="btn danger" type="button" id="del-btn">Delete my account</button>
       <p class="acct-error" id="del-err" role="alert"></p>
@@ -107,12 +126,53 @@
 <script src="config.js"></script>
 <script src="avatar.js"></script>
 <script src="accounts.js"></script>
+<script src="cloud-accounts.js"></script>
 <script src="forgebucks.js"></script>
 <script src="intro.js"></script>
 <script>
 {
   const A = window.ForgeAccount, FB = window.ForgeBucks;
   const $ = (id) => document.getElementById(id);
+  const cloud=window.ForgeCloud;
+  $('cloud-opt').hidden=!cloud;
+  function syncDraw(){
+    if(!cloud||!A.profile)return;
+    const on=cloud.enabled;
+    $('sync-panel').hidden=false;
+    $('sync-tag').textContent=on?'Enabled':'Device only';
+    $('sync-tag').classList.toggle('linked',on);
+    $('sync-form').hidden=on;
+    $('sync-on').hidden=!on;
+    $('del-pass-row').hidden=!on;
+    $('sync-parent-row').hidden=!(A.age()<13);
+    $('sync-choice').hidden=!on||!cloud.conflict;
+    $('sync-status').textContent=cloud.status;
+    $('me-device').hidden=on||!A.makeCode;
+  }
+  addEventListener('forge-cloud-status',syncDraw);
+  async function syncAction(button,fn){
+    button.disabled=true;
+    $('sync-status').textContent='Syncing…';
+    try{await fn();syncDraw()}catch(e){$('sync-status').textContent=e.message}
+    finally{button.disabled=false}
+  }
+  $('sync-form').onsubmit=e=>{
+    e.preventDefault();
+    if(A.age()<13&&!$('sync-parent').checked){$('sync-status').textContent='Please ask your parent or guardian to confirm.';return}
+    const pw=$('sync-pass').value;
+    $('sync-pass').value='';
+    syncAction(e.target.querySelector('button'),()=>cloud.enable(pw));
+  };
+  $('sync-stop-form').onsubmit=e=>{
+    e.preventDefault();
+    if(!confirm('Delete the cloud copy and keep your local account?'))return;
+    const pw=$('stop-pass').value;$('stop-pass').value='';
+    syncAction(e.target.querySelector('button'),()=>cloud.detach(pw));
+  };
+  $('sync-now').onclick=e=>syncAction(e.target,()=>cloud.sync());
+  for(const [id,choice,label] of [['sync-pull','remote','Replace this device’s changes with the cloud copy?'],['sync-push','local','Replace the cloud changes with this device’s copy?']]){
+    $(id).onclick=e=>{if(confirm(label))syncAction(e.target,()=>cloud.sync(choice))};
+  }
   const next = new URLSearchParams(location.search).get('next');
   const safeNext = next && /^[a-z]+\.html(#[\w-]*)?$/i.test(next) ? next : 'index.html#games';
   $('me-continue').href = safeNext;
@@ -163,6 +223,7 @@
 
     $('me-young').hidden = !(A.age() < 13);
     $('me-device').hidden = $('me-move').hidden = !A.makeCode;
+    syncDraw();
     if (p.moved) { FB.toast(`Your ${p.moved} ForgeBucks were moved into your account`); delete p.moved; }
   }
 
@@ -175,7 +236,7 @@
     if (!name) return;
     timer = setTimeout(async () => {
       const problem = await A.checkUsername(name);
-      $('su-user-hint').textContent = problem || '✓ ' + name + ' is available';
+      $('su-user-hint').textContent = problem || '✓ ' + name + ' is available on this device';
       $('su-user-hint').className = 'acct-hint ' + (problem ? 'bad' : 'good');
     }, 350);
   });
@@ -193,13 +254,18 @@
     btn.disabled = true; btn.textContent = 'Making your account…';
     try {
       const gender = (document.querySelector('input[name=gender]:checked') || {}).value || '';
+      const useCloud=$('su-cloud').checked&&cloud, password=$('su-pass').value;
       await A.signUp({ username: $('su-user').value.trim(), password: $('su-pass').value, birthdate: $('su-bday').value, gender });
-      $('signup').reset();   // clear the form (back to 'Prefer not to say')
+      $('signup').reset();
+      if(useCloud){
+        try{await cloud.enable(password)}
+        catch(ex){$('sync-status').textContent='Saved on this device only. '+ex.message;return}
+      }
       $('su-user-hint').textContent = '';
       FB.toast('Welcome to Forge Arcade!');
       if (next) location.href = safeNext;
     } catch (ex) { err.textContent = ex.message; }
-    btn.disabled = false; btn.textContent = 'Make my account';
+    finally{btn.disabled=false;btn.textContent='Make my account'}
   });
   $('login').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -208,16 +274,25 @@
     const btn = $('login').querySelector('button[type=submit]');
     btn.disabled = true; btn.textContent = 'Logging in…';
     try {
-      await A.logIn($('li-user').value, $('li-pass').value);
-      if (next) location.href = safeNext;
+      const name=$('li-user').value.trim(), password=$('li-pass').value;
+      if(cloud)await cloud.login(name,password);else await A.logIn(name,password);
+      $('li-pass').value='';
+      if(next&&!cloud?.conflict)location.href=safeNext;
     } catch (ex) { err.textContent = ex.message; }
     btn.disabled = false; btn.textContent = 'Log in';
   });
-  $('logout').onclick = async () => { await A.logOut(); tab('login'); };
+  $('logout').onclick = async () => {
+    try{
+      if(cloud)await cloud.logout();else await A.logOut();
+      for(const id of ['me-code','stop-pass','del-pass','sync-pass','li-pass','uc-pass','uc-code'])$(id).value='';
+      $('del-sure').checked=false;$('me-move').open=false;$('sync-parent').checked=false;
+      tab('login');
+    }catch(e){$('sync-status').textContent=e.message}
+  };
   $('del-btn').onclick = async () => {
     if (!$('del-sure').checked) { $('del-err').textContent = 'Tick the box first if you really want to delete your account.'; return; }
     $('del-btn').disabled = true;
-    try { await A.deleteAccount(); FB.toast('Your account was deleted.'); tab('signup'); } catch (ex) { $('del-err').textContent = ex.message; }
+    try { if(cloud)await cloud.remove($('del-pass').value);else await A.deleteAccount(); $('del-pass').value='';$('del-sure').checked=false; $('me-code').value=''; FB.toast('Your account was deleted.'); tab('signup'); } catch (ex) { $('del-err').textContent = ex.message; }
     $('del-btn').disabled = false;
   };
 

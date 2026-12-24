@@ -1,7 +1,4 @@
-// Forge Arcade accounts (like Roblox): username + password + birthday, no email.
-//  • Online accounts (work on every device): once config.js has the Supabase details.
-//  • Device accounts (until then): saved on this device, and can be moved to another
-//    device with an account code + password.
+// Forge Arcade device profiles with optional encrypted sync in cloud-accounts.js.
 (() => {
   'use strict';
   const cfg = window.FORGE_CONFIG || {};
@@ -171,6 +168,24 @@
       mode: 'device',
       ready: Promise.resolve(),
       client: null,
+      async confirmLocalPassword(password) {
+        const u=mine();
+        return !!u && await hash(password,u.salt)===u.hash;
+      },
+      applyCloudProfile(p) {
+        currentWallet(p.id);
+        mine().profile={...p,packBalance:profile.packBalance||0};
+        load();persistWallet();
+      },
+      async installCloudProfile(p,password) {
+        const name=key(p.username),salt=randomHex(12);
+        const verifier=await hash(password,salt);
+        const latest=JSON.parse(localStorage.getItem(KEY)||'{"users":{}}');
+        if(latest.users[name])throw Error('This device already has a profile with that name.');
+        latest.users[name]={salt,hash:verifier,profile:p};latest.current=name;
+        localStorage.setItem(KEY,JSON.stringify(latest));
+        store=latest;load();emit();
+      },
       async checkUsername(name) {
         if (!USERNAME.test(name)) return 'Usernames are 3–20 letters, numbers and symbols like - _ . / ! (no spaces), with at least one letter or number.';
         if (BANNED.some((b) => name.toLowerCase().includes(b))) return "That username isn't allowed. Try another one.";
@@ -363,6 +378,7 @@
         const k = key(data.profile.username);
         const here = store.users[k];
         if (here && here.profile.id !== data.profile.id) throw new Error(`A different account called ${data.profile.username} is already on this device.`);
+        if(here && localStorage.getItem('forge-sync:'+here.profile.id))throw Error('This account uses cloud sync. Log in with your username and password instead.');
         if(here?.profile.packKey && !data.profile.packKey)throw new Error('This code predates your paid wallet. Use a new account code.');
         store.users[k] = { salt: data.salt, hash: data.hash, profile: data.profile };
         store.current = k;

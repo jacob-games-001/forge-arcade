@@ -40,8 +40,8 @@
     <li>Games run in a sealed box and can't see your account details.</li>
   </ul>
   <h2>Where it's kept, and who can see it</h2>
-  <p>Right now, accounts are saved <b>only on the device you make them on</b>. If you move your account to another device with an account code, it's copied there.</p>
-  <p>Later, accounts may move online so they work on every device. Then they'll be stored by our database provider, Supabase, which keeps them on our behalf, and we'll update this page.</p>
+  <p>Your account starts in this browser. You can choose <b>Enable cloud sync</b> to sign in elsewhere with the same username and password. With sync off, this browser keeps your profile and you can still transfer it with a private account code.</p>
+  <p>With sync on, your browser encrypts your profile, including birthday, avatar, wallet access, items, gifts and supported browser saves. Cloudflare stores the encrypted copy, a username reference, login verification data and a revision number. Your password stays on your device. Cloudflare processes connection information to limit abuse. A signed-in device remembers its sync key until you log out. Keep your password safe because we cannot reset it.</p>
   <p>When you choose to buy The Island, we send Stripe a reference derived from your Forge profile ID so the seller can issue a matching activation code. Stripe collects your payment details and checkout email. The seller uses your purchase information and email to verify payment and deliver your game. Never send your Forge password or account code to the seller.</p>
   <p>For ForgeBucks, Stripe receives a wallet reference and collects the buyer’s payment information and checkout email. The adult checkout age check runs in your browser. Cloudflare stores a wallet reference, payment references, credits and item purchases so we can verify and apply your balance. Your device and account transfer code contain the private wallet key. Never share that code.</p>
   <h2>Multiplayer, gifts and live counts</h2>
@@ -55,7 +55,7 @@
   <h2>Players under 13</h2>
   <p>Players under 13 must have a parent or guardian help them sign up. We only keep the information listed above. A parent or guardian can ask to see or delete their child's account at any time by contacting us.</p>
   <h2>Deleting your account</h2>
-  <p>You can delete your account at any time on your <a href="account.html">account page</a>. This removes everything we keep about you.</p>
+  <p>You can delete your account at any time on your <a href="account.html">account page</a>. Deleting a linked account also deletes the synced copy. To keep this browser’s profile, choose Turn off cloud sync instead. Other devices can retain local copies. Separate payment and transaction records may remain.</p>
   <h2>Some information stays on your device</h2>
   <p>Your browser remembers that you're logged in, and some games save your best scores on your device. You can clear these in your browser's settings.</p>
   <h2>Contact</h2>
@@ -70,6 +70,7 @@
 <script src="config.js"></script>
 <script src="avatar.js"></script>
 <script src="accounts.js"></script>
+<script src="cloud-accounts.js"></script>
 <script src="forgebucks.js"></script>
 <script src="app.js"></script>
 </body>

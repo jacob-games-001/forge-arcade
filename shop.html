@@ -46,7 +46,7 @@
 
   <div id="shelves"></div>
 
-  <p class="fine">Keep your profile safe. After your first purchase, save a new private account code under <a href="account.html">Account → Use on another device</a>. Clearing browser data without a current code can permanently lose access to your wallet.</p>
+  <p class="fine">Keep your profile safe. Enable cloud sync on your <a href="account.html">Account</a> page or save a new private account code after your first purchase. Clearing browser data without a synced account or current code can permanently lose access to your wallet.</p>
 </main>
 <footer><div class="wrap">
   <span>Forge Arcade and Forge Engine © 2026 Jacob Burbea</span>
@@ -55,6 +55,7 @@
 <script src="config.js"></script>
 <script src="avatar.js"></script>
 <script src="accounts.js"></script>
+<script src="cloud-accounts.js"></script>
 <script src="forgebucks.js"></script>
 <script>window.ForgeAccount && window.ForgeAccount.requireLogin();</script>
 <script>
@@ -96,7 +97,7 @@
         if(!session)return;
         if(result.credited){
           history.replaceState(null,'',location.pathname);
-          notice('Payment confirmed for '+result.credited+' ForgeBucks. Your balance is '+FB.balance.toLocaleString()+'. Save a new account code before changing devices.',true);
+          notice('Payment confirmed for '+result.credited+' ForgeBucks. Your balance is '+FB.balance.toLocaleString()+'. Sync your profile or save a new account code before changing devices.',true);
           $('packs').inert=false;
           return;
         }
@@ -179,7 +180,7 @@
     if (name === 'pay') {
       title.textContent = 'Confirm your purchase';
       p(pack.fb+' ForgeBucks for '+account.profile.username+' · '+pack.price+' USD once.');
-      p('Purchased credits stay on this profile. Save a new account code after purchase to protect your wallet.');
+      p('Purchased credits stay on this profile. Sync your profile or save a new account code after purchase to protect your wallet.');
       const cancel=button('Cancel','ghost',()=>dlg.close());
       const pay=button('Continue to Stripe · '+pack.price,'',async()=>{
         if(account.profile?.id!==owner)return dlg.close();
