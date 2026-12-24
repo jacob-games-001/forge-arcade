@@ -8,7 +8,7 @@
 </head>
 <body>
 <header><strong><i>◆</i> FORGE <span>Modeler</span></strong><small id="version"></small>
-<button id="new">New</button><button id="open">Open</button><button id="save">Save project</button>
+<button id="templates">Templates</button><button id="new" title="New blank scene">New</button><button id="open">Open</button><button id="save">Save project</button>
 <button id="obj">Export OBJ</button><button id="shot">PNG</button>
 <input type="file" id="file" accept=".json,.forge,.obj" hidden>
 <div class="spacer"></div><button id="undo" title="Undo (Ctrl or Command Z)">↶</button><button id="redo" title="Redo">↷</button>
@@ -17,7 +17,7 @@
 <aside id="left">
 <h2>Scene <span id="num"></span></h2>
 <input id="name" aria-label="Project name" maxlength="60">
-<div id="tree"></div>
+<button id="import" title="Add parts from a .forge or .obj file">＋ Import model</button><div id="tree"></div>
 <div class="row"><button id="copy">Duplicate</button><button id="delete">Delete</button></div>
 </aside>
 <article>
@@ -54,6 +54,12 @@
 <details><summary>Controls &amp; files</summary><p>Click a mesh or select a part in Scene. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
 </aside>
 </main>
+<dialog id="starters" aria-label="Choose a starting point">
+<div class="row"><strong>What do you want to build?</strong><div class="spacer"></div><button id="back">Close</button></div>
+<div class="row"><button id="blank">＋ Blank scene</button><button id="chooseFile">Open project</button><label><input type="checkbox" id="append"> Add template to current scene</label></div>
+<div id="cards"></div>
+<p>Every part is editable. Use Save project to keep a separate copy before starting a new scene.</p>
+</dialog>
 <dialog id="library" aria-label="Texture library">
 <div class="row"><strong>4K textures</strong><small id="found"></small><div class="spacer"></div><button id="done">Close</button></div>
 <div class="row"><input id="searchTexture" type="search" placeholder="Find a finish…" aria-label="Search textures"><select id="category" aria-label="Texture category"><option>All</option></select></div>

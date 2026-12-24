@@ -48,6 +48,128 @@ function sample(){
  block('Wing',tire,[0,1.18,1.93],[2.09,.084,.37],[.08,0,0]);
  return {format:'forge-model-1',name:'Rally 76',light:'Studio',objects};
 }
+// Revolve a bottom-to-top radius profile around Y, with shared pole vertices.
+function revolve(profile,n=32){
+ const points=[],faces=[];
+ let last;
+ for(const [r,y] of profile){
+  const row=[];
+  for(let i=0;i<n;i++){
+   const a=2*pi*i/n;
+   row.push(!r&&i?row[0]:points.push([r*Math.cos(a),y,r*Math.sin(a)])-1);
+  }
+  if(last)for(let i=0;i<n;i++){
+   const j=(i+1)%n;
+   if(row[i]!==row[j])faces.push(last[i],row[i],row[j]);
+   if(last[i]!==last[j])faces.push(last[i],row[j],last[j]);
+  }
+  last=row;
+ }
+ return Model.mesh({points,faces});
+}
+function capsule(){
+ const curve=[];
+ for(const sign of [-1,1])for(let i=0;i<=8;i++){
+  const t=(i+(sign<0?-8:0))*pi/16;
+  curve.push([Math.abs(t)===pi/2?0:.5*Math.cos(t),sign*.5+.5*Math.sin(t)]);
+ }
+ return revolve(curve);
+}
+function wedge(){
+ const points=[[-.5,-.5,-.5],[.5,-.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[-.5,.5,.5],[.5,.5,.5]];
+ const ids=[0,1,3,0,3,2,2,3,5,2,5,4,0,2,4,1,5,3,0,4,5,0,5,1];
+ return Model.mesh({points:ids.map(i=>points[i]),faces:ids.map((_,i)=>i)});
+}
+const primitive={
+ Cube:Mesh.box,Sphere:Mesh.sphere,Cylinder:Mesh.cylinder,Torus:Mesh.torus,Plane:Mesh.plane,
+ Cone:()=>revolve([[0,-.5],[.5,-.5],[0,.5]]),Capsule:capsule,
+ Pyramid:()=>revolve([[0,-.5],[.65,-.5],[0,.5]],4),Wedge:wedge,
+ Prism:()=>Mesh.cylinder(6),Tube:()=>revolve([[.36,-.5],[.5,-.5],[.5,.5],[.36,.5],[.36,-.5]]),
+ Bowl:()=>revolve([[0,-.3],[.26,-.3],[.45,-.11],[.5,.3],[.45,.3],[.4,-.09],[.23,-.24],[0,-.24]])
+};
+$('shape').replaceChildren(...Object.keys(primitive).map(n=>new Option(n,n)));
+const blank=()=>({format:'forge-model-1',name:'Untitled',light:'Studio',objects:[]});
+function starter(type){
+ if(type==='Vehicle')return sample();
+ const p=blank();p.name=type;
+ const ink='#253244',white='#f4e7ca',teal='#1eb3ab',orange='#ff742e',wood='#b96939',gold='#faba45';
+ function part(name,shape,color,pos,size,rot){
+  const o=object(name,primitive[shape](),color,pos,size,rot);
+  Object.assign(o,{roughness:.48,metalness:.08,clearcoat:.18});
+  p.objects.push(o);return o;
+ }
+ const box=(n,c,...args)=>part(n,'Cube',c,...args);
+ const ball=(n,c,...args)=>part(n,'Sphere',c,...args);
+ const drum=(n,c,...args)=>part(n,'Cylinder',c,...args);
+ const sides=[-1,1];
+ if(type==='Robot'){
+  box('Helmet',white,[0,2.08,0],[1.54,.99,1]);
+  box('Visor',ink,[0,2.08,-.49],[1.32,.69,.16]);
+  box('Chest',teal,[0,1.12,0],[1.06,.8,.76]);
+  box('Power cell',gold,[0,1.15,-.395],[.5,.16,.06]).emissive=.7;
+  drum('Antenna',ink,[0,2.74,0],[.055,.37,.055]);
+  ball('Beacon',orange,[0,2.98,0],[.23,.23,.23]);
+  for(const x of sides){
+   const s=x<0?'Left ':'Right ';
+   ball(s+'eye','#49f8ff',[x*.3,2.12,-.57],[.19,.32,.1]).emissive=.9;
+   drum(s+'ear',orange,[x*.8,2.06,0],[.49,.17,.49],[0,0,pi/2]);
+   part(s+'arm','Capsule',white,[x*.77,1.12,0],[.36,.42,.36],[0,0,x*.3]);
+   ball(s+'hand',ink,[x*.91,.65,0],[.41,.41,.41]);
+   drum(s+'leg',ink,[x*.29,.5,0],[.36,.56,.36]);
+   box(s+'boot',orange,[x*.29,.16,-.09],[.49,.32,.74]);
+  }
+ }else if(type==='Cabin'){
+  box('Walls',white,[0,1,0],[3.6,2,2.6]);
+  box('Stone footing',ink,[0,.12,0],[3.8,.24,2.8]);
+  box('Door',wood,[.65,.86,-1.33],[.76,1.63,.12]);
+  ball('Handle',gold,[.9,.88,-1.42],[.11,.11,.11]);
+  box('Window frame',wood,[-.81,1.14,-1.33],[1.17,1.03,.13]);
+  box('Window',teal,[-.81,1.14,-1.41],[1,.86,.07]);
+  box('Mullion',white,[-.81,1.14,-1.46],[.07,.88,.08]);
+  for(const x of sides){
+   part('Gable','Wedge',wood,[x*.9,2.53,0],[2.6,1.06,1.8],[0,-x*pi/2,0]);
+   box('Roof', '#ae3940',[x,2.56,0],[2.48,.18,3.18],[0,0,-x*.53]);
+  }
+  box('Chimney',ink,[1.09,2.84,.48],[.43,1.15,.46]);
+ }else if(type==='Pine grove'){
+  drum('Island', '#517945',[0,-.14,0],[4.3,.35,4.3]);
+  for(const [x,z,h] of [[0,.45,1.15],[-1,-.54,.78],[1.04,-.54,.62]]){
+   drum('Trunk',wood,[x,.56*h,z],[.28*h,1.12*h,.28*h]);
+   for(let i=0;i<3;i++){
+    const d=(1.94-.36*i)*h;
+    part('Canopy','Cone',['#125c50','#19845c','#6fa84e'][i],[x,(1.26+i*.61)*h,z],[d,1.51*h,d]);
+   }
+  }
+  for(const x of sides)ball('Stone','#8c9296',[x*.44,.07,-1.37],[.68,.55,.72]);
+ }else if(type==='Chair'){
+  box('Seat',teal,[0,1,0],[1.82,.28,1.76]);
+  box('Backrest',teal,[0,1.92,.76],[1.82,.94,.29],[-.12,0,0]);
+  for(const x of sides){
+   for(const z of sides)drum('Leg',wood,[x*.68,.47,z*.68],[.16,1,.16],[z*.13,0,-x*.13]);
+   box('Back support',wood,[x*.68,1.48,.77],[.14,1,.17]);
+  }
+ }else if(type==='Rocket'){
+  drum('Hull',white,[0,1.72,0],[1.29,2.38,1.29]);
+  part('Nose','Cone',orange,[0,3.53,0],[1.29,1.24,1.29]);
+  drum('Engine',ink,[0,.38,0],[.85,.45,.85]);
+  drum('Stripe',teal,[0,.94,0],[1.31,.22,1.31]);
+  part('Porthole','Torus',gold,[0,2.13,-.62],[.97,.97,.65]);
+  ball('Glass',ink,[0,2.13,-.6],[.68,.68,.24]);
+  for(const x of sides)part('Fin','Wedge',orange,[x*.92,.79,0],[.33,1.58,.88],[0,-x*pi/2,0]);
+ }else if(type==='Vase'){
+  const o=object('Ceramic',revolve([[0,-1],[.46,-1],[.79,-.72],[.86,-.32],[.76,.05],[.39,.5],[.35,.87],[.43,1],[.34,1],[.26,.87],[.3,.51],[.66,.05],[.75,-.32],[.67,-.68],[.4,-.87],[0,-.87]],48),teal,[0,1,0]);
+  p.objects.push(o);
+  for(const y of [.14,1.98])drum('Gold band',gold,[0,y,0],y<1?[1.31,.05,1.31]:[.87,.06,.87]);
+ }else if(type==='Hammer'){
+  drum('Handle',wood,[0,1.19,0],[.28,2.38,.28]);
+  drum('Grip',ink,[0,.59,0],[.36,.97,.36]);
+  box('Head',ink,[0,2.56,0],[1.88,.88,.89]);
+  for(const x of sides)box('End cap',gold,[x*.9,2.56,0],[.23,.99,1]);
+  box('Inlay',teal,[0,2.56,-.46],[.43,.43,.05],[0,0,pi/4]);
+ }
+ return p;
+}
+
 const skies={Studio:[[.036,.047,.071],[.42,.46,.56],[1.18,1.12,1.04]],Sunset:[[.13,.066,.08],[.53,.32,.37],[1.42,.75,.4]],Midnight:[[.007,.012,.035],[.15,.23,.4],[.33,.65,1.44]]};
 function validate(p){
  if(!p||p.format!=='forge-model-1'||!Array.isArray(p.objects)||p.objects.length>500||!Object.hasOwn(skies,p.light)||typeof p.name!=='string')throw Error('Choose a Forge model project or OBJ.');
@@ -64,8 +186,8 @@ function validate(p){
  }
  return p;
 }
-let doc;
-try{doc=validate(JSON.parse(localStorage.getItem(key)))}catch{doc=validate(window.solarSample||sample())}
+let doc,fresh=false;
+try{doc=validate(JSON.parse(localStorage.getItem(key)))}catch{doc=validate(window.solarSample||blank());fresh=!window.solarSample}
 let index=0,vertex=-1,face=-1,objects=[],yaw=2.38,pitch=.36,radius=6.8,target=[0,.77,0],wire=false,grid=true,ortho=false;
 let frame=0,playing=false,then=0,drag=null,projected=[],handles=[],w,h,project;
 const active=()=>doc.objects[index],past=[],future=[];
@@ -348,7 +470,7 @@ $('light').onchange=()=>change(()=>doc.light=$('light').value);
 $('undo').onclick=()=>history(past,future);$('redo').onclick=()=>history(future,past);
 function insert(o){index=doc.objects.push(o)-1;face=vertex=-1;$('mode').value='Object'}
 $('add').onclick=()=>change(()=>{
- const n=$('shape').value,mesh={Cube:Mesh.box,Sphere:Mesh.sphere,Cylinder:Mesh.cylinder,Torus:Mesh.torus,Plane:Mesh.plane}[n]();
+ const n=$('shape').value,mesh=primitive[n]();
  insert(object(n,mesh,'#ef9944',target.slice()));
 });
 $('copy').onclick=()=>change(()=>{
@@ -463,16 +585,77 @@ $('new').onclick=()=>{
  reset({format:'forge-model-1',name:'Untitled',light:'Studio',objects:[]});
  target=[0,0,0];radius=4;draw();
 };
-$('open').onclick=()=>$('file').click();
+const chooser=$('starters');
+function openGallery(){
+ pause();chooser.showModal();
+ if($('cards').childElementCount)return;
+ const canvas=el('canvas');
+ canvas.style.cssText='position:fixed;left:-500px;width:300px;height:190px';
+ document.body.append(canvas);
+ let preview;
+ try{
+  preview=new Forge.Renderer(canvas);
+  for(const type of ['Robot','Cabin','Pine grove','Chair','Rocket','Vase','Hammer','Vehicle']){
+   const project=starter(type),view=new Forge.Scene(),camera=view.camera;
+   const parts=project.objects.map(o=>Model.spawn(view,o));view.update(0);
+   const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
+   parts.forEach((e,i)=>{
+    const m=e.worldMatrix();
+    for(const v of project.objects[i].geometry.points){
+     const q=point(m,v);
+     for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],q[k]);hi[k]=Math.max(hi[k],q[k])}
+    }
+   });
+   camera.yaw=-2.57;camera.pitch=-.29;
+   camera.ortho=Math.max((hi[1]-lo[1])*.57+(hi[2]-lo[2])*.15,(hi[0]-lo[0]+hi[2]-lo[2])*.29);
+   camera.position=V.sub(V.lerp(lo,hi,.5),V.scale(camera.forward(),10));
+   view.fogDensity=0;view.fogColor=[.027,.036,.057];view.ambient=[.55,.56,.62];view.light.direction=[-.6,-1,.8];
+   preview.render(view);
+   const img=el('img');img.src=canvas.toDataURL();img.alt='';
+   const card=el('button');card.append(img,el('span',type));card.title=project.objects.length+' editable parts';
+   card.onclick=()=>{
+    chooser.close();
+    if($('append').checked&&doc.objects.length)merge(project);
+    else{yaw=2.57;pitch=.29;reset(project)}
+   };
+   $('cards').append(card);
+   for(const e of parts)preview.disposeMesh(e.mesh);
+  }
+ }finally{preview?.gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.remove()}
+}
+function merge(project){
+ if(!project.objects.length)return note('That project has no parts.');
+ const start=doc.objects.length;
+ const dx=start?bounds(objects.map((_,i)=>i))[1][0]+.5:0;
+ const added=clone(project.objects);
+ if(start){
+  let min=Infinity;
+  for(const o of added){
+   const e=new Forge.Entity({ ...o,...Model.sample(o,frame) }),m=e.worldMatrix();
+   for(const v of o.geometry.points)min=Math.min(min,point(m,v)[0]);
+  }
+  for(const o of added)for(const t of [o,...o.keys])t.position[0]+=dx-min;
+ }
+ change(()=>{
+  doc.objects.push(...added);index=start;face=vertex=-1;$('mode').value='Object';
+ });focus(true);
+}
+$('templates').onclick=openGallery;
+$('back').onclick=()=>chooser.close();
+$('blank').onclick=()=>{chooser.close();$('new').click()};
+$('chooseFile').onclick=()=>{chooser.close();$('open').click()};
+let appendFile=false;
+$('import').onclick=()=>{appendFile=true;$('file').click()};
+$('open').onclick=()=>{appendFile=false;$('file').click()};
 $('file').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;e.target.value='';
+ const append=appendFile,file=e.target.files[0];if(!file)return;e.target.value='';
  try{
   if(file.size>20000000)throw Error('File exceeds 20 MB.');
   const text=await file.text();
   if(/\.obj$/i.test(file.name)){
    const geometry=Model.parseOBJ(text);
    change(()=>insert({...object(file.name,Mesh.shared.box),geometry}));focus();
-  }else reset(validate(JSON.parse(text)));
+  }else (append?merge:reset)(validate(JSON.parse(text)));
  }catch(err){note(err.message)}
 };
 function download(blob,ext){
@@ -495,10 +678,12 @@ $('obj').onclick=()=>{
  download(new Blob([lines.join('\n')]),'obj');
 };
 document.addEventListener('keydown',e=>{
- if(drag||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ if(chooser.open||library.open||drag||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  const id=mod?({z:e.shiftKey?'redo':'undo',y:'redo',s:'save',d:'copy'})[k]:({f:'focus',delete:'delete',backspace:'delete',i:'key'})[k];
  if(id){e.preventDefault();$(id).click()}
 });
+if(!doc.objects.length){target=[0,0,0];radius=4}
 rebuild();focus(true);new ResizeObserver(draw).observe(overlay);
+if(fresh||location.hash==='#templates')openGallery();
 })();

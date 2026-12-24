@@ -351,3 +351,9 @@ const part = scene.spawn({
 The 75 original procedural color maps use triplanar projection in object space. No UV unwrap is needed. Roughness and metalness stay separate material controls. ID 0 disables texturing. IDs 1 through 75 identify built-in patterns. Use `Forge.Textures.pixels(id, 4096)` to generate sRGB RGBA pixels on demand.
 
 The renderer uses 256 px previews while a worker generates the 4096 px maps. Two distinct finishes can occupy full resolution simultaneously, prioritizing `renderer.textureFocus` and then scene order. Other finishes retain previews. Devices without a suitable texture size or worker support stay in preview mode. Use `renderer.textureSize(id)` to check residency. For still scenes, assign `renderer.onTextureReady = () => renderer.render(scene)` for progressive redraws.
+
+## Building models and scenes
+
+Choose **Templates** for the starter gallery, or **New** for an empty scene. Pick a shape and press **Add** to place it at the orbit center. Each part can be moved, reshaped, textured and animated separately.
+
+Use **Save project** before switching projects to keep a separate .forge file. **Open** replaces the current scene with a saved project. **Import model** adds another project's parts alongside the current model and preserves their relative positions and animation. **Add template to current scene** does the same for gallery models. OBJ files add geometry only. The combined scene uses the current lighting and timeline.
