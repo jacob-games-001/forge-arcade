@@ -179,7 +179,8 @@
         const p = mine().profile;
         const [ref, signature, ...extra] = token.replace(/\s/g,'').split('.');
         const expected = 'win_' + hex(await crypto.subtle.digest('SHA-256', enc.encode('island-v1:' + p.id)));
-        if (extra.length || ref !== expected || !signature) throw Error();
+        const deluxe = ref.startsWith('dlx_') || ref.startsWith('upg_');
+        if (extra.length || (ref !== expected && !(deluxe && ref.slice(4) === expected.slice(4))) || !signature) throw Error();
         const bytes = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
         const pub = await crypto.subtle.importKey('raw', bytes('WDrG3OBH2s1mlSZ7uxo66xdcTB4+m+iWK5EkLFI0A04='), 'Ed25519', false, ['verify']);
         if (!await crypto.subtle.verify('Ed25519', pub, bytes(signature), enc.encode('island-v1:' + ref))) throw Error();
@@ -187,9 +188,11 @@
         const current = latest.users[latest.current].profile;
         if (current.id !== p.id || mine().profile !== p || !Number.isSafeInteger(current.forgebucks)) throw Error();
         current.redeemed ||= [];
-        if (current.redeemed.includes(ref)) return false;
-        current.redeemed.push(ref);
-        current.forgebucks += 1000;
+        const full = 'dlx_' + expected.slice(4);
+        const due = [expected, ...(deluxe ? [full] : [])].filter(item => !current.redeemed.includes(item));
+        if (!due.length) return false;
+        current.redeemed.push(...due);
+        current.forgebucks += 1000 * due.length;
         current.updated_at = new Date().toISOString();
         localStorage.setItem(KEY, JSON.stringify(latest));
         store = latest;

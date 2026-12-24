@@ -39,14 +39,19 @@
     <strong style="color:var(--gold)">PART ONE · MAC AND WINDOWS</strong>
     <h2 id="island-title" style="margin:6px 0">The Island</h2>
     <p></p>
-    <b>$9.99 USD · Includes 1,000 bonus ForgeBucks</b>
+    <b id="island-price">$9.99 USD · Includes 1,000 bonus ForgeBucks</b>
     <div id="island-status" style="margin:12px 0 18px">
-      <label>Choose one edition
+      <label>Choose your platform
         <select id="island-platform" style="padding:9px;font-size:16px;border-radius:8px"><option value="mac">Mac app</option><option value="win">Windows PC</option></select>
       </label>
       <div style="margin:10px 0;padding:12px;border-left:3px solid var(--gold);background:#0002;font-size:14px">
         <div id="island-mac">Apple silicon · macOS 15+ · 779 MB<br>Apple hasn’t notarized this build. macOS may block it. Use Account → Use on another device to copy your purchasing profile to the app.</div>
-        <div id="island-win" hidden><strong>Windows browser edition 1.3 · 120 MB ZIP</strong><br>A shorter adaptation of all four chapters using the Mac game’s models. Follow dinosaur tracks through thunderstorms and watch the jungle reflect in the river. Choose High or Performance graphics and switch lightning flashes off in the menu. Maps, effects, sound and controls differ. The trailer labels both editions. Extract and play offline in updated Edge or Chrome with WebGL 2, keyboard and mouse. Tested in Chrome on Mac only. Saves stay in your browser. Claim your bonus here after purchase.</div>
+        <div id="island-win" hidden><label>Windows edition
+ <select id="island-tier" style="max-width:100%;padding:10px;font-size:16px;border-radius:8px">
+ <option value="win_">Standard · $9.99</option><option value="dlx_">Deluxe · $14.99</option><option value="upg_">Upgrade from Standard · $5.00</option></select></label>
+ <p id="island-extra" hidden style="padding:12px;background:#103a34;color:#f7f5e5;border-radius:8px">Deluxe adds three survival waves, two dinosaur skins, photo mode, six 4K composite textures, denser foliage, mist, puddles and boot prints. Separate download and saves. Use High for all effects.</p>
+ <div id="island-proof" hidden>Requires a prior Windows Standard purchase. Claim your Standard bonus below first and use the same checkout email and Forge profile. Includes 1,000 additional ForgeBucks.</div>
+ <br><strong id="island-size">Windows Standard · 120 MB ZIP</strong><br>A shorter adaptation of all four chapters using the Mac game’s models. Follow dinosaur tracks through thunderstorms and watch the jungle reflect in the river. Choose High or Performance graphics and switch lightning flashes off in the menu. Maps, effects, sound and controls differ. The trailer shows Mac and Windows Standard. Extract and play offline in updated Edge or Chrome with WebGL 2, keyboard and mouse. Tested in Chrome on Mac only. Saves stay in your browser. Claim your bonus here after purchase.</div>
       </div>
       <div>Pay once for the selected edition through Stripe. After manual payment review, we’ll email the ZIP and activation code. Delivery is not instant.</div>
       <div id="island-signin"><a href="account.html?next=index.html%23island">Sign in to Forge Arcade to buy</a></div>
@@ -57,9 +62,9 @@
         <button class="btn" type="button" style="margin-top:12px;width:100%" id="island-buy" disabled>Buy The Island · $9.99 USD</button>
         <details id="island-bonus" hidden style="margin:12px 0"><summary>Claim Windows bonus</summary>
           <input id="island-token" autocomplete="off" placeholder="Windows activation code" aria-label="Windows activation code">
-          <button id="island-claim" class="btn" type="button">Claim 1,000 ForgeBucks</button>
+          <button id="island-claim" class="btn" type="button">Claim Windows ForgeBucks</button>
         </details>
-        <div role="status" id="island-feedback" role="status" style="font-size:14px;margin-top:6px"></div>
+        <div role="status" id="island-feedback" style="font-size:14px;margin-top:6px"></div>
       </div>
     </div>
     <form method="dialog" class="actions">
@@ -102,7 +107,7 @@
 </div></footer>
 <script src="config.js"></script>
 <script src="avatar.js"></script>
-<script src="accounts.js"></script>
+<script src="accounts.js?v=deluxe1"></script>
 <script src="forgebucks.js"></script>
 <script src="intro.js"></script>
 <script src="games.js"></script>
@@ -123,7 +128,7 @@
   const card = (g) => `
     <a class="card" href="${link(g)}">
       <div class="thumb"><img src="${cover(g)}" alt="" loading="lazy">${g.type === 'mac' ? '<span class="badge">Mac + Windows</span>' : g.type === 'video' ? '<span class="badge">▶ Video</span>' : ''}</div>
-      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div>${g.type === 'mac' ? '<div class="stats">$9.99 USD · +1,000 ForgeBucks</div>' : `<div class="stats" data-stats="${esc(g.id)}"></div>`}</div>
+      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div>${g.type === 'mac' ? '<div class="stats">From $9.99 · Windows Deluxe $14.99</div>' : `<div class="stats" data-stats="${esc(g.id)}"></div>`}</div>
     </a>`;
   const real = games.filter((g) => g.realistic);
   if (real.length) { document.getElementById('real-sec').hidden = false; document.getElementById('real-grid').innerHTML = real.map(card).join(''); }
@@ -213,7 +218,7 @@ function statsHtml(live, visits) {
   });
 }
 </script>
-<script src="games/island/checkout.js"></script>
+<script src="games/island/checkout.js?v=deluxe1"></script>
 <script src="app.js"></script>
 </body>
 </html>
