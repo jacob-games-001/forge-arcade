@@ -85,3 +85,7 @@ label{display:block;margin-top:10px;font-size:12px;color:#cad0dc}label output,#f
 #lighting select{margin-top:6px}#lighting output{font-size:12px}
 #repeatRow .row{margin-top:8px}
 #mapping{flex:1}#spinMap{min-width:62px}#resolution{padding-top:6px;color:#ffc08c}
+.bevelRow{align-items:end;margin-bottom:10px}
+.bevelRow label{margin:0;flex:1;min-width:52px}
+.bevelRow input{width:100%;display:block;margin-top:4px}
+#bevel,#bake{color:#ffbe87;border-color:#865837}#bake{width:100%}

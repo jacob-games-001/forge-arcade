@@ -10,7 +10,7 @@ const clone=structuredClone,clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),fmt=x=>+x.t
 const note=s=>$('status').textContent=s;
 const rgb=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255)**2.2);
 const hex=c=>'#'+c.map(x=>Math.round(clamp(x,0,1)**(1/2.2)*255).toString(16).padStart(2,'0')).join('');
-const material={roughness:.24,metalness:.44,clearcoat:.64,emissive:0};
+const material={roughness:.24,metalness:.44,clearcoat:.64,emissive:0,relief:.55,reflections:0,opacity:1};
 function object(name,mesh,color='#e77c42',position=[0,0,0],scale=[1,1,1],rotation=[0,0,0]){
  return {name,geometry:Model.geometry(mesh),position,scale,rotation,color:rgb(color),...material,visible:true,keys:[]};
 }
@@ -187,6 +187,7 @@ function validate(p){
  const vector=v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6);
  let total=0;
  for(const o of p.objects){
+  o.relief??=.55;o.reflections??=0;o.opacity??=1;
   if(o.texture!=null&&(!Number.isInteger(o.texture)||o.texture<0||o.texture>75)||
      o.textureScale!=null&&(!Number.isFinite(o.textureScale)||o.textureScale<.05||o.textureScale>64)||
      o.textureFit!=null&&!['Stretch','Tile','World'].includes(o.textureFit)||
@@ -281,6 +282,7 @@ function draw(){
   for(const k in material)e[k]=o[k];
  });
  renderer.textureFocus=active()?.texture||0;
+ renderer.reflectionFocus=objects[index];
  renderer.render(scene);textureStatus();
  if(grid&&$('lighting').hidden){
   const step=10**Math.floor(Math.log10(radius/3)),cx=Math.round(target[0]/step),cz=Math.round(target[2]/step);
@@ -451,7 +453,7 @@ function triple(parent,k,values){
 for(const k in material){
  const label=el('label',k[0].toUpperCase()+k.slice(1)),out=el('output'),input=el('input');
  input.id=k;input.type='range';input.min=0;input.max=1;input.step=.01;
- label.append(out,input);$('sliders').append(label);
+ label.append(out,input);$(k==='relief'?'reliefControl':'sliders').append(label);
 }
 for(const k of ['color',...Object.keys(material)]){
  let old;
@@ -579,8 +581,14 @@ function update(){
  for(const k of o.keys){const m=el('i','◆');m.style.left=k.frame/1.2+'%';$('marks').append(m)}
 }
 $('preset').onchange=()=>{
- const vals={'Car paint':[.14,.63,1,0],Chrome:[.08,1,.45,0],Rubber:[.86,0,0,0],Neon:[.3,0,.1,1],Clay:[.72,0,0,0]}[$('preset').value];
- if(vals)change(()=>Object.keys(material).forEach((k,i)=>active()[k]=vals[i]));
+ const name=$('preset').value;
+ const vals={'Car paint':[.14,.63,1,0,.65,1],Chrome:[.08,1,.45,0,1,1],Glass:[.07,.08,1,0,1,.43],Rubber:[.86,0,0,0,0,1],Neon:[.3,0,.1,1,0,1],Clay:[.72,0,0,0,0,1]}[name];
+ if(vals)change(()=>{
+  const o=active();
+  [o.roughness,o.metalness,o.clearcoat,o.emissive,o.reflections,o.opacity]=vals;
+  if(name==='Chrome')o.color=rgb('#edf2fc');
+  if(name==='Glass')o.color=rgb('#94bcd3');
+ });
 };
 $('label').onchange=()=>change(()=>active().name=$('label').value.trim()||'Part');
 $('name').onchange=()=>change(()=>doc.name=$('name').value.trim()||'Untitled');
@@ -623,6 +631,17 @@ $('copy').onclick=()=>change(()=>{
  const o=clone(active());o.name+=' copy';for(const t of [o,...o.keys])t.position[0]+=.5;insert(o);
 });
 $('delete').onclick=()=>change(()=>{doc.objects.splice(index,1);face=vertex=-1});
+$('bevel').onclick=()=>change(()=>{
+ const o=active(),s=Model.sample(o,frame).scale;
+ const g={points:o.geometry.points.map(p=>p.map((x,i)=>x*s[i])),faces:o.geometry.faces};
+ const beveled=Model.bevel(g,$('bevelRadius').valueAsNumber,$('bevelSteps').valueAsNumber);
+ o.geometry={points:beveled.points.map(p=>p.map((x,i)=>x/s[i])),faces:beveled.faces};
+ face=vertex=-1;
+});
+$('bake').onclick=()=>change(()=>{
+ const o=active();o.geometry=Model.bakeRelief({...o,scale:Model.sample(o,frame).scale});
+ o.relief=0;face=vertex=-1;
+});
 $('divide').onclick=()=>change(()=>{active().geometry=Model.subdivide(active().geometry);face=vertex=-1});
 $('extrude').onclick=()=>change(()=>active().geometry=Model.extrude(active().geometry,face,$('depth').valueAsNumber));
 $('smooth').onclick=()=>change(()=>{

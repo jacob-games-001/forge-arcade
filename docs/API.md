@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.8.2)
+# Forge Engine API reference (v0.9.0)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -333,7 +333,7 @@ async function loadCar(scene) {
 - `Mesh.cylinder(segments = 32)` runs along Y. `Mesh.torus(radius = .38, tube = .12)` lies in XY.
 - `Model.geometry(mesh)` and `Model.parseOBJ(text)` return local XYZ points and flat triangle indices in `{points, faces}`. `Model.mesh(g)` builds a renderable mesh with area-weighted normals. Dispose replaced meshes with `renderer.disposeMesh(mesh)`.
 - `Model.subdivide(g)` splits each triangle into four. `Model.extrude(g, offset, distance)` moves one triangle along its normal and adds side walls. Offset is the first index in faces, a multiple of three. Both return geometry and share unchanged point arrays with the input.
-- Set entity roughness, metalness and clearcoat from 0 to 1 for studio reflections. Omitting roughness preserves legacy shading. Object materials use procedural reflections. The optional mirror floor reflects scene geometry.
+- Set entity roughness, metalness and clearcoat from 0 to 1 for studio reflections. Omitting roughness preserves legacy shading. Object materials use studio reflections by default. The optional mirror floor reflects scene geometry.
 - Transform keys use frames 0 through 120 at 24 fps. Rotation is in radians in files and degrees in the editor. Keys are sorted and linearly interpolated. Once a part has a key, editing a transform at a new frame creates another key.
 
 ## 4K texture library
@@ -385,4 +385,22 @@ scene.light.direction = [-0.83, -1, 0.46];
 scene.studio = { shadow: 0.8, softness: 1.45, rim: 0.38, floor: true, reflection: 0.42 };
 ```
 
-Shadow and reflection strength range from 0 to 1. Modeler supports softness from 0 to 3 and rim from 0 to 2. Opaque geometry casts directional shadows using a filtered 2048 px depth map. The horizontal floor follows the lowest opaque point and mirrors opaque objects above it. Object materials still use the procedural environment. Set scene.studio to null to disable these passes.
+Shadow and reflection strength range from 0 to 1. Modeler supports softness from 0 to 3 and rim from 0 to 2. Opaque geometry casts directional shadows using a filtered 2048 px depth map. The horizontal floor follows the lowest opaque point and mirrors opaque objects above it. Object materials can also capture neighboring geometry. Set scene.studio to null to disable these passes.
+
+### Surface relief, bevels and reflections in 0.9
+
+Choose a texture and drag **Relief** to change how surface details catch light. The renderer generates height alongside color, including rounded shoulders on bricks. This shading leaves the outline unchanged. **Bake relief into mesh** subdivides and displaces real vertices, then resets Relief to zero. Bake after sizing, beveling and positioning the texture. The baked shape persists in OBJ exports. Fine details depend on the vertex budget. Undo before changing the pattern if you want to remove baked detail.
+
+For a closed solid, choose **Geometry → Bevel**. Radius uses scene units at the current frame. Segments controls the number of steps around an edge from 1 to 8. Use a small radius on narrow parts. Complex or intersecting geometry may require cleanup. In code, Forge.Model.bevel(geometry, radius, segments) works in local mesh units. Forge.Model.bakeRelief(object) returns displaced geometry. Both keep the original mesh intact.
+
+Choose **Chrome**, **Glass** or **Car paint**, or adjust Reflections manually. Opacity controls transparency. Up to four reflective parts capture nearby opaque meshes, with priority given to the selected part. Each capture uses six 256 px views from the part center. Roughness blurs the result. Reflections approximate nearby geometry and exclude the studio floor, transparent objects and recursive reflections. Glass uses transparency without refraction. Set Reflections to zero to skip captures on a part.
+
+```js
+const chrome = scene.spawn({
+  mesh: Forge.Mesh.sphere(), roughness: .08, metalness: 1, reflections: 1
+});
+const brick = scene.spawn({
+  mesh: Forge.Mesh.box(), position: [1.3, 0, 0],
+  texture: 31, relief: .6, roughness: .7
+});
+```

@@ -207,7 +207,7 @@
   // Renderer
   // ===================================================================
   // Periodic color maps. Keep this function self-contained for the texture worker.
-  function texturePixels(id,size=4096){
+  function texturePixels(id,size=4096,heightMap=false){
     if(!Number.isInteger(id)||id<1||id>75||!Number.isInteger(size)||size<1||size>4096)throw RangeError('Invalid texture');
     const data=new Uint8ClampedArray(size*size*4),tau=Math.PI*2;
     const group=Math.floor((id-1)/5),j=(id-1)%5;
@@ -239,7 +239,7 @@
       const u=(x+.5)/size,v=(y+.5)/size;
       const grain=hash(x,y)-.5,low=noise(u,v,4),mid=noise(u,v,32),fine=noise(u,v,256);
       const cloud=low+.53*noise(u,v,8)+.32*mid+.18*noise(u,v,64)+.08*fine;
-      let k=1,add=0,R=0,G=0,B=0;
+      let k=1,add=0,R=0,G=0,B=0,relief;
       switch(group){
        case 0:{ // Flake lacquer, pearl and candy finishes
         const flake=noise(u,v,512);
@@ -254,6 +254,7 @@
         const p=Math.floor(a),q=Math.floor(d),over=((p+(j===1?-q:q))&(j===0?1:3))<(j===0?1:2);
         const s=over?frac(a):frac(d),l=over?frac(d):frac(a);
         k=(.38+.75*sin(Math.PI*s))*(over?1.42:.82)*(.9+.16*cos(tau*l)+.19*sin(tau*s*12)+grain*.22);
+        relief=.25+.42*sin(Math.PI*s)+.09*cos(tau*l);
         if(j===3&&!over){R=40;G=24}
         if(j===4&&p%6===0)B=80;
         break;
@@ -297,6 +298,8 @@
         const y0=v*(8+j*2)+fine*.046,row=Math.floor(y0),x0=u*(4+j)+(row&1)*(j===3?0:.5)+fine*.04;
         const a=abs(frac(x0)-.5),d=abs(frac(y0)-.5);
         k+=.38*(hash(Math.floor(x0)%(4+j),row)-.5)+.24*cloud+.2*fine+.17*grain;
+        const shoulder=Math.max(0,Math.min(1,(.48-a)/.066,(.46-d)/.13));
+        relief=.1+.72*Math.sqrt(shoulder*(2-shoulder))+.06*mid+.045*fine;
         if(a>.48||d>.46){k=.2;add=115+grain*25}
         else if(a>.46||d>.43)k*=.69;
         break;
@@ -366,19 +369,27 @@
         k+=.12*grain;break;
        }
       }
-      data[t++]=r*k+add+R;data[t++]=g*k+add+G;data[t++]=b*k+add+B;data[t++]=255;
+      // Pack material height into the unused channel of renderer-only maps.
+      if(heightMap&&relief===undefined){
+        if(group===0||group===2||group===8)relief=.5+.07*(k-1)+.018*fine;
+        else if(group===7)relief=.5+.26*(k-1)+.045*mid;
+        else if(group===3||group===9)relief=.1+.57*k;
+        else if(group===13)relief=.35+Math.max(R,G,B)/500;
+        else relief=.5+.26*(k-1)+.09*mid+.03*fine;
+      }
+      data[t++]=r*k+add+R;data[t++]=g*k+add+G;data[t++]=b*k+add+B;data[t++]=heightMap?255*relief:255;
     }
     return data;
   }
 
   // Generate the smaller fallback off the UI thread with the high resolution map.
   function generateMap({data:{id,size}}){
-    const pixels=texturePixels(id,size);
+    const pixels=texturePixels(id,size,true);
     if(size===4096){
       const small=new Uint8Array(1024*1024*4);
       for(let y=0,t=0;y<4096;y+=4)for(let x=0;x<4096;x+=4){
         const p=(y*4096+x)*4;
-        for(let c=0;c<3;c++){
+        for(let c=0;c<4;c++){
           let sum=0;
           for(let j=0;j<4;j++){
             const k=p+j*16384+c;
@@ -386,7 +397,7 @@
           }
           small[t++]=sum/16;
         }
-        small[t++]=255;
+
       }
       postMessage({id,size,pixels,small},[pixels.buffer,small.buffer]);
     }else postMessage({id,size,pixels},[pixels.buffer]);
@@ -501,6 +512,9 @@
   in vec3 vAxis;
   uniform highp sampler2D uMap;
   uniform float uTile;
+  uniform float uRelief;
+  uniform highp samplerCube uNeighbors;
+  uniform float uReflect;
   uniform vec3 uTileAxes;
   uniform vec2 uTileAngle;
   uniform float uTileOffset;
@@ -564,10 +578,20 @@
       weights /= max(dot(weights,vec3(1.)),.00001);
       vec3 p = vLocal*uTileAxes*uTile;
       mat2 spin=mat2(uTileAngle.x,uTileAngle.y,-uTileAngle.y,uTileAngle.x);
-      vec3 surface = texture(uMap,spin*p.zy+uTileOffset).rgb*weights.x
-                   + texture(uMap,spin*p.xz+uTileOffset).rgb*weights.y
-                   + texture(uMap,spin*p.xy+uTileOffset).rgb*weights.z;
-      base *= surface;
+      vec4 surface = texture(uMap,spin*p.zy+uTileOffset)*weights.x
+                   + texture(uMap,spin*p.xz+uTileOffset)*weights.y
+                   + texture(uMap,spin*p.xy+uTileOffset)*weights.z;
+      base *= surface.rgb;
+      // Convert height gradients to a world-space surface normal, independent of zoom.
+      if(uRelief>0.){
+        vec3 dx=dFdx(vWorld),dy=dFdy(vWorld);
+        vec3 tx=cross(dy,n),ty=cross(n,dx);
+        float det=dot(dx,tx);
+        float tileWorld=length(dx)/max(length(dFdx(p)),1.e-7);
+        vec3 grad=dFdx(surface.a)*tx+dFdy(surface.a)*ty;
+        if(abs(det)>1.e-15)n=normalize(n-grad*(uRelief*.021*tileWorld/det));
+        base*=1.-uRelief*.28*max(0.,.64-surface.a);
+      }
     }
     if (uChecker > 0.0) {
       vec3 c = floor(vWorld / uChecker + 0.001);
@@ -600,9 +624,15 @@
       float strip = abs(R.y-.39+.17*R.x);
       env += vec3(3.7,3.95,4.)*(1.-smoothstep(.02,.09+.42*r,strip))*pow(1.-r,2.);
       env += vec3(2.6,1.38,.7)*pow(max(dot(R,normalize(vec3(-.8,.25,.5))),0.),12.)*(1.-r);
+      if(uReflect>0.){
+        vec4 neighbor=textureLod(uNeighbors,R,r*6.);
+        vec3 captured=pow(neighbor.rgb/max(neighbor.a,.001),vec3(2.2));
+        env=mix(env,captured,neighbor.a*uReflect);
+      }
       vec3 rim = f0+(1.-f0)*pow(1.-nv,5.);
       lit = base*(1.-metal)*(amb+direct*diff*.8)+specular*diff*direct;
       lit += env*(rim*(1.-.62*r)+uSurface.z*(.045+.42*pow(1.-nv,4.)));
+      if(uReflect>0.)lit+=env*uReflect*(1.-metal)*.4;
       lit = lit/(1.+lit*.64);
     }
     float edge=pow(1.-clamp(dot(n,V),0.,1.),3.);
@@ -668,7 +698,7 @@
       if(ids.has(this.textureFocus))order.unshift(...order.splice(order.indexOf(this.textureFocus),1));
       const jobs=[];
       order.forEach((id,i)=>{
-        if(!this.maps.has(id))this.maps.set(id,{preview:this._map(texturePixels(id,256),256),size:256});
+        if(!this.maps.has(id))this.maps.set(id,{preview:this._map(texturePixels(id,256,true),256),size:256});
         const item=this.maps.get(id);
         item.target=Math.min(this.mapLimit,i<2?4096:i<10?1024:512);
         if(item.full&&item.target<4096){
@@ -676,7 +706,7 @@
         }
         if(item.size>item.target){
           this.gl.deleteTexture(item.preview);
-          item.size=item.target;item.preview=this._map(texturePixels(id,item.size),item.size);
+          item.size=item.target;item.preview=this._map(texturePixels(id,item.size,true),item.size);
         }
         if(this.textureSize(id)<item.target)jobs.push({id,size:item.target});
       });
@@ -849,7 +879,67 @@
       return vp;
     }
 
-    _studio(scene,parts,vp){
+    _cube(size){
+      const gl=this.gl,tex=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP,tex);
+      gl.texStorage2D(gl.TEXTURE_CUBE_MAP,1+Math.log2(size),gl.RGBA8,size,size);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      return tex;
+    }
+
+    // Render neighbors into six faces. Never sample a texture while writing it.
+    _captureReflections(scene,parts,targets,vp){
+      const gl=this.gl,u=this.u,size=256;
+      this.captures??=new Map();
+      const candidates=targets.filter(e=>e.reflections>0);
+      const focus=candidates.indexOf(this.reflectionFocus);
+      if(focus>0)candidates.unshift(...candidates.splice(focus,1));
+      const selected=candidates.slice(0,4);
+      for(const [e,tex] of this.captures)if(!selected.includes(e)){
+        gl.deleteTexture(tex);this.captures.delete(e);
+      }
+      gl.uniform1i(u.uNeighbors,2);
+      gl.activeTexture(gl.TEXTURE2);
+      this.emptyCube??=this._cube(1);
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP,this.emptyCube);
+      gl.activeTexture(gl.TEXTURE0);
+      if(!selected.length)return;
+      if(!this.captureFbo){
+        this.captureFbo=gl.createFramebuffer();
+        this.captureDepth=gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER,this.captureDepth);
+        gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,size,size);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.captureFbo);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,this.captureDepth);
+      gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);
+      const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+      this.capturing=true;
+      for(const target of selected){
+        const center=this._studioBounds([target]).center;
+        const proj=Mat4.perspective(Math.PI/2,1,Math.max(.0001,scene.camera.near*.1),scene.camera.far);
+        if(!this.captures.has(target))this.captures.set(target,this._cube(size));
+        const tex=this.captures.get(target);
+        gl.uniform3fv(u.uCameraPos,center);
+        for(let i=0;i<6;i++){
+          const up=i===2?[0,0,1]:i===3?[0,0,-1]:[0,-1,0];
+          const view=Mat4.lookAt(center,Vec3.add(center,dirs[i]),up);
+          gl.uniformMatrix4fv(u.uViewProj,false,Mat4.multiply(proj,view));
+          gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,tex,0);
+          gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+          for(const part of parts)if(part!==target)this._draw(part);
+        }
+        gl.bindTexture(gl.TEXTURE_CUBE_MAP,tex);
+        gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+      }
+      this.capturing=false;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,this.canvas.width,this.canvas.height);
+      gl.uniform3fv(u.uCameraPos,scene.camera.position);
+      gl.uniformMatrix4fv(u.uViewProj,false,vp);
+    }
+
+    _studio(scene,parts,vp,transparent){
       const gl=this.gl,u=this.u,fx=scene.studio,cam=scene.camera;
       gl.uniform1i(u.uDepth,1);
       gl.uniform1f(u.uShadow,0);gl.uniform1f(u.uFloor,0);
@@ -857,7 +947,10 @@
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D,this.blank);
       gl.activeTexture(gl.TEXTURE0);
-      if(!fx||!parts.length)return;
+      if(!fx||!parts.length){
+        this._captureReflections(scene,parts,parts.concat(transparent),vp);
+        return;
+      }
       const box=this._studioBounds(parts);
       if(fx.shadow>0){
         const matrix=this._shadowPass(parts,box,Vec3.normalize(scene.light.direction));
@@ -869,6 +962,7 @@
           gl.uniform1f(u.uSpread,(fx.softness??1)/this.shadowTarget.size);
         }
       }
+      this._captureReflections(scene,parts,parts.concat(transparent),vp);
       if(!fx.floor||cam.position[1]<=box.y)return;
       const y=box.y,reflect=fx.reflection??0;
       // Reflect the camera across the floor. The winding reverses under reflection.
@@ -934,7 +1028,7 @@
       this.drawCalls = 0;
       gl.disable(gl.BLEND);
       gl.depthMask(true);
-      this._studio(scene,opaque,viewProj);
+      this._studio(scene,opaque,viewProj,transparent);
       for (const e of opaque) this._draw(e);
       if (transparent.length) {
         gl.enable(gl.BLEND);
@@ -951,6 +1045,12 @@
       gl.uniformMatrix4fv(u.uModel, false, model);
       gl.uniformMatrix3fv(u.uNormalMat, false, Mat4.normalMatrix(model));
       gl.uniform3fv(u.uColor, e.color);
+      const capture=!this.capturing&&this.captures.get(e);
+      gl.uniform1f(u.uReflect,capture?e.reflections:0);
+      if(capture){
+        gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_CUBE_MAP,capture);gl.activeTexture(gl.TEXTURE0);
+      }
+      gl.uniform1f(u.uRelief,e.relief);
       const item=this.maps.get(e.texture);
       gl.bindTexture(gl.TEXTURE_2D,item?.full||item?.preview||this.blank);
       gl.uniform1f(u.uTile,item?e.textureScale:0);
@@ -1005,6 +1105,8 @@
       this.emissive = opts.emissive ?? 0;
       this.checker = opts.checker ?? 0;
       this.texture = opts.texture ?? 0;
+      this.relief = opts.relief ?? .55;
+      this.reflections = opts.reflections ?? 0;
       this.textureScale = opts.textureScale ?? 1;
       this.textureFit = opts.textureFit ?? 'Tile';
       this.textureAngle = opts.textureAngle ?? 0;
@@ -2041,6 +2143,115 @@
       g.points.forEach((p,i)=>v.push(...p,...Vec3.normalize(normals[i])));
       return new Mesh(v,g.faces);
     },
+    // Offset each face toward the solid, then bridge adjacent faces with arcs.
+    bevel(g,radius=.06,steps=4){
+      this.validate(g);
+      if(!(Number.isFinite(radius)&&radius>0&&Number.isInteger(steps)&&steps>=1&&steps<=8))throw Error('Use a positive radius and 1–8 segments.');
+      const V=Vec3,vertices=[],weld=new Map(),edges=new Map(),triangles=[];
+      const ids=g.points.map(p=>{
+        const key=p.map(x=>Math.round(x*1e6)).join();
+        if(!weld.has(key))weld.set(key,vertices.push({p,normals:new Map(),ring:new Map()})-1);
+        return weld.get(key);
+      });
+      const keyOf=n=>n.map(x=>Math.round(x*1e5)).join();
+      for(let i=0;i<g.faces.length;i+=3){
+        const t=g.faces.slice(i,i+3).map(k=>ids[k]);
+        if(new Set(t).size<3)continue;
+        const n=V.normalize(this.normal(g,i));
+        if(!V.length(n))continue;
+        triangles.push({t,n});
+        for(let j=0;j<3;j++){
+          const a=t[j],b=t[(j+1)%3],key=Math.min(a,b)+':'+Math.max(a,b);
+          vertices[a].normals.set(keyOf(n),n);
+          const other=edges.get(key);
+          if(!other)edges.set(key,{a,b,n});
+          else if(other.m||other.b!==a)throw Error('Bevel needs a closed mesh with consistent face directions.');
+          else other.m=n;
+        }
+      }
+      const points=[],faces=[];
+      for(const v of vertices){
+        // Solve the offset plane constraints at each original corner.
+        let shift=[0,0,0];
+        for(let pass=0;pass<16;pass++)for(const n of v.normals.values()){
+          shift=V.add(shift,V.scale(n,radius-V.dot(shift,n)));
+        }
+        v.center=V.sub(v.p,shift);v.path=new Map();
+      }
+      function corner(i,n){
+        const v=vertices[i],key=keyOf(n);
+        if(!v.ring.has(key)){
+          if(points.length>=65535)throw Error('Too many vertices. Use fewer segments.');
+          v.ring.set(key,points.push(V.add(v.center,V.scale(n,radius)))-1);
+        }
+        return v.ring.get(key);
+      }
+      for(const {t,n} of triangles){
+        const [a,b,c]=t.map(i=>corner(i,n));
+        if(V.dot(n,V.cross(V.sub(points[b],points[a]),V.sub(points[c],points[a])))<=0)throw Error('Radius too large for a face. Try a smaller bevel.');
+        faces.push(a,b,c);
+      }
+      for(const {a,b,n,m} of edges.values()){
+        if(!m)throw Error('Bevel needs a closed solid. Give your outline depth first.');
+        if(keyOf(n)===keyOf(m))continue;
+        if(V.dot(n,m)<-.99999)throw Error('Overlapping faces cannot be beveled.');
+        if(V.dot(V.sub(vertices[b].center,vertices[a].center),V.sub(vertices[b].p,vertices[a].p))<=0)
+          throw Error('Bevel would collapse an edge. Reduce the radius.');
+        let left=corner(a,n),right=corner(b,n);
+        for(let j=1;j<=steps;j++){
+          const d=V.normalize(V.lerp(n,m,j/steps)),l=corner(a,d),r=corner(b,d);
+          faces.push(right,left,l,right,l,r);
+          vertices[a].path.set(l,left);vertices[b].path.set(right,r);
+          left=l;right=r;
+        }
+      }
+      for(const v of vertices){
+        if(v.normals.size<3)continue;
+        const axis=V.normalize([...v.normals.values()].reduce((s,n)=>V.add(s,n),[0,0,0]));
+        const c=points.push(V.add(v.center,V.scale(axis,radius)))-1;
+        for(const [a,b] of v.path)faces.push(a,b,c);
+      }
+      return this.validate({points,faces});
+    },
+    // Tessellate and physically displace a copy of the visible texture. Weld
+    // coincident positions during displacement to keep hard-edge seams closed.
+    bakeRelief(o){
+      if(!o.texture||!o.relief)throw Error('Choose a texture and raise Relief first.');
+      let g=this.validate(o.geometry);
+      while(g.faces.length<=48000&&g.points.length+g.faces.length<65000)g=this.subdivide(g);
+      const mesh=this.mesh(g),n=512,map=texturePixels(o.texture,n,true);
+      const {abs,cos,sin,PI,floor}=Math,angle=(o.textureAngle||0)*PI/180;
+      const scale=o.scale,legacy=o.textureFit==='Stretch',axes=legacy?[1,1,1]:scale.slice();
+      if((o.textureFit||'Tile')==='Tile'){
+        const middle=scale.slice().sort((a,b)=>a-b)[1];
+        for(let k=0;k<3;k++)axes[k]/=middle;
+      }
+      if(!legacy&&(o.texture===24||o.texture===25)){
+        const width=axes[abs(sin(angle))>.5?2:0];
+        for(let k=0;k<3;k++)axes[k]/=width;
+      }
+      const sample=(x,y)=>{
+        const u=floor(n*(cos(angle)*x-sin(angle)*y+(legacy?0:.5)))&(n-1);
+        const v=floor(n*(sin(angle)*x+cos(angle)*y+(legacy?0:.5)))&(n-1);
+        return map[(v*n+u)*4+3]/255;
+      };
+      const groups=new Map(),repeat=o.textureScale||1;
+      const corners=g.points.map((p,i)=>{
+        const key=p.map(x=>Math.round(x*1e6)).join();
+        if(!groups.has(key))groups.set(key,{p,normal:[0,0,0]});
+        const c=groups.get(key);
+        for(let k=0;k<3;k++)c.normal[k]+=mesh.vertices[i*6+3+k];
+        return c;
+      });
+      const depth=.036*o.relief*Math.min(...scale)/Math.max(1,repeat);
+      for(const c of groups.values()){
+        const normal=Vec3.normalize(c.normal),w=normal.map(x=>x**6);
+        const [x,y,z]=c.p.map((p,k)=>p*axes[k]*repeat);
+        const h=(sample(z,y)*w[0]+sample(x,z)*w[1]+sample(x,y)*w[2])/(w[0]+w[1]+w[2]||1);
+        c.result=c.p.map((v,k)=>v+depth*(h-.5)*normal[k]/scale[k]);
+      }
+      return this.validate({points:corners.map(c=>c.result.slice()),faces:g.faces.slice()});
+    },
     subdivide(g){
       this.validate(g);
       if(g.faces.length>150000)throw Error('Too many triangles to subdivide.');
@@ -2095,11 +2306,11 @@
     },
     spawn(scene,o){
       return scene.spawn({name:o.name,mesh:this.mesh(o.geometry),position:o.position,rotation:o.rotation,scale:o.scale,
-        color:o.color,texture:o.texture,textureScale:o.textureScale,textureAngle:o.textureAngle,textureFit:o.textureFit,roughness:o.roughness,metalness:o.metalness,clearcoat:o.clearcoat,emissive:o.emissive,visible:o.visible});
+        color:o.color,opacity:o.opacity,reflections:o.reflections,relief:o.relief,texture:o.texture,textureScale:o.textureScale,textureAngle:o.textureAngle,textureFit:o.textureFit,roughness:o.roughness,metalness:o.metalness,clearcoat:o.clearcoat,emissive:o.emissive,visible:o.visible});
     }
   };
 
-  const VERSION = '0.8.2';
+  const VERSION = '0.9.0';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

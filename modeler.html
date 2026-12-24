@@ -48,16 +48,21 @@
 <button id="positionReset" title="Place the pivot at the origin">Center</button>
 <button id="rotationReset">Reset rotation</button><button id="scaleReset">Reset scale</button></div>
 <h3>Material</h3>
-<div class="row"><input id="color" aria-label="Base color" type="color"><select id="preset" aria-label="Material preset"><option>Custom</option><option>Car paint</option><option>Chrome</option><option>Rubber</option><option>Neon</option><option>Clay</option></select></div>
+<div class="row"><input id="color" aria-label="Base color" type="color"><select id="preset" aria-label="Material preset"><option>Custom</option><option>Car paint</option><option>Chrome</option><option>Glass</option><option>Rubber</option><option>Neon</option><option>Clay</option></select></div>
 <h3>Texture · 4K</h3>
 <div class="row"><button id="browse">Browse 75 textures</button><button id="clearTexture" hidden>Clear</button></div>
 <div id="repeatRow" hidden>
 <div class="row"><select id="mapping" aria-label="Texture mapping"><option value="Tile">Scale with object</option><option value="World">Tile per unit</option><option value="Stretch">Stretch to fit</option></select><button id="spinMap" title="Rotate texture 90 degrees">↻ 0°</button></div>
 <label>Repeat <input id="tiling" type="number" min=".05" max="64" step=".01"><output id="resolution"></output></label>
 <input type="range" min="-4.32" max="6" step=".01" id="tileSlider" aria-label="Texture repeat">
+<div id="reliefControl"></div>
+<button id="bake" title="Subdivide and permanently raise this mesh using the current relief. Undo to reverse.">Bake relief into mesh</button>
 </div>
 <div id="sliders"></div>
 <h3>Geometry</h3><div id="meshStats"></div>
+<div class="row bevelRow"><label>Radius<input id="bevelRadius" type="number" min=".001" step=".01" value=".06"></label>
+<label>Segments<input id="bevelSteps" type="number" min="1" max="8" step="1" value="4"></label>
+<button id="bevel">Bevel</button></div>
 <div class="row"><button id="divide">Subdivide</button><button id="smooth">Smooth</button></div>
 <div class="row"><button id="mirror">Mirror X</button><button id="weld" aria-pressed="true" title="Move coincident vertices together">Linked points</button></div>
 <div id="vertex" hidden></div>
@@ -75,7 +80,7 @@
 <button id="resetLights">Reset lighting</button>
 </section>
 <p id="status" role="status"></p>
-<details><summary>Controls &amp; files</summary><p>Click a mesh or select a part in Scene. G moves, R rotates and S scales. Escape cancels a drag. Snap uses 0.1 units, 15 degrees or 10% increments. Ground places the bottom of the part on the grid. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
+<details><summary>Controls &amp; files</summary><p>Use Relief to shade texture height. Bake relief into mesh creates real vertices for OBJ export. Bevel closed solids before baking. Reflections capture nearby opaque objects on up to four parts, prioritizing the selection.</p><p>Click a mesh or select a part in Scene. G moves, R rotates and S scales. Escape cancels a drag. Snap uses 0.1 units, 15 degrees or 10% increments. Ground places the bottom of the part on the grid. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
 </aside>
 </main>
 <dialog id="sketch" aria-label="Draw a custom shape">
