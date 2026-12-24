@@ -2,7 +2,7 @@
  const A=window.ForgeAccount,F=window.ForgeBucks,$=id=>document.getElementById(id);
  await A.ready;
  const owner=A.profile?.id,frame=$('arena');
- const titles=['Lightfall','Gem Trail','Fuse Vault','Solar Run','Skybreak','Iron Grid'],types=['Logic','Pathfinding','Tile fusion','3D · Racing','3D · Flight','3D · Survival'];
+ const titles=['Lightfall','Gem Trail','Fuse Vault','Solar Run','Skybreak','Iron Grid'],types=['Logic','Pathfinding','Tile fusion','3D · Coastal sprint','3D · Flight','3D · Survival'];
  let data,current=-1,ready=false,library;
  $('full').onclick=async()=>{
   try{if(!frame.requestFullscreen)throw Error();await frame.requestFullscreen();frame.focus()}
@@ -56,15 +56,17 @@
  }
  function scores(){
   const goal=data.goals[current],best=data.mine.find(x=>x.game===current)?.score||0;
-  $('goal').textContent='Score '+goal+' points';
+  const racing=current===3&&data.sprint;
+  const time=n=>((60001-n)/1000).toFixed(3)+' s';
+  $('goal').textContent=racing?'Finish in '+time(goal)+' or less':'Score '+goal+' points';
   $('meter').max=goal;$('meter').value=Math.min(best,goal);
-  $('progress').textContent='Best '+best+' / '+goal+(A.profile.plus.crests.includes(data.week)?' · ◆ Crest earned':'');
+  $('progress').textContent=(racing?(best?'Personal best · '+time(best):'Complete the sprint to post a time.'):'Best '+best+' / '+goal)+(A.profile.plus.crests.includes(data.week)?' · ◆ Crest earned':'');
   $('leaders').replaceChildren();$('alias').textContent='You play as '+data.name;
   for(const row of data.boards[current]){
    const li=document.createElement('li'),b=document.createElement('b');
-   li.textContent=row.alias;b.textContent=row.score;li.append(b);$('leaders').append(li);
+   li.textContent=row.alias;b.textContent=racing?time(row.score):row.score;li.append(b);$('leaders').append(li);
   }
-  if(!data.boards[current].length)$('alias').append('. First score takes the lead!');
+  if(!data.boards[current].length)$('alias').append(racing?'. First finish takes the lead!':'. First score takes the lead!');
  }
  function select(i){
   const previous=current;
@@ -75,7 +77,7 @@
   frame.title=titles[i];
   document.querySelector('.split').classList.toggle('action',i>=3);
   [...$('ultra').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j+3));
-  $('rules').textContent=['Clear the board for 1,300 points minus 50 per tap.','Every gem is worth its number × 10. Finish the trail to submit.','Earn 10× the number on the tile you merge. Finish all turns or run out of pairs to submit.','Pass as many cars as possible in 60 seconds. Close passes earn 120 points. Use arrows or A/D to steer. Drag to orbit, scroll to zoom and press R to reset the camera.','Fly through the center of each ring for 100 points. Arrows or WASD steer.','Survive for 60 seconds. Each enemy destroyed earns 100 points.'][i];
+  $('rules').textContent=['Clear the board for 1,300 points minus 50 per tap.','Every gem is worth its number × 10. Finish the trail to submit.','Earn 10× the number on the tile you merge. Finish all turns or run out of pairs to submit.','Race five drivers to the 1.8 km finish in under 60 seconds. Hold W or ↑ for gas, steer with A/D or ←/→, brake with S or ↓ and boost with Space. Follow closely for a slipstream. Fastest finish tops the weekly board. Drag to orbit, scroll to zoom and press R to reset the camera.','Fly through the center of each ring for 100 points. Arrows or WASD steer.','Survive for 60 seconds. Each enemy destroyed earns 100 points.'][i];
   $('title').textContent=titles[i];$('type').textContent=types[i].toUpperCase();
   $('result').textContent='';
   [...$('titles').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
@@ -104,7 +106,7 @@
    if(r.week!==week){location.reload();return}
    data=r;
    await A.syncPacks();scores();
-   $('result').textContent=run?titles[run.game]+' score verified.':'Scores refreshed.';
+   $('result').textContent=run?titles[run.game]+(run.game===3?' time verified.':' score verified.'):'Scores refreshed.';
   }catch{$('result').textContent='Could not verify this round. Check your connection and reload for the current week.'}
  }
  window.addEventListener('message',e=>{
