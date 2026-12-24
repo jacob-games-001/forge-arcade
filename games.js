@@ -5,6 +5,16 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'island',
+    type: 'mac',
+    title: 'The Island',
+    creator: 'Forge Arcade',
+    description: 'Survive a helicopter crash, spend a night in the ranger tower and race across the dinosaur plains. Can you reach Kestrel Air Base and fly the C-17 out with Priya and Tank?',
+    genre: 'Dinosaur survival · Mac only',
+    cover: 'cover.jpg',
+    added: '2026-12-23',
+  },
+  {
     id: 'test-engine-ultra',
     title: 'Test Engine Ultra',
     creator: 'Forge Graphics Team',

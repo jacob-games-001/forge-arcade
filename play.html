@@ -133,7 +133,8 @@
   
   function load() {
     const id = decodeURIComponent(location.hash.slice(1));
-    const g = games.find((x) => x.id === id) || games[0];
+    if (id === 'island') { location.replace('index.html#island'); return; }
+    const g = games.find((x) => x.id === id) || games.find(x => x.type !== 'mac');
     if (!g) return;
     document.title = g.title + ' · Forge Arcade';
     document.getElementById('title').textContent = g.title;

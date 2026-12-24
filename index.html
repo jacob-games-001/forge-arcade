@@ -22,7 +22,7 @@
 <div class="hero"><div class="wrap">
   <div>
     <h1>Play games made with Forge Engine</h1>
-    <p>Free 3D games that run right in your browser, with nothing to install. Every game here was built by a creator using Forge Engine, and you can make one too.</p>
+    <p>Play free games in your browser or explore The Island, a four-chapter survival adventure for Mac.</p>
     <div class="actions">
       <a class="btn" href="#games">Browse games</a>
       <a class="btn ghost" href="play.html#trailer">▶ Watch the trailer</a>
@@ -33,6 +33,20 @@
   <a class="feature" id="feature" href="#"></a>
 </div></div>
 
+<dialog id="island-details" aria-labelledby="island-title" style="width:min(94vw,560px);padding:0;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink)">
+  <video aria-label="The Island gameplay trailer" controls playsinline preload="none" poster="games/island/cover.jpg" src="games/island/trailer.mp4" style="display:block;width:100%;aspect-ratio:16/9;background:#000"></video>
+  <div style="padding:22px">
+    <strong style="color:var(--gold)">MAC ONLY · PART ONE</strong>
+    <h2 id="island-title" style="margin:6px 0">The Island</h2>
+    <p></p>
+    <b>$9.99 USD · Includes 1,000 bonus ForgeBucks</b>
+    <div id="island-status" style="margin:10px 0 18px;color:var(--soft)">Coming soon to Forge Arcade for Mac. This game requires the native Mac app.</div>
+    <form method="dialog" class="actions">
+      <button type="button" id="island-open" class="btn" hidden>View in Mac app</button>
+      <button class="btn ghost">Back to games</button>
+    </form>
+  </div>
+</dialog>
 <section id="games"><div class="wrap">
   <a class="learn-strip" href="learn.html"><span>🎓</span><div><b>Want to make your own game?</b><small>Watch the videos on the Learn page. No experience needed!</small></div><span class="go">Learn →</span></a>
   <div id="real-sec" hidden>
@@ -78,30 +92,50 @@
   const games = window.FORGE_GAMES || [];
   const folder = (g) => (g.type === 'video' ? 'videos/' : 'games/') + encodeURIComponent(g.id);
   const cover = (g) => `${folder(g)}/${encodeURIComponent(g.cover || 'cover.svg')}`;
-  const link = (g) => `play.html#${encodeURIComponent(g.id)}`;
+  const link = (g) => g.type === 'mac' ? '#island' : `play.html#${encodeURIComponent(g.id)}`;
   const f = games.find((g) => g.type !== 'video');
   if (f) {
     const el = document.getElementById('feature');
     el.href = link(f);
-    el.innerHTML = `<img src="${cover(f)}" alt=""><div class="cap"><div><b>${esc(f.title)}</b><span>by ${esc(f.creator)} · ${esc(f.genre)}</span></div><span class="play-badge">▶ Play</span></div>`;
+    el.innerHTML = `<img src="${cover(f)}" alt=""><div class="cap"><div><b>${esc(f.title)}</b><span>by ${esc(f.creator)} · ${esc(f.genre)}</span></div><span class="play-badge">${f.type === 'mac' ? 'Details' : '▶ Play'}</span></div>`;
   }
   const card = (g) => `
     <a class="card" href="${link(g)}">
-      <div class="thumb"><img src="${cover(g)}" alt="" loading="lazy">${g.type === 'video' ? '<span class="badge">▶ Video</span>' : ''}</div>
-      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div><div class="stats" data-stats="${esc(g.id)}"></div></div>
+      <div class="thumb"><img src="${cover(g)}" alt="" loading="lazy">${g.type === 'mac' ? '<span class="badge">Mac only</span>' : g.type === 'video' ? '<span class="badge">▶ Video</span>' : ''}</div>
+      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div>${g.type === 'mac' ? '<div class="stats">$9.99 USD · +1,000 ForgeBucks</div>' : `<div class="stats" data-stats="${esc(g.id)}"></div>`}</div>
     </a>`;
   const real = games.filter((g) => g.realistic);
   if (real.length) { document.getElementById('real-sec').hidden = false; document.getElementById('real-grid').innerHTML = real.map(card).join(''); }
-  document.getElementById('grid').innerHTML = games.filter((g) => g.type !== 'video').map((g) => `
-    <a class="card" href="${link(g)}">
-      <div class="thumb"><img src="${cover(g)}" alt="" loading="lazy">${g.type === 'video' ? '<span class="badge">▶ Video</span>' : ''}</div>
-      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div><div class="stats" data-stats="${esc(g.id)}"></div></div>
-    </a>`).join('');
+  document.getElementById('grid').innerHTML = games.filter((g) => g.type !== 'video').map(card).join('');
+  const island = games.find(g => g.id === 'island');
+  if (island) {
+    const details = document.getElementById('island-details');
+    details.querySelector('p').textContent = island.description;
+    const trailer = details.querySelector('video');
+    const launch = document.getElementById('island-open');
+    details.addEventListener('close', () => trailer.pause());
+    launch.addEventListener('click', () => {
+      details.close();
+      window.webkit.messageHandlers.forge.postMessage({open:'island'});
+    });
+    const openIsland = () => {
+      const native = !!(window.FORGE_APP_GAMES?.some(g => g.id === 'island') && window.webkit?.messageHandlers?.forge);
+      launch.hidden = !native;
+      launch.style.display = native ? 'inline-flex' : 'none';
+      document.getElementById('island-status').hidden = native;
+      if (!details.open) details.showModal();
+    };
+    document.querySelectorAll('a[href="#island"]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      openIsland();
+    }));
+    if (location.hash === '#island') window.addEventListener('load', openIsland, {once:true});
+  }
   if (window.ForgeLive) {
     const live = {}, visits = {};
     const fill = () => document.querySelectorAll('[data-stats]').forEach((el) => { el.innerHTML = statsHtml(live[el.dataset.stats], visits[el.dataset.stats]); });
     fill();
-    ForgeLive.visits(games.map((g) => g.id)).then((v) => { Object.assign(visits, v); fill(); });
+    ForgeLive.visits(games.filter(g => g.type !== 'mac').map((g) => g.id)).then((v) => { Object.assign(visits, v); fill(); });
     ForgeLive.watch((c) => { for (const g of games) live[g.id] = c[g.id] || 0; fill(); });
   }
 }
