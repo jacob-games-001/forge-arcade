@@ -82,7 +82,7 @@
     const hasStandard=owned.some(x=>x.startsWith('win_'));
     el('proof').hidden=!upgrade;
     if (upgrade && win) el('proof').textContent=(hasStandard?'Standard bonus claimed. ':'Claim your Windows Standard bonus below to enable the upgrade. ')+'Prior Windows Standard purchase required. Use the same email and Forge profile. Includes 1,000 additional ForgeBucks.';
-    if (upgrade&&!win)el('proof').textContent='Requires Mac Standard on this Forge profile and the same checkout email. Use the activation code from your purchase email. Your original 1,000 ForgeBucks stay in the Mac app. Claim 1,000 more here.';
+    if (upgrade&&!win)el('proof').textContent='Requires Mac Standard on this Forge profile and the same checkout email. Use your Standard activation code. Your original 1,000 ForgeBucks stay in the Mac app. Claim 1,000 more here.';
     el('size').textContent=deluxe?(win?'Windows':'Mac')+' Deluxe · 150 MB ZIP':'Windows Standard · 120 MB ZIP';
     el('price').textContent=upgrade?'$5.00 USD · 2,000 ForgeBucks total':deluxe?'$14.99 USD · Includes 2,000 ForgeBucks':'$9.99 USD · Includes 1,000 ForgeBucks';
     button.textContent=deluxe&&hasDeluxe?'Deluxe already claimed':deluxe&&!offers[offer]?'Preview · Checkout unavailable':upgrade?'Upgrade for $5.00 USD':deluxe?'Buy Deluxe · $14.99 USD':'Buy for ' + (win ? 'Windows' : 'Mac') + ' · $9.99 USD';
