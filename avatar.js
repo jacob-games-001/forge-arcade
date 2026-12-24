@@ -157,6 +157,27 @@
     if (L.hair.style) hairDraw[L.hair.style](g, L.hair.color);
     if (L.face.kind) faceDraw[L.face.kind](g);
     if (L.hat.kind) { if (L.hat.kind !== 'halo' && L.hat.kind !== 'headphones') rect(g, 6, 4, 8, 1, null); hatDraw[L.hat.kind](L.hat.color)(g); }
+    const suit=equipped?.plusSuit;
+    if(suit==='solar'||suit==='lunar'){
+      const sun=suit==='solar',metal=sun?'#ffac32':'#a38aff',light=sun?'#fff18e':'#7affff',dark=sun?'#6e2631':'#302667';
+      rect(g,5,4,10,8,metal);rect(g,4,6,12,5,dark);
+      rect(g,6,7,8,3,'#171638');rect(g,7,8,2,1,light);rect(g,11,8,2,1,light);
+      rect(g,8,11,4,2,dark);rect(g,6,13,8,7,dark);rect(g,7,13,6,2,metal);
+      rect(g,9,14,2,4,light);rect(g,8,15,4,2,light);
+      for(const x of [4,14]){
+        rect(g,x,13,2,4,metal);rect(g,x,17,2,3,dark);rect(g,x,18,2,1,light);
+        rect(g,x,2,2,5,metal);rect(g,x,1,2,2,light);
+        if(!sun)rect(g,x===4?3:15,9,2,4,metal);
+      }
+      if(sun){rect(g,9,1,2,6,metal);rect(g,9,0,2,3,light)}
+      else{rect(g,7,4,6,1,light);rect(g,9,3,2,2,light)}
+    }
+    if(/^\d{4}-\d{2}$/.test(equipped?.plusBag)){
+      const n=Number(equipped.plusBag.replace('-','')),gem=['#ff8266','#90ffcb','#b999ff','#56dfff','#ff8fde','#98ec57'][n%6];
+      for(let i=0;i<7;i++)px(g,6+i,13+i,'#ffd76a');
+      rect(g,11,18,7,6,'#85402d');rect(g,11,18,7,3,'#ffc446');rect(g,12,21,5,2,gem);
+      rect(g,14,20,1,2,'#fff6b4');px(g,12+n%5,19,gem);
+    }
     // dark outline around the whole character
     const out = grid();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

@@ -86,6 +86,17 @@
     el('size').textContent=deluxe?(win?'Windows':'Mac')+' Deluxe · 150 MB ZIP':'Windows Standard · 120 MB ZIP';
     el('price').textContent=upgrade?'$5.00 USD · 2,000 ForgeBucks total':deluxe?'$14.99 USD · Includes 2,000 ForgeBucks':'$9.99 USD · Includes 1,000 ForgeBucks';
     button.textContent=deluxe&&hasDeluxe?'Deluxe already claimed':deluxe&&!offers[offer]?'Preview · Checkout unavailable':upgrade?'Upgrade for $5.00 USD':deluxe?'Buy Deluxe · $14.99 USD':'Buy for ' + (win ? 'Windows' : 'Mac') + ' · $9.99 USD';
+    const plus=window.ForgeBucks.plus;
+    button.dataset.plus=String(plus);
+    const prices=plus?['$7.99','$11.99','$4.00']:['$9.99','$14.99','$5.00'];
+    [...tier.options].forEach((o,i)=>o.textContent=['Standard','Deluxe','Upgrade from Standard'][i]+' · '+prices[i]);
+    const tile=document.getElementById('plus-game-price');
+    if(tile)tile.textContent='From '+prices[0]+' · Deluxe '+prices[1];
+    if(plus){
+      const discount=s=>s.replace('$9.99',prices[0]).replace('$14.99',prices[1]).replace('$5.00',prices[2]);
+      el('price').textContent='✦ Plus · '+discount(el('price').textContent);
+      button.textContent=discount(button.textContent);
+    }
     consent.checked = false;
     button.disabled = true;
     feedback.textContent = '';
@@ -111,7 +122,7 @@
       const ref = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
       if (edition==='upg_' && system==='win' && !account.profile.redeemed.includes('win_'+ref)) throw Error();
       if (edition==='dlx_' && account.profile.redeemed?.includes('win_'+ref) && !account.profile.redeemed?.includes('dlx_'+ref)){
-        platform.value='win';tier.value='upg_';refresh();feedback.textContent='You already own Standard. Check the $5 upgrade details before continuing.';return;
+        platform.value='win';tier.value='upg_';refresh();feedback.textContent='You already own Standard. Check the upgrade details before continuing.';return;
       }
       if (account.profile.redeemed?.includes('dlx_'+ref) && edition!=='mac'){
         feedback.textContent='This profile already has Deluxe.';return;
@@ -119,6 +130,10 @@
       const url = new URL(offers[edition] || 'https://buy.stripe.com/28EaEWcip2EoeAn4HXe7m01');
       const prefix=edition==='mac'?'':edition==='upg_'&&system==='mac'?'mup_':edition;
       url.searchParams.set('client_reference_id',prefix+ref);
+      if(button.dataset.plus!==String(window.ForgeBucks.plus)){
+        refresh();feedback.textContent='Your membership changed. Check the updated price before continuing.';return;
+      }
+      if(window.ForgeBucks.plus)url.href=await account.plusIsland(id,prefix+ref);
       if (system!==platform.value || edition !== currentOffer() || !eligible() || id !== buyer || !matches(id) || !consent.checked) throw Error();
       location.assign(url.href);
     } catch {

@@ -16,7 +16,7 @@
 <body>
 <header><div class="wrap">
   <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
-  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="learn.html">Learn</a><a href="helper.html">Code helper</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a></nav>
+  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="learn.html">Learn</a><a href="helper.html">Code helper</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a><a href="plus.html" style="color:#ffda68">Forge Plus</a></nav>
 </div></header>
 
 <main class="acct">
@@ -215,7 +215,7 @@
     if (!p) return;
     const avatar = FB.SHOP.find((i) => i.id === p.equipped.avatar) || FB.SHOP[0];
     $('me-avatar').innerHTML = avatar.icon;
-    $('me-name').textContent = p.username;
+    FB.label($('me-name'));
     $('me-since').textContent = 'Member since ' + new Date(p.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     $('me-coin').innerHTML = FB.COIN;
     $('me-fb').textContent = FB.balance.toLocaleString();

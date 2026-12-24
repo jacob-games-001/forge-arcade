@@ -16,7 +16,7 @@
 <body>
 <header><div class="wrap">
   <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
-  <nav><a href="index.html#games" aria-current="page">Games</a><a href="create.html">Make a game</a><a href="learn.html">Learn</a><a href="helper.html">Code helper</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a></nav>
+  <nav><a href="index.html#games" aria-current="page">Games</a><a href="create.html">Make a game</a><a href="learn.html">Learn</a><a href="helper.html">Code helper</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a><a href="plus.html" style="color:#ffda68">✦ Forge Plus</a></nav>
 </div></header>
 
 <div class="hero"><div class="wrap">
@@ -132,7 +132,7 @@
   const card = (g) => `
     <a class="card" href="${link(g)}">
       <div class="thumb"><img src="${cover(g)}" alt="" loading="lazy">${g.type === 'mac' ? '<span class="badge">Mac + Windows</span>' : g.type === 'video' ? '<span class="badge">▶ Video</span>' : ''}</div>
-      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div>${g.type === 'mac' ? '<div class="stats">From $9.99 · Deluxe $14.99</div>' : `<div class="stats" data-stats="${esc(g.id)}"></div>`}</div>
+      <div class="body"><h3>${esc(g.title)}</h3><div class="by">by ${esc(g.creator)}</div><div class="genre">${esc(g.genre)}</div>${g.type === 'mac' ? '<div class="stats" id="plus-game-price">From $9.99 · Deluxe $14.99</div>' : `<div class="stats" data-stats="${esc(g.id)}"></div>`}</div>
     </a>`;
   const real = games.filter((g) => g.realistic);
   if (real.length) { document.getElementById('real-sec').hidden = false; document.getElementById('real-grid').innerHTML = real.map(card).join(''); }
@@ -222,7 +222,7 @@ function statsHtml(live, visits) {
   });
 }
 </script>
-<script src="games/island/checkout.js?v=delivery3"></script>
+<script src="games/island/checkout.js?v=delivery4"></script>
 <script src="app.js"></script>
 </body>
 </html>

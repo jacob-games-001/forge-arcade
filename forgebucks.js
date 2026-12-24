@@ -76,6 +76,9 @@
 
   const ForgeBucks = {
     SHOP, COIN, online,
+    get plus(){return prof()?.plus?.until>Date.now()/1000;},
+    price(item){return this.plus?Math.round(item.price*.8):item.price;},
+    label(el){el.style.color=this.plus?'#ffda68':'';el.textContent=prof().username+(this.plus?' ✦':'');el.title=this.plus?'Forge Plus member':'';},
     get balance() { return online ? (prof() ? prof().forgebucks + (prof().packBalance || 0) : 0) : wallet.balance; },
     get wallet() { return wallet; },
     owns: (id) => { const it = byId(id); if (it && it.price === 0 && it.slot !== 'boost') return true; return online ? !!prof() && prof().owned.includes(id) : wallet.owned.includes(id); },
@@ -118,7 +121,7 @@
     },
   };
   window.ForgeBucks = ForgeBucks;
-  if (online && ACC.syncPacks && prof()?.packKey && !location.pathname.endsWith('/shop.html')) {
+  if (online && ACC.syncPacks && prof()?.packKey && !/(shop|plus)\.html$/.test(location.pathname)) {
     ACC.syncPacks().catch(()=>{ /* Keep the last known balance when offline. */ });
   }
 
@@ -153,7 +156,7 @@
     pill.title = online ? 'Your account' : 'Your ForgeBucks: open the shop';
     const face = window.ForgeAvatar && online ? window.ForgeAvatar.headSvg(equippedNow()) : avatar.icon;
     pill.innerHTML = `<span class="fb-avatar">${face}</span>${online ? '<span class="fb-name"></span>' : ''}<span class="fb-coin">${COIN}</span><b></b>`;
-    if (online) pill.querySelector('.fb-name').textContent = prof().username;
+    if (online) ForgeBucks.label(pill.querySelector('.fb-name'));
     pill.querySelector('b').textContent = ForgeBucks.balance.toLocaleString();
   }
   applyTheme();

@@ -69,7 +69,7 @@
     for(const k of Object.keys(localStorage).filter(k=>k.startsWith(prefix)).sort())saves[k.slice(prefix.length)]=localStorage.getItem(k);
     const profile={...p};
     profile.packReceipts ||= [];
-    delete profile.moved;delete profile.packBalance; // paid balance comes from the live ledger
+    delete profile.moved;delete profile.plus;delete profile.packBalance; // paid balance comes from the live ledger
     return JSON.stringify({profile,saves});
   }
   function restoreSaves(copy){

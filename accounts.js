@@ -110,7 +110,7 @@
     }
     async function updateWallet(owner, action, details) {
       const p = currentWallet(owner);
-      if (!p.packKey && action !== 'checkout') return {credited: 0};
+      if (!p.packKey && !['checkout','join'].includes(action)) return {credited: 0};
       if (!p.packKey) {
         p.packKey = randomHex(32);
         persistWallet();
@@ -125,13 +125,17 @@
       const result = await r.json();
       const fresh = currentWallet(owner);
       if (fresh.packKey !== secret) throw Error('Wallet changed');
-      if (action === 'checkout') {
+      if(action==='preview')return result.preview;
+      if (['checkout','join','island'].includes(action)) {
         const url = new URL(result.url);
         if (url.origin !== 'https://buy.stripe.com') throw Error('Checkout unavailable');
         return url.href;
       }
       if (!Number.isSafeInteger(result.balance) || result.balance < 0 || !Array.isArray(result.grants)) throw Error('Bad wallet response');
       fresh.packBalance = result.balance;
+      fresh.plus=result.plus||null;
+      if(!(fresh.plus?.until>Date.now()/1000))delete fresh.equipped.plusSuit;
+      if(!fresh.plus?.editions?.includes(fresh.equipped.plusBag))delete fresh.equipped.plusBag;
       fresh.packReceipts ||= [];
       const seen = new Set(fresh.packReceipts);
       for (const grant of result.grants) {
@@ -174,7 +178,7 @@
       },
       applyCloudProfile(p) {
         currentWallet(p.id);
-        mine().profile={...p,packBalance:profile.packBalance||0};
+        mine().profile={...p,plus:profile.plus,packBalance:profile.packBalance||0};
         load();persistWallet();
       },
       async installCloudProfile(p,password) {
@@ -227,8 +231,17 @@
       async refresh() { load(); emit(); return profile; },
       async deleteAccount() { delete store.users[store.current]; store.current = null; save(); load(); emit(); },
       async earn() { return 0; },
-      checkoutPack(units,owner) {
-        return withWallet(()=>updateWallet(owner,'checkout',{units,adult:true}));
+      joinPlus(owner){return withWallet(()=>updateWallet(owner,'join',{adult:true}));},
+      previewPlus(owner){return withWallet(()=>updateWallet(owner,'preview',{}));},
+      plusIsland(owner,ref){return withWallet(()=>updateWallet(owner,'island',{adult:true,ref}));},
+      stylePlus(owner,slot,value){
+        const p=currentWallet(owner);
+        if(slot==='plusSuit'&&(!value||p.plus?.until>Date.now()/1000&&['solar','lunar'].includes(value)))p.equipped.plusSuit=value;
+        if(slot==='plusBag'&&(!value||p.plus?.editions.includes(value)))p.equipped.plusBag=value;
+        touch();
+      },
+      checkoutPack(units,owner,discount=false) {
+        return withWallet(()=>updateWallet(owner,'checkout',{units,adult:true,discount}));
       },
       syncPacks(session) {
         const owner=profile?.id;
@@ -240,6 +253,7 @@
           const buyer=currentWallet(owner);
           const product=window.ForgeBucks.SHOP.find(i=>i.id===item);
           if(!product||product.price<=0||(product.slot!=='boost'&&buyer.owned.includes(item)))return false;
+          const price=window.ForgeBucks.price(product);
           if(buyer.packKey && (buyer.packBalance>0||buyer.pendingPackSpend)){
             if(buyer.pendingPackSpend && buyer.pendingPackSpend.item!==item){
               await updateWallet(owner,'balance',{});
@@ -247,12 +261,15 @@
               return false;
             }
             if(!buyer.pendingPackSpend){
-              if(buyer.packBalance+buyer.forgebucks<product.price)return false;
-              buyer.pendingPackSpend={item,receipt:randomHex(16),units:Math.min(product.price,buyer.packBalance)};
+              if(buyer.packBalance+buyer.forgebucks<price)return false;
+              buyer.pendingPackSpend={item,receipt:randomHex(16),price,units:Math.min(price,buyer.packBalance)};
               persistWallet();
             }
             const pending=buyer.pendingPackSpend;
-            const result=await updateWallet(owner,'spend',pending);
+            const result=await updateWallet(owner,'spend',pending).catch(async err=>{
+              if(pending.price===window.ForgeBucks.price(product))throw err;
+              return updateWallet(owner,'balance',{});
+            });
             if(result.grants.some(g=>g.receipt===pending.receipt))return true;
             delete profile.pendingPackSpend; persistWallet();
             return false;
@@ -262,14 +279,15 @@
       },
       async buyLocal(item) {
         const p = mine().profile, it = (window.ForgeBucks ? window.ForgeBucks.SHOP : []).find((i) => i.id === item);
-        if (!it || p.forgebucks < it.price) return false;
+        const price=it&&window.ForgeBucks.price(it);
+        if (!it || p.forgebucks < price) return false;
         if (it.slot === 'boost') {   // boosts: buy more uses any time
-          p.forgebucks -= it.price; p.boosts = p.boosts || {}; p.boosts[item] = (p.boosts[item] || 0) + (it.uses || 1);
+          p.forgebucks -= price; p.boosts = p.boosts || {}; p.boosts[item] = (p.boosts[item] || 0) + (it.uses || 1);
           touch();
           return true;
         }
         if (p.owned.includes(item) || it.price === 0) return false;
-        p.forgebucks -= it.price; p.owned.push(item); p.equipped[it.slot] = item;
+        p.forgebucks -= price; p.owned.push(item); p.equipped[it.slot] = item;
         touch();
         return true;
       },

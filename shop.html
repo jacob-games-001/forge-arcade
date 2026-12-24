@@ -28,6 +28,7 @@
     <div class="wallet"><span class="fb-coin" id="wallet-coin"></span><div><b id="wallet-balance">0</b><small>ForgeBucks</small></div></div>
   </div>
 
+  <a href="plus.html" class="btn" style="background:#ffda68;color:#231537;margin-bottom:18px" id="plus-link">✦ Forge Plus · Save 20% on every purchase</a>
   <section class="packs" aria-labelledby="packs-h">
     <h2 id="packs-h">Get more ForgeBucks</h2>
     <p>One-time purchases in USD. You must be 18 or older to pay. Younger players need a parent or guardian to complete checkout.</p>
@@ -187,7 +188,7 @@
         pay.disabled=cancel.disabled=true;
         pay.textContent='Opening Stripe…';
         try{
-          const url=await account.checkoutPack(pack.fb,owner);
+          const url=await account.checkoutPack(pack.fb,owner,pack.discount);
           if(dlg.open && account.profile?.id===owner)location.assign(url);
         }catch{
           dlg.close();notice('Checkout did not open. Check your connection and allow browser storage. No payment was taken.');
@@ -206,12 +207,17 @@
     }
     if(!account?.profile||account.mode!=='device'||!account.checkoutPack){notice('Sign in to your Forge profile and refresh the shop before buying.');return;}
     owner=account.profile.id;
-    pack = PACKS[+b.dataset.pack];
+    pack = {...PACKS[+b.dataset.pack],discount:FB.plus,price:b.dataset.price};
     step('start');
     dlg.showModal();
   });
 
   function draw() {
+    $('plus-link').textContent=FB.plus?'✦ Forge Plus · 20% off applied · My perks':'✦ Forge Plus · Save 20% on games, packs and items';
+    document.querySelectorAll('[data-pack]').forEach((b,i)=>{
+      b.dataset.price=FB.plus?['$0.79','$3.99','$7.99'][i]:PACKS[i].price;
+      b.textContent='Buy for '+b.dataset.price;
+    });
     $('wallet-balance').textContent = FB.balance.toLocaleString();
 
     $('shelves').textContent = '';
@@ -227,14 +233,14 @@
         card.querySelector('h3').textContent = item.name;
         const price = card.querySelector('.price');
         if (owned) price.textContent = on ? 'Equipped' : 'Owned';
-        else price.innerHTML = `<span class="fb-coin">${FB.COIN}</span><span>${item.price}</span>`;
+        else price.innerHTML = `<span class="fb-coin">${FB.COIN}</span><span>${FB.price(item)}</span>`;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn' + (owned ? ' ghost' : '');
         if (on) { btn.textContent = 'Equipped ✓'; btn.disabled = true; }
         else if (owned) { btn.textContent = 'Equip'; btn.onclick = async () => { btn.disabled = true; await FB.equip(item.id); draw(); }; }
-        else if (FB.balance >= item.price) { btn.textContent = 'Buy'; btn.onclick = async () => { btn.disabled = true; if (await FB.buy(item.id)) FB.toast(`Bought ${item.name}!`); else FB.toast('Check your balance or reconnect and retry the same item.'); draw(); }; }
-        else { btn.textContent = `Need ${item.price - FB.balance} more`; btn.disabled = true; }
+        else if (FB.balance >= FB.price(item)) { btn.textContent = 'Buy'; btn.onclick = async () => { btn.disabled = true; if (await FB.buy(item.id)) FB.toast(`Bought ${item.name}!`); else FB.toast('Check your balance or reconnect and retry the same item.'); draw(); }; }
+        else { btn.textContent = `Need ${FB.price(item) - FB.balance} more`; btn.disabled = true; }
         card.append(btn);
         grid.append(card);
       }

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge Plus · Forge Arcade</title>
+<meta name="description" content="Get monthly ForgeBucks, member prices and early access.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22M16%202c2%206%209%208%209%2017a9%209%200%200%201-18%200c0-5%203-7%204-11%201%203%202%204%203%205%201-4%200-8%202-11z%22%20fill%3D%22%23ff7a2f%22/%3E%3Cpath%20d%3D%22M16%2014c1%203%205%205%205%209a5%205%200%200%201-10%200c0-3%202-4%203-7%201%202%201%202%202%203%200-2-1-3%200-5z%22%20fill%3D%22%23ffd23a%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15122b">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Forge Arcade">
+
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
+  <nav><a href="index.html#games">Games</a><a href="create.html">Make a game</a><a href="learn.html">Learn</a><a href="helper.html">Code helper</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a><a href="plus.html" aria-current="page">Forge Plus</a></nav>
+</div></header>
+
+<main class="plus">
+<style>
+.plus{max-width:960px;padding:28px 18px 60px;margin:auto;line-height:1.55}
+.plus [hidden]{display:none!important}.plus a,.plus strong,.plus h1 span{color:#ffda68}
+.plus section{padding:clamp(18px,4vw,38px);border-radius:24px;background:#242041;border:1px solid #443b69;margin-bottom:18px}
+.plus .hero{background:radial-gradient(ellipse at top right,#693069,transparent 60%),#241e43;display:grid;grid-template-columns:3fr 2fr;align-items:center;gap:20px}
+.plus h1{font-size:clamp(40px,7vw,74px);letter-spacing:-.055em;line-height:1.1;margin:8px 0 16px}
+.plus h2{font-size:25px;margin:0 0 8px}.plus p{color:#d8d4eb;margin:10px 0 18px}
+.plus .btn{background:#ffda68;color:#241739;font-weight:800;border:0;cursor:pointer;padding:10px 17px;line-height:1.3}
+.plus .btn:disabled{opacity:.55;cursor:default}
+.plus .portrait{display:flex;align-items:end;justify-content:center;filter:drop-shadow(0 15px 10px #100a2880)}
+.plus .portrait svg{width:54%}.plus .portrait svg+svg{margin-left:-12%;width:48%}
+.plus label{display:block;margin:15px 0}.plus input{accent-color:#ffda68;width:18px;height:18px;vertical-align:middle}
+.plus .rack{display:flex;flex-wrap:wrap;gap:10px}.plus .rack svg{width:52px}.plus .rack .btn{background:#373155;color:white}.plus .rack [aria-pressed=true]{outline:2px solid #ffda68}
+.plus iframe{width:100%;height:min(500px,calc(60vw + 135px));border:0;border-radius:16px}
+@media(max-width:650px){.plus .hero{grid-template-columns:1fr}.plus .portrait{grid-row:1;max-width:168px;margin:auto}}
+</style>
+<section class="hero">
+<div><strong>✦ MONTHLY MEMBERSHIP</strong>
+<h1>Forge <span>Plus</span></h1>
+<h2>1,500 ForgeBucks each paid month</h2>
+<p>Save <strong>20%</strong> on The Island, upgrades, ForgeBucks packs and everything you buy with ForgeBucks. Get early access, a gold username and badge, exclusive avatars and limited-edition bags.</p>
+<div id="status" role="status">Checking membership…</div>
+<a id="signin" class="btn" hidden href="account.html?next=plus.html">Sign in to join · $10/month</a>
+<div id="signup" hidden>
+<label><input type="checkbox" id="adult"> I’m 18 or older and agree to pay $10 USD today and every month until I cancel.</label>
+<button class="btn" id="join" disabled>Continue to Stripe · $10/month</button>
+</div>
+</div>
+<div class="portrait" id="art"></div>
+</section>
+<section id="billing"><h2>$10 USD per month</h2>
+<p>Renews automatically. Cancel before your next renewal using your Stripe checkout email. Your perks last through the paid period. You keep collected bags and unspent ForgeBucks. The discount excludes membership fees.</p>
+<a id="portal" href="https://billing.stripe.com/p/login/6oU14meqx92M4ZNgqFe7m00">Manage billing or cancel</a> · <a href="account.html">Save or sync your profile</a>
+</section>
+<section><strong>EARLY ACCESS</strong><h2>Ember Relay</h2>
+<p>Steer through three lanes of red gates and collect gold sparks as the track speeds up. Play the first build here with Plus.</p>
+<button id="play" hidden class="btn">Play Ember Relay</button>
+<iframe hidden sandbox="allow-scripts" id="game" title="Ember Relay"></iframe>
+</section>
+<section><strong>PLUS WARDROBE</strong><h2>Solar Knight &amp; Lunar Scout</h2>
+<p>Wear a member suit over your regular outfit. Each paid month unlocks a dated jewel bag for your collection.</p>
+<div id="looks" class="rack"></div>
+<p><a href="avatar.html">Open avatar studio</a> · <a href="shop.html">Visit the shop</a></p></section>
+<a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a>
+</main>
+<script src="config.js"></script><script src="avatar.js"></script><script src="accounts.js"></script>
+<script src="cloud-accounts.js"></script><script src="forgebucks.js"></script><script src="plus.js"></script>
+</body></html>
