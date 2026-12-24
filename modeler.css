@@ -98,3 +98,4 @@ label{display:block;margin-top:10px;font-size:12px;color:#cad0dc}label output,#f
 #symmetry label:has(:checked){color:#ffbf88;background:#553721}
 #refine{margin-top:10px;width:100%}
 #startBall{margin-top:14px;width:100%;color:#ffc18b;border-color:#985f3b}
+.characterMaps{margin-top:6px}.characterMaps button{flex:1}

@@ -188,10 +188,11 @@ function validate(p){
  let total=0;
  for(const o of p.objects){
   o.relief??=.55;o.reflections??=0;o.opacity??=1;
-  if(o.texture!=null&&(!Number.isInteger(o.texture)||o.texture<0||o.texture>75)||
+  if(o.texture!=null&&(!Number.isInteger(o.texture)||o.texture<0||o.texture>Forge.Textures.catalog.length)||
      o.textureScale!=null&&(!Number.isFinite(o.textureScale)||o.textureScale<.05||o.textureScale>64)||
      o.textureFit!=null&&!['Stretch','Tile','World'].includes(o.textureFit)||
      o.textureAngle!=null&&![0,90,180,270].includes(o.textureAngle)||
+     o.previousSurface!=null&&Object.keys(material).some(k=>!Number.isFinite(o.previousSurface[k])||o.previousSurface[k]<0||o.previousSurface[k]>1)||
      o.originalColor!=null&&(!vector(o.originalColor)||o.originalColor.some(x=>x<0||x>1)))throw Error('Invalid texture settings.');
   Model.validate(o.geometry);total+=o.geometry.points.length;
   if(total>250000||typeof o.name!=='string'||!vector(o.color)||o.color.some(x=>x<0||x>1)||typeof o.visible!=='boolean'||!Array.isArray(o.keys)||o.keys.length>121||Object.keys(material).some(k=>!(Number.isFinite(o[k])&&o[k]>=0&&o[k]<=1)))throw Error('Invalid material, animation or scene size.');
@@ -478,10 +479,22 @@ function paintSwatch(canvas,id){
  const n=canvas.width;
  canvas.getContext('2d').putImageData(new ImageData(Forge.Textures.pixels(id,n),n,n),0,0);
 }
+const clothFinish=[
+ [.81,.17],[.89,.53],[.92,.42],[.93,.36],[.8,.12],
+ [.32,.08],[.74,.14],[.56,.51],[.84,.36],[.85,.23]
+];
 function applyTexture(id){
  library.close();
  change(()=>{
   const o=active();
+  if(id>=76){
+   o.previousSurface??=Object.fromEntries(Object.keys(material).map(k=>[k,o[k]]));
+   const [roughness,relief]=id<=90?[.62,.14]:clothFinish[id-91];
+   Object.assign(o,{roughness,relief,metalness:0,clearcoat:id===96?.13:0,emissive:0,reflections:0,opacity:1});
+  }else if(o.previousSurface){
+   for(const k in material)o[k]=o.previousSurface[k];
+   delete o.previousSurface;
+  }
   if(id){
    if(!o.texture)o.originalColor=o.color.slice();
    o.color=[1,1,1];o.texture=id;o.textureScale??=1;
@@ -496,13 +509,15 @@ function filterTextures(){
  const group=$('category').value;
  let count=0;
  for(const tile of $('samples').children){
-  tile.hidden=(group!=='All'&&group!==tile.dataset.category)||!tile.title.toLowerCase().includes(query);
+  const terms=tile.title.toLowerCase()+(tile.dataset.category==='Clothing'?' fabric clothes cloth textile':'');
+  tile.hidden=(group!=='All'&&group!==tile.dataset.category)||!terms.includes(query);
   if(!tile.hidden)count++;
   tile.setAttribute('aria-pressed',Number(tile.dataset.id)===active()?.texture);
  }
- $('found').textContent=count+' / 75';
+ $('found').textContent=count+' / '+catalog.length;
+ $('samples').scrollTop=0;
 }
-for(const name of new Set(catalog.map(t=>t.category)))$('category').add(new Option(name,name));
+for(const name of new Set(['Skin','Clothing',...catalog.map(t=>t.category)]))$('category').add(new Option(name,name));
 $('category').onchange=$('searchTexture').oninput=filterTextures;
 $('browse').onclick=()=>{
  pause();
@@ -526,6 +541,11 @@ $('browse').onclick=()=>{
  }
  requestAnimationFrame(batch);
 };
+for(const category of ['Skin','Clothing']){
+ $('show'+category).onclick=()=>{
+  $('searchTexture').value='';$('category').value=category;$('browse').click();
+ };
+}
 $('done').onclick=()=>library.close();
 $('clearTexture').onclick=()=>applyTexture(0);
 $('tiling').onchange=()=>change(()=>active().textureScale=$('tiling').valueAsNumber);
@@ -544,7 +564,7 @@ function updateTexture(o){
  $('spinMap').textContent='↻ '+(o.textureAngle||0)+'°';
  $('tileSlider').value=Math.log2(o.textureScale??1);
  const tile=catalog[o.texture-1];
- $('browse').textContent=tile?tile.name:'Browse 75 textures';
+ $('browse').textContent=tile?tile.name:'Browse '+catalog.length+' textures';
  $('clearTexture').hidden=$('repeatRow').hidden=!tile;
  $('tiling').value=o.textureScale??1;
 }

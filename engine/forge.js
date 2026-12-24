@@ -208,7 +208,7 @@
   // ===================================================================
   // Periodic color maps. Keep this function self-contained for the texture worker.
   function texturePixels(id,size=4096,heightMap=false){
-    if(!Number.isInteger(id)||id<1||id>75||!Number.isInteger(size)||size<1||size>4096)throw RangeError('Invalid texture');
+    if(!Number.isInteger(id)||id<1||id>100||!Number.isInteger(size)||size<1||size>4096)throw RangeError('Invalid texture');
     const data=new Uint8ClampedArray(size*size*4),tau=Math.PI*2;
     const group=Math.floor((id-1)/5),j=(id-1)%5;
     const colors=[
@@ -219,7 +219,10 @@
       'e9e7e3 34343a 659784 c6a27d 778395','483028 87251d 1f222a 975d34 314866',
       '454e63 8d8980 2d495d 854c41 635434','536b2e 9b8146 526433 276354 65793c',
       'a9875e d6b886 894831 695244 c99160','1b2636 133f51 342a54 371f25 303133',
-      '284438 565968 865738 5c6e85 464248'
+      '284438 565968 865738 5c6e85 464248',
+      '321e1c 452921 583128 693f32 80503a','945442 9f674d b17651 c08964 cc957a',
+      'd7a37b e3ad95 ecbf9e f2cbb9 f9ddcb',
+      '35668b b4513c 427063 e8d8af 7e94ac','623254 4d5965 962941 224659 78513e'
     ];
     const c=parseInt(colors[group].split(' ')[j],16),r=c>>16,g=c>>8&255,b=c&255;
     const frac=x=>x-Math.floor(x),abs=Math.abs,sin=Math.sin,cos=Math.cos;
@@ -368,8 +371,63 @@
         if(j===4)k=1+.47*Math.sign(sin(tau*(u*4+cloud*.85)));
         k+=.12*grain;break;
        }
+       case 15:case 16:case 17:{
+        // Subtle variation in undertone, pigment and pore depth.
+        const pore=Math.max(0,(fine-.2)*3.3),warmth=noise(u,v,16);
+        k+=.043*cloud+.025*mid+.022*fine+.019*grain-.05*pore;
+        R=5*warmth+2*low;G=-2*warmth;B=-3*warmth+1.8*mid;
+        relief=.52+.018*mid+.014*fine-.056*pore;
+        break;
+       }
+       case 18:{
+        const warp=sin(tau*u*144),weft=sin(tau*v*144);
+        k+=.07*cloud+.1*grain+.055*(warp+weft);
+        if(j===0){ // Oxford shirting
+          const thread=sin(tau*u*48)*sin(tau*v*48);
+          add=thread>0?64:6;relief=.5+.13*thread;
+        }else if(j===1){ // Corduroy
+          const ridge=Math.pow(.5+.5*cos(tau*u*24),.35);
+          k*=.44+.68*ridge;relief=.19+.65*ridge+.024*grain;
+        }else if(j===2){ // Chevrons of interlocking yarn
+          const loop=cos(tau*(v*32+.65*abs(frac(u*24)-.5)));
+          k+=.21*loop+.12*cos(tau*u*24);relief=.48+.17*loop+.08*cos(tau*u*24);
+        }else if(j===3){ // Honeycomb thermal
+          const cell=sin(Math.PI*frac(16*u))*sin(Math.PI*frac(16*v));
+          k*=1.06-.28*cell;relief=.75-.5*cell;
+        }else{
+          const check=(frac(u*8)<.5?1:0)+(frac(v*8)<.5?1:0);
+          k*=1.48-.48*check;add=(2-check)*16;relief=.5+.035*(warp+weft);
+        }
+        break;
+       }
+       case 19:{
+        const thread=.5+.5*sin(tau*(u*112+v*96));
+        k+=.055*cloud+.105*grain+.075*thread;
+        if(j===0){
+          const sheen=.5+.5*sin(tau*(u*3+v+low*.28));
+          k+=.27*sheen;B=23*sheen;relief=.47+.045*sheen+.01*thread;
+        }else if(j===1){
+          const stripe=abs(frac(u*12)-.5);
+          if(stripe<.03)add=112;else if(stripe<.055)add=28;
+          relief=.49+.04*thread;
+        }else if(j===2){
+          const a=frac((u+v)*6),b=frac((v-u)*6);
+          const puff=Math.pow(sin(Math.PI*a)*sin(Math.PI*b),.43);
+          k*=.64+.51*puff;relief=.14+.73*puff;
+          if((a<.032||b<.032)&&frac(96*u)<.62)add=94;
+        }else if(j===3){
+          const mesh=Math.hypot(frac(24*u+((Math.floor(36*v)&1)*.5))-.5,frac(36*v)-.5);
+          k*=mesh<.27?.2:mesh<.33?1.35:1;
+          relief=mesh<.27?.08:.62+.075*thread;
+        }else{
+          const chevron=sin(tau*(v*40+4*abs(frac(u*8)-.5)));
+          add=chevron>0?63:0;relief=.5+.08*chevron+.03*thread;
+        }
+        break;
+       }
       }
       // Pack material height into the unused channel of renderer-only maps.
+      if(heightMap&&group>=18)relief+=.022*fine+.016*grain;
       if(heightMap&&relief===undefined){
         if(group===0||group===2||group===8)relief=.5+.07*(k-1)+.018*fine;
         else if(group===7)relief=.5+.26*(k-1)+.045*mid;
@@ -478,7 +536,32 @@
       {"id": 72, "category": "Camo", "name": "Digital Urban"},
       {"id": 73, "category": "Camo", "name": "Outback"},
       {"id": 74, "category": "Camo", "name": "Digital Arctic"},
-      {"id": 75, "category": "Camo", "name": "Tiger Stripe"}],
+      {"id": 75, "category": "Camo", "name": "Tiger Stripe"},
+      {"id": 76, "category": "Skin", "name": "Deep Neutral"},
+      {"id": 77, "category": "Skin", "name": "Deep Warm"},
+      {"id": 78, "category": "Skin", "name": "Deep Rose"},
+      {"id": 79, "category": "Skin", "name": "Rich Neutral"},
+      {"id": 80, "category": "Skin", "name": "Rich Golden"},
+      {"id": 81, "category": "Skin", "name": "Rich Rose"},
+      {"id": 82, "category": "Skin", "name": "Medium Deep"},
+      {"id": 83, "category": "Skin", "name": "Medium Golden"},
+      {"id": 84, "category": "Skin", "name": "Medium Neutral"},
+      {"id": 85, "category": "Skin", "name": "Medium Rose"},
+      {"id": 86, "category": "Skin", "name": "Light Golden"},
+      {"id": 87, "category": "Skin", "name": "Light Rose"},
+      {"id": 88, "category": "Skin", "name": "Light Neutral"},
+      {"id": 89, "category": "Skin", "name": "Fair Rose"},
+      {"id": 90, "category": "Skin", "name": "Fair Neutral"},
+      {"id": 91, "category": "Clothing", "name": "Sky Oxford"},
+      {"id": 92, "category": "Clothing", "name": "Rust Corduroy"},
+      {"id": 93, "category": "Clothing", "name": "Pine Knit"},
+      {"id": 94, "category": "Clothing", "name": "Waffle Cotton"},
+      {"id": 95, "category": "Clothing", "name": "Blue Gingham"},
+      {"id": 96, "category": "Clothing", "name": "Plum Satin"},
+      {"id": 97, "category": "Clothing", "name": "Slate Pinstripe"},
+      {"id": 98, "category": "Clothing", "name": "Quilted Ruby"},
+      {"id": 99, "category": "Clothing", "name": "Sport Mesh"},
+      {"id": 100, "category": "Clothing", "name": "Herringbone"}],
     pixels: texturePixels,
     worker(){
       const src=texturePixels.toString()+';onmessage='+generateMap.toString();
@@ -687,7 +770,7 @@
     // Prioritize the selected finish. Budget two 4K maps, then 1K and 512px.
     _prepareMaps(scene) {
       const ids=new Set();
-      for(const e of scene.entities)if(e.visible&&e.mesh&&Number.isInteger(e.texture)&&e.texture>0&&e.texture<=75)ids.add(e.texture);
+      for(const e of scene.entities)if(e.visible&&e.mesh&&Number.isInteger(e.texture)&&e.texture>0&&e.texture<=Textures.catalog.length)ids.add(e.texture);
       for(const [id,item] of this.maps)if(!ids.has(id)){
         this.gl.deleteTexture(item.preview);
         if(item.full)this.gl.deleteTexture(item.full);
@@ -2310,7 +2393,7 @@
     }
   };
 
-  const VERSION = '0.9.0';
+  const VERSION = '0.9.1';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

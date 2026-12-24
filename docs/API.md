@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.9.0)
+# Forge Engine API reference (v0.9.1)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -338,7 +338,9 @@ async function loadCar(scene) {
 
 ## 4K texture library
 
-Select a part in Modeler and click **Browse 75 textures**. Search by name or category. Choosing a texture sets the base tint to white. Use the color picker to tint the surface, Repeat to adjust pattern size, or Clear to restore the original color. Scale with object keeps the same pattern when resizing uniformly. When stretching one axis, Forge keeps the pattern proportional by repeating along the long dimension. Tile per unit repeats the pattern at a fixed physical size as you enlarge the mesh. Lane markings stay centered across the road width in both modes. Stretch to fit restores the original mapping. Use the arrow button to turn a pattern in 90-degree steps. Projects save the ID, tint, mapping, angle and repeat value. In code use textureFit ("Tile" for Scale with object, "World" for Tile per unit or "Stretch") and textureAngle (0, 90, 180 or 270 degrees). OBJ files contain geometry only.
+For character parts, click **Skin · 15** (IDs 76–90) or **Clothing · 10** (IDs 91–100). These shortcuts apply a nonmetallic finish and adjust roughness and relief for the material. Clear restores your earlier color and surface settings. Use separate parts for skin and clothing. Textures stay attached as you pose or animate a part.
+
+Select a part in Modeler and click **Browse 100 textures**. Search by name or category. Choosing a texture sets the base tint to white. Use the color picker to tint the surface, Repeat to adjust pattern size, or Clear to restore the original color. Scale with object keeps the same pattern when resizing uniformly. When stretching one axis, Forge keeps the pattern proportional by repeating along the long dimension. Tile per unit repeats the pattern at a fixed physical size as you enlarge the mesh. Lane markings stay centered across the road width in both modes. Stretch to fit restores the original mapping. Use the arrow button to turn a pattern in 90-degree steps. Projects save the ID, tint, mapping, angle and repeat value. In code use textureFit ("Tile" for Scale with object, "World" for Tile per unit or "Stretch") and textureAngle (0, 90, 180 or 270 degrees). OBJ files contain geometry only.
 
 ```js
 const finish = Forge.Textures.catalog.find(t => t.name === 'Silver Twill');
@@ -348,7 +350,7 @@ const part = scene.spawn({
 });
 ```
 
-The 75 original procedural color maps use triplanar projection in object space. No UV unwrap is needed. Roughness and metalness stay separate material controls. ID 0 disables texturing. IDs 1 through 75 identify built-in patterns. Use `Forge.Textures.pixels(id, 4096)` to generate sRGB RGBA pixels on demand.
+The 100 original procedural color maps use triplanar projection in object space. No UV unwrap is needed. Roughness and metalness stay separate material controls. ID 0 disables texturing. IDs 1 through 100 identify built-in patterns. Use `Forge.Textures.pixels(id, 4096)` to generate sRGB RGBA pixels on demand.
 
 The renderer uses 256 px previews while a worker generates the 4096 px maps. Two distinct finishes can occupy full resolution simultaneously, prioritizing `renderer.textureFocus` and then scene order. The next eight visible finishes target 1024 px, and additional finishes target 512 px. The device texture limit applies, and browsers without worker support keep 256 px previews. Use `renderer.textureSize(id)` to check residency. For still scenes, assign `renderer.onTextureReady = () => renderer.render(scene)` for progressive redraws.
 
