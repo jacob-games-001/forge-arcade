@@ -295,18 +295,96 @@ function draw(){
  if(mode==='Face'||(mode==='Vertex'&&vertex<0))return;
  const origin=mode==='Vertex'?point(m,g.points[vertex]):objects[index].position;
  const a=project(origin);if(!a)return;
+ const kind=mode==='Vertex'?'vertex':tool;
+ const cols=['#ff6670','#62e59f','#6fa7ff'];
+ const badge=(end,k,square=false)=>{
+  const col=cols[k]||'#ffca77';
+  if(square){ctx.fillStyle=col;ctx.fillRect(end[0]-9,end[1]-9,18,18)}
+  else dot(end,9,col);
+  ctx.fillStyle='#141620';ctx.font='bold 11px system-ui';ctx.textAlign='center';
+  ctx.fillText('XYZ'[k]||'✥',end[0],end[1]+4);
+ };
+ if(kind==='rotation'){
+  for(let k=0;k<3;k++){
+   const r=50+k*22,angle=-pi/2+2*pi*k/3;
+   const end=[a[0]+r*Math.cos(angle),a[1]+r*Math.sin(angle)];
+   ctx.beginPath();ctx.arc(a[0],a[1],r,0,2*pi);ctx.strokeStyle='#141825b0';ctx.lineWidth=5;ctx.stroke();
+   ctx.strokeStyle=cols[k];ctx.lineWidth=drag?.axis?.k===k?4:2;ctx.stroke();
+   handles.push({kind,k,center:a,r,end});badge(end,k);
+  }
+  return;
+ }
+ const screenScale=(ortho?2*cam.ortho:2*V.dot(V.sub(origin,cam.position),cam.forward())*Math.tan(cam.fov/2))/h;
+ const right=V.normalize(V.cross(cam.forward(),cam.up)),up=V.cross(right,cam.forward());
  for(let k=0;k<3;k++){
   const axis=[0,0,0];axis[k]=1;
-  const dir=mode==='Vertex'?V.sub(point(m,axis),point(m,[0,0,0])):axis;
-  const b=project(V.add(origin,V.scale(dir,radius*.08/V.length(dir))));
-  if(!b)continue;
-  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
-  if(len<5)continue;
-  const end=[a[0]+dx*78/len,a[1]+dy*78/len],col=['#ff6670','#62e59f','#6fa7ff'][k];
-  line(a,end,'#101520aa',5);line(a,end,col,2.5);dot(end,7,col);
-  ctx.fillStyle='#141620';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText('XYZ'[k],end[0],end[1]+3);
-  handles.push({end,k,x:dx/len,y:dy/len,units:radius*.08/V.length(dir)/len});
+  const dir=kind==='vertex'||kind==='scale'?V.sub(point(m,axis),point(m,[0,0,0])):axis;
+  const dx=V.dot(dir,right),dy=-V.dot(dir,up),len=Math.hypot(dx,dy);
+  if(len<V.length(dir)*.05)continue;
+  const end=[a[0]+dx*88/len,a[1]+dy*88/len];
+  line(a,end,'#101520aa',5);line(a,end,cols[k],2.5);badge(end,k,kind==='scale');
+  handles.push({kind,end,k,x:dx/len,y:dy/len,units:screenScale/len});
  }
+ if(kind!=='vertex'){
+  badge(a,-1,kind==='scale');
+  handles.push({kind,end:a,k:-1,right,up,units:screenScale});
+ }
+}
+let tool='position';
+const transformHints={
+ position:'Drag X, Y or Z to move · Drag the gold center to move freely',
+ rotation:'Drag a colored ring to rotate around X, Y or Z',
+ scale:'Drag a square to stretch · Drag the gold center up or down to resize evenly'
+};
+function chooseTool(kind){
+ if(drag)return;
+ pause();tool=kind;$('mode').value='Object';select(index);
+}
+for(const kind of props){
+ $(kind+'Tool').onclick=()=>chooseTool(kind);
+ $(kind+'Reset').onclick=()=>change(()=>edit()[kind]=kind==='scale'?[1,1,1]:[0,0,0]);
+}
+$('ground').onclick=()=>change(()=>{
+ const bottom=bounds([index])[0][1];
+ edit().position[1]-=bottom;
+});
+function hitHandle(x,y){
+ let best=null,min=13;
+ for(const a of handles){
+  const d=a.r?Math.abs(Math.hypot(x-a.center[0],y-a.center[1])-a.r):Math.hypot(x-a.end[0],y-a.end[1]);
+  if(d<min){min=d;best=a}
+ }
+ return best;
+}
+function dragTransform(d,dx,dy){
+ const a=d.axis,k=a.k;
+ const snap=(v,step)=>$('transformSnap').checked?Math.round(v/step)*step:v;
+ const delta=dx*a.x+dy*a.y;
+ if(a.kind==='vertex'){
+  movePoint(k,clamp(d.start[k]+snap(delta*a.units,.1),-100000,100000));
+  const obj=objects[index];renderer.disposeMesh(obj.mesh);obj.mesh=Model.mesh(active().geometry);
+  return;
+ }
+ const tr=edit(),values=tr[a.kind];
+ if(a.kind==='rotation'){
+  const angle=Math.atan2(d.y+dy-a.center[1],d.x+dx-a.center[0]);
+  const diff=angle-d.angle;
+  d.turn+=Math.atan2(Math.sin(diff),Math.cos(diff));d.angle=angle;
+  values[k]=clamp(d.start[k]+snap(d.turn,15*rad),-999999,999999);
+ }else if(a.kind==='scale'){
+  const factor=clamp(snap(2**((k<0?dx-dy:delta)/100),.1),.001,1000);
+  for(let i=0;i<3;i++)if(k<0||k===i)values[i]=clamp(d.start[i]*factor,.001,999999);
+ }else if(k<0){
+  for(let i=0;i<3;i++)values[i]=clamp(d.start[i]+snap((dx*a.right[i]-dy*a.up[i])*a.units,.1),-999999,999999);
+ }else values[k]=clamp(d.start[k]+snap(delta*a.units,.1),-999999,999999);
+ const inputs=$('trs').querySelectorAll('input');
+ values.forEach((n,i)=>inputs[props.indexOf(a.kind)*3+i].value=fmt(n/(a.kind==='rotation'?rad:1)));
+}
+function cancelTransform(){
+ if(!drag)return;
+ const d=drag;drag=null;
+ if(d.old){[doc,index]=JSON.parse(d.old);rebuild()}
+ if(overlay.hasPointerCapture(d.id))overlay.releasePointerCapture(d.id);
 }
 const el=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;return n};
 function select(i){
@@ -433,7 +511,10 @@ function updateTexture(o){
 }
 
 function update(){
- const o=active();
+ const o=active(),mode=$('mode').value;
+ for(const kind of props)$(kind+'Tool').setAttribute('aria-pressed',mode==='Object'&&kind===tool);
+ $('hint').textContent=!o?'Drag to orbit · Shift-drag to pan · Wheel to zoom':mode==='Object'?transformHints[tool]:
+  mode==='Vertex'?'Select a point and drag its axis handle':'Select a triangle to extrude it';
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
  $('name').value=doc.name;$('light').value=doc.light;$('num').textContent=doc.objects.length;
  const scroll=$('tree').scrollTop;
@@ -532,24 +613,24 @@ overlay.onpointerdown=e=>{
  if(drag)return;
  if(playing){pause();update()}draw();overlay.setPointerCapture(e.pointerId);
  const x=e.offsetX,y=e.offsetY,pan=e.shiftKey||e.button!==0;
- const axis=!pan&&handles.find(a=>Math.hypot(a.end[0]-x,a.end[1]-y)<13);
+ const axis=!pan&&hitHandle(x,y);
  drag={x,y,axis,pan,yaw,pitch,target,id:e.pointerId};
  if(axis){
-  drag.old=snapshot();drag.start=(vertex>=0?active().geometry.points[vertex]:Model.sample(active(),frame).position)[axis.k];
+  drag.old=snapshot();
+  drag.start=(axis.kind==='vertex'?active().geometry.points[vertex]:Model.sample(active(),frame)[axis.kind]).slice();
+  if(axis.r){drag.angle=Math.atan2(y-axis.center[1],x-axis.center[0]);drag.turn=0}
  }
 };
 overlay.oncontextmenu=e=>e.preventDefault();
 overlay.onpointermove=e=>{
- const d=drag;if(!d||e.pointerId!==d.id)return;
+ const d=drag;
+ if(!d){overlay.style.cursor=hitHandle(e.offsetX,e.offsetY)?'grab':'default';return}
+ if(e.pointerId!==d.id)return;
  const dx=e.offsetX-d.x,dy=e.offsetY-d.y,a=d.axis;
  if(!d.moved&&Math.hypot(dx,dy)<3)return;
  d.moved=true;
  if(a){
-  const v=clamp(d.start+(dx*a.x+dy*a.y)*a.units,-100000,100000);
-  if(vertex>=0){
-   movePoint(a.k,v);
-   const obj=objects[index];renderer.disposeMesh(obj.mesh);obj.mesh=Model.mesh(active().geometry);
-  }else edit().position[a.k]=v;
+  dragTransform(d,dx,dy);
  }else if(d.pan){
   const right=V.normalize(V.cross(cam.forward(),cam.up)),up=V.cross(right,cam.forward());
   target=V.add(d.target,V.scale(V.add(V.scale(right,-dx),V.scale(up,dy)),radius*.83/h));
@@ -557,11 +638,13 @@ overlay.onpointermove=e=>{
  draw();
 };
 overlay.onlostpointercapture=overlay.onpointerup=overlay.onpointercancel=e=>{
- const d=drag;if(!d||d.id!==e.pointerId)return;drag=null;
- if(d.axis){record(d.old);update()}
+ const d=drag;if(!d||d.id!==e.pointerId)return;
+ if(e.type==='pointercancel'){cancelTransform();return}
+ drag=null;
+ if(d.axis){record(d.old);update();draw()}
  else if(!d.moved&&!d.pan&&e.type==='pointerup')pick(d.x,d.y);
 };
-overlay.onwheel=e=>{e.preventDefault();radius=clamp(radius*Math.exp(e.deltaY*.001),.02,1e6);draw()};
+overlay.onwheel=e=>{e.preventDefault();if(drag)return;radius=clamp(radius*Math.exp(e.deltaY*.001),.02,1e6);draw()};
 $('key').onclick=()=>change(()=>edit(true));
 $('unkey').onclick=()=>change(()=>{
  const o=active(),last=Model.sample(o,frame);
@@ -800,9 +883,10 @@ $('obj').onclick=()=>{
  download(new Blob([lines.join('\n')]),'obj');
 };
 document.addEventListener('keydown',e=>{
+ if(drag&&e.key==='Escape'){cancelTransform();e.preventDefault();return}
  if(sketch.open||chooser.open||library.open||drag||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
- const id=mod?({z:e.shiftKey?'redo':'undo',y:'redo',s:'save',d:'copy'})[k]:({f:'focus',delete:'delete',backspace:'delete',i:'key'})[k];
+ const id=mod?({z:e.shiftKey?'redo':'undo',y:'redo',s:'save',d:'copy'})[k]:({g:'positionTool',r:'rotationTool',s:'scaleTool',f:'focus',delete:'delete',backspace:'delete',i:'key'})[k];
  if(id){e.preventDefault();$(id).click()}
 });
 if(!doc.objects.length){target=[0,0,0];radius=4}

@@ -363,3 +363,13 @@ Use **Save project** before switching projects to keep a separate .forge file. *
 A fresh workspace starts empty. **Draw shape** opens a drawing grid. Place corners with clicks or drag to draw freehand, up to 256 points. Drag existing points to refine the outline. Use **Snap to grid** for exact spacing. Five squares equal one model unit.
 
 The dotted edge closes one continuous outline. The shape may bend inward, but it cannot have holes or crossing edges. Choose a view plane and depth, then select **Make 3D**. Each sketch becomes a separate mesh at the orbit center. Use Vertex or Face mode to refine it, then save the project or export OBJ.
+
+### Transform a part
+
+Select a part, then use the toolbar or press G, R or S. These tools switch to Object mode. Press Escape while dragging to cancel. A finished drag is one undo step. When a part already has animation keys, edits affect the current frame.
+
+- **Move (G)** uses world axes. Drag a colored handle along X, Y or Z, or drag the gold center in the plane of the screen.
+- **Rotate (R)** changes the X, Y or Z rotation in degrees. Drag around the labeled ring.
+- **Scale (S)** stretches along local axes. Drag a colored square outward to stretch, or drag the gold center upward to enlarge all three dimensions proportionally.
+- **Snap** rounds movement to 0.1-unit increments, rotation to 15 degrees and scale factors to 10% steps.
+- **Ground** puts the lowest point on the floor. **Center** places the pivot at the origin. Reset rotation sets all angles to zero, and Reset scale returns all scale values to one.

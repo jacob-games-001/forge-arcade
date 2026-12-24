@@ -26,6 +26,12 @@
 <button id="focus" title="Frame selection (F)">Focus</button><button id="all">Fit all</button>
 <button id="wire">Wire</button><button id="grid" aria-pressed="true">Grid</button>
 </div>
+<div id="transformBar" class="row" role="group" aria-label="Object transform">
+<button id="positionTool" title="Move (G)">✥ Move</button>
+<button id="rotationTool" title="Rotate (R)">⟳ Rotate</button>
+<button id="scaleTool" title="Scale (S)">⤢ Scale</button>
+<label title="Move by 0.1 units, rotate by 15 degrees or scale in 10% steps"><input type="checkbox" id="transformSnap"> Snap</label>
+</div>
 <div id="view"><canvas id="gl"></canvas><canvas id="overlay" tabindex="0" aria-label="Model viewport"></canvas>
 <div id="emptyScene"><button id="startDrawing">✎ Draw your own model</button><p>Sketch an outline and give it depth</p></div>
 <div id="info"></div><div id="views"><button id="front">Front</button><button id="side">Side</button><button id="top">Top</button><button id="persp">Ortho</button></div>
@@ -38,6 +44,9 @@
 <div id="props">
 <input id="label" aria-label="Object name" maxlength="60">
 <h3>Transform</h3><div id="trs"></div>
+<div class="row" id="resetTools"><button id="ground" title="Rest the lowest point on the ground">Ground</button>
+<button id="positionReset" title="Place the pivot at the origin">Center</button>
+<button id="rotationReset">Reset rotation</button><button id="scaleReset">Reset scale</button></div>
 <h3>Material</h3>
 <div class="row"><input id="color" aria-label="Base color" type="color"><select id="preset" aria-label="Material preset"><option>Custom</option><option>Car paint</option><option>Chrome</option><option>Rubber</option><option>Neon</option><option>Clay</option></select></div>
 <h3>Texture · 4K</h3>
@@ -52,7 +61,7 @@
 </div>
 <h3>Lighting</h3><select id="light"><option>Studio</option><option>Sunset</option><option>Midnight</option></select>
 <p id="status" role="status"></p>
-<details><summary>Controls &amp; files</summary><p>Click a mesh or select a part in Scene. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
+<details><summary>Controls &amp; files</summary><p>Click a mesh or select a part in Scene. G moves, R rotates and S scales. Escape cancels a drag. Snap uses 0.1 units, 15 degrees or 10% increments. Ground places the bottom of the part on the grid. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
 </aside>
 </main>
 <dialog id="sketch" aria-label="Draw a custom shape">

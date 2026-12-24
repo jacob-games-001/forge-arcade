@@ -75,3 +75,8 @@ label{display:block;margin-top:10px;font-size:12px;color:#cad0dc}label output,#f
 #paper{position:static;width:min(100%,105vh);height:auto;display:block;margin:auto;cursor:crosshair;background:#121722;border-radius:7px}
 #thickness{width:78px}
 [hidden]{display:none!important}
+#transformBar{background:#20242d;padding:0 10px 8px;border-bottom:1px solid var(--line)}
+#transformBar label{margin:0 0 0 4px;display:flex;align-items:center;gap:4px}
+#resetTools{margin-top:10px;display:grid;grid-template-columns:1fr 1fr}
+#resetTools button{font-size:12px;padding:6px 2px}
+#hint{max-width:calc(100% - 20px)}
