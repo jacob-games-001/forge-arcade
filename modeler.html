@@ -27,6 +27,7 @@
 <button id="lights" aria-pressed="false">☀ Lighting</button><button id="wire">Wire</button><button id="grid" aria-pressed="true">Grid</button>
 </div>
 <div id="transformBar" class="row" role="group" aria-label="Object transform">
+<button id="characters">Character</button>
 <button id="sculpt" title="Sculpt the selected part">Sculpt</button>
 <button id="positionTool" title="Move (G)">✥ Move</button>
 <button id="rotationTool" title="Rotate (R)">⟳ Rotate</button>
@@ -41,6 +42,26 @@
 <div class="track"><input type="range" id="timeline" min="0" max="120" step="1" value="0" aria-label="Frame"><div id="marks"></div></div></footer>
 </article>
 <aside id="right">
+<section id="rigPanel" hidden>
+<div class="row"><strong>Character</strong><div class="spacer"></div><button id="rigDone">Done</button></div>
+<button id="actor">＋ Add rigged character</button>
+<button id="catchDemo">＋ Add catch animation</button>
+<div id="rigSetup"><p>Select your own mesh to fit a three-bone chain along its longest dimension. Adjust joints under Bones.</p><button id="bind">Rig selected mesh</button></div>
+<div id="rigBody">
+<div id="rigTabs"></div>
+<select id="boneList" aria-label="Selected bone"></select>
+<div id="rigControls"></div>
+<div id="poseHelp"><label>IK chain length<select id="chain"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+<p>Drag a joint to reach. Select a forearm to move the wrist. Drag empty space to orbit.</p></div>
+<div id="weightsHelp" hidden>
+<label>Brush radius<input type="range" id="weightSize" min="4" max="90" value="25"></label>
+<label>Influence <output id="influence">100%</output><input id="weightValue" type="range" min="0" max="1" value="1" step=".01"></label>
+<label><input type="checkbox" id="through"> Paint through mesh</label><p>Blue is zero influence. Red is full influence. Hold Option to orbit.</p></div>
+<p>Set key, scrub the timeline, then pose again to animate.</p>
+</div>
+<div id="scatterBox"></div>
+</section>
+
 <section id="sculptPanel" hidden>
 <div class="row"><strong>Sculpt</strong><div class="spacer"></div><button id="finishSculpt">Done</button></div>
 <h3>Brush</h3><div id="brushes"></div>

@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.9.2)
+# Forge Engine API reference (v0.10.0)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -416,3 +416,17 @@ Choose **Sculpt a sphere** in a blank scene, or select a part and click **Sculpt
 X mirror starts enabled. Combine X, Y and Z for up to eight brush locations around the selected part's local origin. Uncheck all three for free sculpting. Mirroring applies to new strokes and leaves existing asymmetry in place. Use a smaller radius for thin surfaces because a large brush may reach through the mesh.
 
 Hold Option or Alt and drag to orbit, Shift-drag to pan, press Escape to cancel a stroke or use Undo to revert a complete stroke. Auto-subdivision adds detail to low-resolution meshes when you sculpt. Subdivide once adds a further level if the mesh budget allows. Sculpting changes the mesh across every animation frame. Save the project or export OBJ to keep the geometry.
+
+## Characters and animation
+
+Open **Character → Add catch animation** for a five-second example. Pause playback and drag the timeline to frame 68. In **Hands**, change a finger curl. In **Face**, animate Blink, Smile and Talk. Use **Style** to choose skin, fabric, hair length and color, or play the cape simulation with wind. The skin scattering control approximates diffusion with wrapped light and a warm backlight.
+
+- **Add rigged character** inserts a stylized figure alongside your work. In Pose, drag the end of a forearm to guide the wrist with inverse kinematics. The chain length controls how many joints follow. For precision use the bone menu, then rotate around X, Y or Z. Finger joints are also in the menu.
+- **Rig selected mesh** fits a chain to a custom mesh. Finish sculpting and subdivision first. In Bones, adjust the root and joint positions and append child bones to any parent. Auto weights binds vertices to the two closest bones and replaces manual weights.
+- **Weights** paints the selected bone’s influence. A second bone supplies the remainder. Red indicates full influence and blue indicates zero. Use Option or Alt to orbit. Undo reverses a stroke.
+- **Set key** records the current pose and transform. Once the first key exists, editing a pose on a different frame creates a new key. Styling, weights and the skeleton stay constant across frames. Save a .forge project for editing. OBJ captures the visible pose and accessory geometry at one frame.
+- The built-in figure has a fixed skeleton, procedural hair strands, brows, lashes, expression shapes and an optional ball attached to the palm. The catch example scripts the ball trajectory. Cloth physics uses a pinned cape with gravity, distance constraints and wind. There is no collision solver for arbitrary garments or props.
+
+### Forge.Character
+
+Use `Character.sample(object, frame)` to get the interpolated pose. Each bone has local bind endpoints `a` and `b` and a parent index. Parents precede children. The pose stores three rotation angles in degrees per bone followed by three expression values. `Character.solve(rig, pose)` returns the posed bones. `Character.skin(points, rig.weights, bones)` produces deformed points without changing the bind mesh. Call `Character.reach(rig, pose, boneIndex, localTarget, chainLength)` to adjust the pose in place. The Modeler generates companion meshes for the example figure.

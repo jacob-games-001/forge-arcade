@@ -625,6 +625,7 @@
   uniform float uEmissive;    // 0 = lit, 1 = fully self-lit
   uniform float uChecker;     // checker tile size in world units, 0 = off
   uniform float uOpacity;
+  uniform float uScatter;
   uniform vec3 uSurface; // roughness (negative for classic shading), metalness, clearcoat
   uniform highp sampler2D uDepth;
   uniform mat4 uSunVP;
@@ -728,6 +729,10 @@
       lit = base*(1.-metal)*(amb+direct*diff*.8)+specular*diff*direct;
       lit += env*(rim*(1.-.62*r)+uSurface.z*(.045+.42*pow(1.-nv,4.)));
       if(uReflect>0.)lit+=env*uReflect*(1.-metal)*.4;
+      // Approximate skin diffusion with wrapped diffuse and warm backlighting.
+      float wrap=max(0.,(dot(n,L)+.45)/1.45);
+      vec3 soft=vec3(1.,.43,.24)*(max(0.,wrap-diff)+.55*pow(max(dot(-L,V),0.),4.)*(1.-nv));
+      lit+=uScatter*base*(1.-metal)*soft*uLightColor;
       lit = lit/(1.+lit*.64);
     }
     float edge=pow(1.-clamp(dot(n,V),0.,1.),3.);
@@ -1172,6 +1177,7 @@
       gl.uniform1f(u.uEmissive, e.emissive);
       gl.uniform1f(u.uChecker, e.checker);
       gl.uniform1f(u.uOpacity, e.opacity);
+      gl.uniform1f(u.uScatter,e.scatter??(e.texture>=76&&e.texture<=90?.42:0));
       gl.uniform3f(u.uSurface, e.roughness ?? -1, e.metalness || 0, e.clearcoat || 0);
       gl.bindVertexArray(gpu.vao);
       gl.drawElements(gl.TRIANGLES, gpu.count, gl.UNSIGNED_SHORT, 0);
@@ -2405,10 +2411,107 @@
     }
   };
 
-  const VERSION = '0.9.2';
+  // Rig coordinates and bind points are local to the owning mesh.
+  const Character=(()=>{
+    const {add,sub,scale,dot,cross,normalize,distance,lerp}=Vec3;
+    const zero=()=>[0,0,0],unit=i=>[0,1,2].map(j=>+(i===j)),rad=Math.PI/180;
+    const apply=(m,v)=>add(scale(m[0],v[0]),add(scale(m[1],v[1]),scale(m[2],v[2])));
+    const turn=(v,n,a)=>add(add(scale(v,Math.cos(a)),scale(cross(n,v),Math.sin(a))),scale(n,dot(n,v)*(1-Math.cos(a))));
+    function solve(r,pose){
+      const out=[];
+      for(const [i,b] of r.bones.entries()){
+        const parent=out[b.parent],origin=parent?parent.move(b.a):b.a;
+        let basis=parent?parent.basis:[unit(0),unit(1),unit(2)];
+        const axes=[];
+        for(let k=0;k<3;k++){
+          axes.push(basis[k]);
+          const angle=(pose[i*3+k]||0)*rad;
+          if(angle)basis=basis.map(v=>turn(v,axes[k],angle));
+        }
+        const move=p=>add(origin,apply(basis,sub(p,b.a)));
+        out.push({origin,basis,axes,move,end:move(b.b)});
+      }
+      return out;
+    }
+    function reach(r,p,i,target,count=2){
+      const chain=[];
+      for(let j=i;j>=0&&chain.length<count;j=r.bones[j].parent)chain.push(j);
+      // Seed a straight chain so it can fold toward its root.
+      if(chain.length>1&&!p[i*3])p[i*3]=5;
+      for(let pass=0;pass<14;pass++){
+        for(const j of chain)for(let k=2;k>=0;k--){
+          const s=solve(r,p),{origin,axes}=s[j],axis=axes[k];
+          const a=sub(s[i].end,origin),b=sub(target,origin);
+          const x=dot(a,b)-dot(a,axis)*dot(b,axis),y=dot(axis,cross(a,b));
+          if(Math.abs(y)+Math.abs(x)>1e-10){
+            const n=3*j+k;
+            p[n]=((p[n]+Math.atan2(y,x)/rad+540)%360)-180;
+          }
+        }
+        if(distance(solve(r,p)[i].end,target)<.0005)break;
+      }
+    }
+    function bind(points,bones){
+      return points.map(p=>{
+        const d=bones.map(({a,b},i)=>{
+          const v=sub(b,a),t=Math.max(0,Math.min(1,dot(sub(p,a),v)/(dot(v,v)||1)));
+          return [i,distance(p,lerp(a,b,t))+.00001];
+        }).sort((a,b)=>a[1]-b[1]);
+        const [i,x]=d[0],[j,y]=d[1]||d[0];
+        return [i,j,+(1/(1+(x/y)**4)).toFixed(4)];
+      });
+    }
+    function skin(points,weights,s){
+      return points.map((p,k)=>{
+        const [i,j,w]=weights[k];
+        return w===1?s[i].move(p):lerp(s[j].move(p),s[i].move(p),w);
+      });
+    }
+    function sample(o,f){
+      const keys=o.keys||[],i=keys.findIndex(k=>k.frame>=f);
+      if(!keys.length)return o.rig.pose.slice();
+      const a=keys[i<0?keys.length-1:Math.max(0,i-1)],b=keys[i]||a;
+      const t=(f-a.frame)/(b.frame-a.frame||1);
+      return a.pose.map((v,j)=>v+(b.pose[j]-v)*t);
+    }
+    function validate(o){
+      const r=o.rig,valid=v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<10000);
+      const ok=(v,n)=>Number.isInteger(v)&&v>=0&&v<n;
+      if(!r||!Array.isArray(r.bones)||!r.bones.length||r.bones.length>80||
+        r.bones.some((b,i)=>!valid(b.a)||!valid(b.b)||typeof b.name!=='string'||(i===0?b.parent!==-1:!ok(b.parent,i)))||
+        !Array.isArray(r.weights)||r.weights.length!==o.geometry.points.length||
+        r.weights.some(w=>!valid(w)||!ok(w[0],r.bones.length)||!ok(w[1],r.bones.length)||w[2]<0||w[2]>1)||
+        [r,...o.keys].some(t=>!Array.isArray(t.pose)||t.pose.length!==3*r.bones.length+3||t.pose.some(x=>!Number.isFinite(x)||Math.abs(x)>360)))
+        throw Error('Invalid rig or changed vertex count. Remove the rig before changing topology.');
+    }
+    // Pinned cloth with Verlet integration and structural, shear and bending constraints.
+    function cloth(rest,faces,pins){
+      const links=[],seen=new Set();
+      for(let i=0;i<faces.length;i+=3)for(let k=0;k<3;k++){
+        const a=faces[i+k],b=faces[i+(k+1)%3],id=Math.min(a,b)*65536+Math.max(a,b);
+        if(!seen.has(id)){links.push([a,b,distance(rest[a],rest[b])]);seen.add(id)}
+      }
+      let x=rest.map(p=>p.slice()),prev=x;
+      return (anchors,wind,time)=>{
+        const last=x;
+        x=x.map((p,i)=>pins[i]?anchors[i]:add(add(p,scale(sub(p,prev[i]),.965)),
+          [.001*wind*Math.sin(time*.17+p[1]*4),-.004,.002*wind*(1+.65*Math.sin(p[0]*9+time*.23))]));
+        prev=last;
+        for(let pass=0;pass<5;pass++)for(const [a,b,len] of links){
+          const d=distance(x[a],x[b])||1;
+          const delta=scale(sub(x[b],x[a]),(d-len)/d*(pins[a]||pins[b]?1:.5));
+          if(!pins[a])x[a]=add(x[a],delta);
+          if(!pins[b])x[b]=sub(x[b],delta);
+        }
+        return x;
+      };
+    }
+    return {solve,reach,bind,skin,sample,validate,cloth};
+  })();
+  const VERSION = '0.10.0';
 
   global.Forge = {
-    VERSION, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
+    VERSION, Character, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
     Spinner, Mover, FirstPersonController, Arcade, Multiplayer,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

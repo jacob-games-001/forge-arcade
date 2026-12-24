@@ -99,3 +99,12 @@ label{display:block;margin-top:10px;font-size:12px;color:#cad0dc}label output,#f
 #refine{margin-top:10px;width:100%}
 #startBall{margin-top:14px;width:100%;color:#ffc18b;border-color:#985f3b}
 .characterMaps{margin-top:6px}.characterMaps button{flex:1}
+
+#characters{color:#86e4df}#characters[aria-pressed=true]{background:#126463;color:white;border-color:#6ed1c7}
+#rigPanel p{font-size:12px;color:#aebbd1}
+#rigPanel select,#rigControls>button,#actor,#catchDemo,#bind,#rigControls>input{display:block;width:100%;margin:8px 0}
+#actor{background:#86ded1;color:#122d32;font-weight:650;margin:16px 0 6px}
+#rigTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:14px}
+#rigTabs button{padding:7px 1px}
+#rigControls h3,#scatterBox{padding-top:12px;border-top:1px solid var(--line);margin-top:14px}
+#rigControls input[type=color]{vertical-align:middle;margin-left:10px}
