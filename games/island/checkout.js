@@ -6,6 +6,8 @@
   const button = el('buy'), consent = el('consent'), feedback = el('feedback');
   const platform = el('platform');
   if (new URLSearchParams(location.search).get('edition') === 'windows' || /Windows/i.test(navigator.userAgent)) platform.value = 'win';
+  const systemParam=new URLSearchParams(location.search).get('edition');
+  if(systemParam==='mac')platform.value='mac';
   platform.addEventListener('change', refresh);
   const tier=el('tier');
   const offers = {"dlx_": "https://buy.stripe.com/cNi4gy96den61NB3DTe7m02", "upg_": "https://buy.stripe.com/28E14m1DL6UE0JxgqFe7m03"};
@@ -23,15 +25,28 @@
     try{sessionStorage.setItem('island-return',platform.value+':'+tier.value)}catch{}
   });
   if(requested==='deluxe'||requested==='upgrade'){
-    platform.value='win';
     tier.value=requested==='deluxe'?'dlx_':'upg_';
   }
-  const currentOffer=()=>platform.value==='win'?tier.value:'mac';
+  const currentOffer=()=>platform.value==='mac'&&tier.value==='win_'?'mac':tier.value;
+  let macOwner=null;
+  el('verify').addEventListener('click',async()=>{
+    const id=buyer;
+    el('verify').disabled=true;
+    try{
+      if(!matches(id)||!await account.verifyMacStandard(el('mac-code').value)||!matches(id))throw Error();
+      macOwner=id;
+      refresh();
+      feedback.textContent='Mac Standard verified. Use your original checkout email.';
+    }catch{
+      feedback.textContent='Check the Mac activation code and purchasing profile.';
+    }finally{el('mac-code').value='';el('verify').disabled=false}
+  });
   function eligible(){
     const offer=currentOffer();
     if (offer==='mac'||offer==='win_')return true;
     if (!offers[offer])return false;
     if ((account.profile?.redeemed||[]).some(x=>x.startsWith('dlx_')))return false;
+    if (offer==='upg_'&&platform.value==='mac')return !!buyer&&buyer===macOwner;
     return offer!=='upg_' || (account.profile?.redeemed||[]).some(x=>x.startsWith('win_'));
   }
   tier.addEventListener('change',refresh);
@@ -44,7 +59,7 @@
       const result = await account.claimIsland(el('token').value);
       feedback.textContent = result ? 'Added '+(account.profile.forgebucks-previous).toLocaleString('en-US')+' ForgeBucks to your Forge profile.' : 'This profile already claimed the bonus.';
     } catch {
-      feedback.textContent = 'Check your Windows code and purchasing profile. Use an updated browser.';
+      feedback.textContent = 'Check your game code and purchasing profile. Use an updated browser.';
     } finally { el('claim').disabled = false; }
   });
   function refresh() {
@@ -54,8 +69,11 @@
     el('order').hidden = !ready;
     el('player').textContent = ready ? account.profile.username : '';
     const win = platform.value === 'win';
-    el('mac').hidden = win;
-    el('win').hidden = el('bonus').hidden = !win;
+    const standard=tier.value==='win_';
+    el('mac').hidden=win||!standard;
+    el('mac-code').value='';
+    el('mac-owner').hidden=win||tier.value!=='upg_'||!ready||macOwner===buyer;
+    el('win').hidden = el('bonus').hidden = !win&&standard;
     el('token').value = '';
     const offer=currentOffer(),upgrade=offer==='upg_', deluxe=upgrade||offer==='dlx_';
     el('extra').hidden=!deluxe;
@@ -63,8 +81,9 @@
     const hasDeluxe=owned.some(x=>x.startsWith('dlx_'));
     const hasStandard=owned.some(x=>x.startsWith('win_'));
     el('proof').hidden=!upgrade;
-    if (upgrade) el('proof').textContent=(hasStandard?'Standard bonus claimed. ':'Claim your Windows Standard bonus below to enable the upgrade. ')+'Prior Windows Standard purchase required. Use the same email and Forge profile. Includes 1,000 additional ForgeBucks.';
-    el('size').textContent=deluxe?'Windows Deluxe · 150 MB ZIP':'Windows Standard · 120 MB ZIP';
+    if (upgrade && win) el('proof').textContent=(hasStandard?'Standard bonus claimed. ':'Claim your Windows Standard bonus below to enable the upgrade. ')+'Prior Windows Standard purchase required. Use the same email and Forge profile. Includes 1,000 additional ForgeBucks.';
+    if (upgrade&&!win)el('proof').textContent='Requires Mac Standard on this Forge profile and the same checkout email. Use the activation code from your purchase email. Your original 1,000 ForgeBucks stay in the Mac app. Claim 1,000 more here.';
+    el('size').textContent=deluxe?(win?'Windows':'Mac')+' Deluxe · 150 MB ZIP':'Windows Standard · 120 MB ZIP';
     el('price').textContent=upgrade?'$5.00 USD · 2,000 ForgeBucks total':deluxe?'$14.99 USD · Includes 2,000 ForgeBucks':'$9.99 USD · Includes 1,000 ForgeBucks';
     button.textContent=deluxe&&hasDeluxe?'Deluxe already claimed':deluxe&&!offers[offer]?'Preview · Checkout unavailable':upgrade?'Upgrade for $5.00 USD':deluxe?'Buy Deluxe · $14.99 USD':'Buy for ' + (win ? 'Windows' : 'Mac') + ' · $9.99 USD';
     consent.checked = false;
@@ -82,7 +101,7 @@
   account.onChange(refresh);
   button.addEventListener('click', async () => {
     if (button.disabled || !consent.checked || !eligible()) return;
-    const id = buyer, edition = currentOffer();
+    const id = buyer, edition = currentOffer(), system=platform.value;
     button.disabled = true;
     feedback.textContent = 'Opening Stripe…';
     try {
@@ -90,16 +109,17 @@
       const bytes = new TextEncoder().encode('island-v1:' + id);
       const digest = await crypto.subtle.digest('SHA-256', bytes);
       const ref = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
-      if (edition==='upg_' && !account.profile.redeemed.includes('win_'+ref)) throw Error();
+      if (edition==='upg_' && system==='win' && !account.profile.redeemed.includes('win_'+ref)) throw Error();
       if (edition==='dlx_' && account.profile.redeemed?.includes('win_'+ref) && !account.profile.redeemed?.includes('dlx_'+ref)){
-        tier.value='upg_';refresh();feedback.textContent='You already own Standard. Check the $5 upgrade details before continuing.';return;
+        platform.value='win';tier.value='upg_';refresh();feedback.textContent='You already own Standard. Check the $5 upgrade details before continuing.';return;
       }
       if (account.profile.redeemed?.includes('dlx_'+ref) && edition!=='mac'){
         feedback.textContent='This profile already has Deluxe.';return;
       }
       const url = new URL(offers[edition] || 'https://buy.stripe.com/28EaEWcip2EoeAn4HXe7m01');
-      url.searchParams.set('client_reference_id', (edition === 'mac' ? '' : edition) + ref);
-      if (edition !== currentOffer() || !eligible() || id !== buyer || !matches(id) || !consent.checked) throw Error();
+      const prefix=edition==='mac'?'':edition==='upg_'&&system==='mac'?'mup_':edition;
+      url.searchParams.set('client_reference_id',prefix+ref);
+      if (system!==platform.value || edition !== currentOffer() || !eligible() || id !== buyer || !matches(id) || !consent.checked) throw Error();
       location.assign(url.href);
     } catch {
       refresh();

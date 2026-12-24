@@ -175,11 +175,19 @@
         touch();
         return true;
       },
+      async verifyMacStandard(token) {
+        const id=mine().profile.id;
+        const ref=hex(await crypto.subtle.digest('SHA-256',enc.encode('island-v1:'+id)));
+        const decode=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+        const pub=await crypto.subtle.importKey('raw',decode('WDrG3OBH2s1mlSZ7uxo66xdcTB4+m+iWK5EkLFI0A04='),'Ed25519',false,['verify']);
+        const ok=await crypto.subtle.verify('Ed25519',pub,decode(token.replace(/\s/g,'')),enc.encode('island-v1:'+ref));
+        return ok && mine().profile.id===id;
+      },
       async claimIsland(token) {
         const p = mine().profile;
         const [ref, signature, ...extra] = token.replace(/\s/g,'').split('.');
         const expected = 'win_' + hex(await crypto.subtle.digest('SHA-256', enc.encode('island-v1:' + p.id)));
-        const deluxe = ref.startsWith('dlx_') || ref.startsWith('upg_');
+        const deluxe = ref.startsWith('dlx_') || ref.startsWith('upg_') || ref.startsWith('mup_');
         if (extra.length || (ref !== expected && !(deluxe && ref.slice(4) === expected.slice(4))) || !signature) throw Error();
         const bytes = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
         const pub = await crypto.subtle.importKey('raw', bytes('WDrG3OBH2s1mlSZ7uxo66xdcTB4+m+iWK5EkLFI0A04='), 'Ed25519', false, ['verify']);
@@ -189,7 +197,9 @@
         if (current.id !== p.id || mine().profile !== p || !Number.isSafeInteger(current.forgebucks)) throw Error();
         current.redeemed ||= [];
         const full = 'dlx_' + expected.slice(4);
-        const due = [expected, ...(deluxe ? [full] : [])].filter(item => !current.redeemed.includes(item));
+        // The native Mac game already handles the Standard 1,000.
+        const credits = ref.startsWith('mup_') ? [full] : [expected, ...(deluxe ? [full] : [])];
+        const due = credits.filter(item => !current.redeemed.includes(item));
         if (!due.length) return false;
         current.redeemed.push(...due);
         current.forgebucks += 1000 * due.length;
