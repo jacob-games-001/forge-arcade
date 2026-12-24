@@ -404,3 +404,11 @@ const brick = scene.spawn({
   texture: 31, relief: .6, roughness: .7
 });
 ```
+
+### Sculpting and mirror symmetry
+
+Choose **Sculpt a sphere** in a blank scene, or select a part and click **Sculpt**. Drag on the mesh with Draw to raise it or Push to dent it. Grab pulls a patch, Inflate expands along individual normals, Smooth averages neighboring vertices, and Flatten brings points toward a plane. Radius is in screen pixels. Strength controls displacement. Wheel zoom changes the size of the brush relative to the model.
+
+X mirror starts enabled. Combine X, Y and Z for up to eight brush locations around the selected part's local origin. Uncheck all three for free sculpting. Mirroring applies to new strokes and leaves existing asymmetry in place. Use a smaller radius for thin surfaces because a large brush may reach through the mesh.
+
+Hold Option or Alt and drag to orbit, Shift-drag to pan, press Escape to cancel a stroke or use Undo to revert a complete stroke. Auto-subdivision adds detail to low-resolution meshes when you sculpt. Subdivide once adds a further level if the mesh budget allows. Sculpting changes the mesh across every animation frame. Save the project or export OBJ to keep the geometry.

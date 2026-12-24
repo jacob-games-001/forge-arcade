@@ -22,24 +22,38 @@
 </aside>
 <article>
 <div class="toolbar"><button id="custom">✎ Draw shape</button><select id="shape" aria-label="Primitive"><option>Cube</option><option>Sphere</option><option>Cylinder</option><option>Torus</option><option>Plane</option></select><button id="add">＋ Add</button>
-<select id="mode" aria-label="Edit mode"><option>Object</option><option>Vertex</option><option>Face</option></select>
+<select id="mode" aria-label="Edit mode"><option>Object</option><option>Vertex</option><option>Face</option><option>Sculpt</option></select>
 <button id="focus" title="Frame selection (F)">Focus</button><button id="all">Fit all</button>
 <button id="lights" aria-pressed="false">☀ Lighting</button><button id="wire">Wire</button><button id="grid" aria-pressed="true">Grid</button>
 </div>
 <div id="transformBar" class="row" role="group" aria-label="Object transform">
+<button id="sculpt" title="Sculpt the selected part">Sculpt</button>
 <button id="positionTool" title="Move (G)">✥ Move</button>
 <button id="rotationTool" title="Rotate (R)">⟳ Rotate</button>
 <button id="scaleTool" title="Scale (S)">⤢ Scale</button>
 <label title="Move by 0.1 units, rotate by 15 degrees or scale in 10% steps"><input type="checkbox" id="transformSnap"> Snap</label>
 </div>
 <div id="view"><canvas id="gl"></canvas><canvas id="overlay" tabindex="0" aria-label="Model viewport"></canvas>
-<div id="emptyScene"><button id="startDrawing">✎ Draw your own model</button><p>Sketch an outline and give it depth</p></div>
+<div id="brushRing" hidden></div><div id="emptyScene"><button id="startDrawing">✎ Draw your own model</button><p>Sketch an outline and give it depth</p><button id="startBall">Sculpt a sphere</button></div>
 <div id="info"></div><div id="views"><button id="front">Front</button><button id="side">Side</button><button id="top">Top</button><button id="persp">Ortho</button></div>
 <div id="hint">Drag to orbit · Shift-drag to pan · Wheel to zoom · Click to select</div></div>
 <footer><div class="row"><button id="play">▶ Play</button><button id="key">◆ Set key</button><button id="unkey">Remove key</button><span id="frame"></span></div>
 <div class="track"><input type="range" id="timeline" min="0" max="120" step="1" value="0" aria-label="Frame"><div id="marks"></div></div></footer>
 </article>
 <aside id="right">
+<section id="sculptPanel" hidden>
+<div class="row"><strong>Sculpt</strong><div class="spacer"></div><button id="finishSculpt">Done</button></div>
+<h3>Brush</h3><div id="brushes"></div>
+<label>Radius<output></output><input type="range" id="brushSize" min="8" max="180" value="58"></label>
+<label>Strength<output></output><input type="range" id="strength" min="1" max="100" value="48"></label>
+<h3>Mirror symmetry</h3>
+<div class="row" id="symmetry"><label><input id="symX" type="checkbox" checked> X</label><label><input id="symY" type="checkbox"> Y</label><label><input id="symZ" type="checkbox"> Z</label></div>
+<p>Mirror across the part’s local origin. Uncheck all axes to sculpt freely.</p>
+<h3>Mesh detail</h3><div id="detailCount"></div>
+<label><input type="checkbox" checked id="autoDetail"> Auto-subdivide coarse meshes</label>
+<button id="refine">Subdivide once</button>
+<p>Drag on the surface to shape it. Hold Option or Alt to orbit. Use Undo to reverse the whole stroke.</p>
+</section>
 <section id="inspector"><h2>Inspector</h2>
 <div id="props">
 <input id="label" aria-label="Object name" maxlength="60">

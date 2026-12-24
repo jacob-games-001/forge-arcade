@@ -1,6 +1,6 @@
 // Forge Arcade service worker: makes the site installable as an app and keeps copies of pages
 // so the app opens quickly. Always tries the internet first, so updates show up straight away.
-const CACHE = 'forge-arcade-v69';   // change this whenever Forge Arcade is updated
+const CACHE = 'forge-arcade-v70';   // change this whenever Forge Arcade is updated
 const SHELL = ['./modeler.html','./modeler.js','./modeler.css','./engine/forge.js','./lounge.html','./lounge.js','./lounge.css','./plus.html', './plus.js', './avatar.js', './games/island/checkout.js', './games/island/cover.jpg', './', './index.html', './play.html', './shop.html', './helper.html', './create.html',
   './style.css', './games.js', './forgebucks.js', './helper.js', './app.js', './intro.js', './account.html', './accounts.js', './cloud-accounts.js', './config.js', './net.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png'];

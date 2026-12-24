@@ -300,6 +300,7 @@ function draw(){
  }
  if(!o||!o.visible||playing)return;
  const m=objects[index].worldMatrix(),g=o.geometry,mode=$('mode').value;
+ if(mode==='Sculpt'&&!wire)return;
  projected=g.points.map(p=>project(point(m,p)));
  if(wire||mode!=='Object'){
   ctx.beginPath();
@@ -309,6 +310,7 @@ function draw(){
   }
   ctx.strokeStyle=wire?'#ffbe68aa':'#ffb25c69';ctx.lineWidth=.8;ctx.stroke();
  }
+ if(mode==='Sculpt')return;
  if(mode==='Face'&&face>=0){
   const a=g.faces.slice(face,face+3).map(i=>projected[i]);
   if(a.every(Boolean)){ctx.beginPath();ctx.moveTo(...a[0]);ctx.lineTo(...a[1]);ctx.lineTo(...a[2]);ctx.closePath();ctx.fillStyle='#ff91288c';ctx.fill()}
@@ -549,8 +551,15 @@ function updateTexture(o){
 
 function update(){
  const o=active(),mode=$('mode').value;
+ const enabled=sculpting();
+ $('sculpt').setAttribute('aria-pressed',enabled);$('sculpt').disabled=!o;
+ $('sculptPanel').hidden=!enabled||!o;$('inspector').hidden=enabled&&!!o||!$('lighting').hidden;
+ $('brushRing').hidden=true;
+ if(o)$('detailCount').textContent=o.geometry.points.length.toLocaleString()+' vertices';
+ if(!enabled)overlay.style.cursor='default';
  for(const kind of props)$(kind+'Tool').setAttribute('aria-pressed',mode==='Object'&&kind===tool);
  $('hint').textContent=!$('lighting').hidden?'Lighting preview · Drag to orbit · Wheel to zoom':!o?'Drag to orbit · Shift-drag to pan · Wheel to zoom':mode==='Object'?transformHints[tool]:
+  enabled?'Drag to sculpt · Option-drag to orbit · Shift-drag to pan · Esc cancels':
   mode==='Vertex'?'Select a point and drag its axis handle':'Select a triangle to extrude it';
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
  syncLights();
@@ -564,6 +573,7 @@ function update(){
  }));
  $('tree').scrollTop=scroll;
  $('emptyScene').hidden=!!doc.objects.length;
+ if(!o&&enabled)$('mode').value='Object';
  $('props').hidden=!o;$('marks').replaceChildren();
  for(const id of ['key','copy','delete','focus','unkey'])$(id).disabled=!o;
  if(!o)return;
@@ -662,6 +672,224 @@ for(const id of ['wire','grid','persp'])$(id).onclick=()=>{
  const on=id==='wire'?wire=!wire:id==='grid'?grid=!grid:ortho=!ortho;
  $(id).setAttribute('aria-pressed',on);draw();
 };
+// Brush calculations use the part's rotated coordinate frame in scene units.
+// Mirror about the local pivot so turning or moving a part keeps its symmetry.
+function makeBall(){
+ let g={points:[[1,0,0],[0,0,1],[-1,0,0],[0,0,-1],[0,1,0],[0,-1,0]],faces:[]};
+ for(let i=0;i<4;i++)g.faces.push(4,(i+1)%4,i,5,i,(i+1)%4);
+ for(let i=0;i<6;i++){
+  g=Model.subdivide(g);
+  g.points=g.points.map(p=>V.scale(V.normalize(p),.5));
+ }
+ return g;
+}
+const sculpting=()=>$('mode').value==='Sculpt'&&$('lighting').hidden;
+function brushSigns(){
+ let signs=[[1,1,1]];
+ for(const [i,k] of [...'XYZ'].entries())if($('sym'+k).checked)
+  signs=signs.concat(signs.map(s=>s.map((a,j)=>i===j?-a:a)));
+ return signs;
+}
+function setSculpt(on){
+ if(drag)return;
+ pause();$('mode').value=on?'Sculpt':'Object';
+ if(!$('lighting').hidden)showLights(false);
+ select(index);$('right').scrollTop=0;
+}
+$('startBall').onclick=()=>{
+  if(doc.objects.length)return;
+  change(()=>{
+   const part=object('Sculpt sphere',Mesh.shared.box,'#d29775');
+   part.geometry=makeBall();part.roughness=.72;part.metalness=0;part.clearcoat=0;
+   insert(part);
+  });
+  yaw=pi;pitch=0;grid=false;$('grid').setAttribute('aria-pressed','false');
+  setSculpt(true);focus();
+ };
+$('sculpt').onclick=()=>setSculpt(!sculpting());
+$('finishSculpt').onclick=()=>setSculpt(false);
+$('refine').onclick=()=>$('divide').click();
+for(const name of ['Draw','Push','Grab','Smooth','Flatten','Inflate']){
+ const b=el('button',name);b.dataset.tool=name;
+ b.onclick=()=>{
+  for(const other of $('brushes').children)other.setAttribute('aria-pressed',other===b);
+  $('brushes').dataset.tool=name;
+ };
+ $('brushes').append(b);
+}
+$('brushes').firstChild.click();
+for(const id of ['brushSize','strength']){
+ const input=$(id);
+ input.oninput=()=>{input.previousSibling.value=input.value+(id==='strength'?'%':' px')};
+ input.oninput();
+}
+function cursorAt(x,y){
+ const r=$('brushSize').valueAsNumber;
+ Object.assign($('brushRing').style,{left:x+'px',top:y+'px',width:2*r+'px',height:2*r+'px'});
+ $('brushRing').hidden=false;
+}
+overlay.onpointerleave=()=>$('brushRing').hidden=true;
+function brushFrame(){
+ const e=objects[index],m=e.worldMatrix();
+ const axes=[0,4,8].map(i=>V.normalize([m[i],m[i+1],m[i+2]]));
+ const local=v=>axes.map(a=>V.dot(v,a)),f=cam.forward(),right=V.normalize(V.cross(f,cam.up));
+ return {eye:local(V.sub(cam.position,e.position)),f:local(f),right:local(right),up:local(V.cross(right,f)),scale:e.scale.slice()};
+}
+// Find the nearest triangle on the selected surface, including in orthographic view.
+function brushHit(d,x,y){
+ const factor=2*(cam.ortho||Math.tan(cam.fov/2))/h;
+ const offset=V.add(V.scale(d.right,(x-w/2)*factor),V.scale(d.up,(h/2-y)*factor));
+ const origin=ortho?V.add(d.eye,offset):d.eye,ray=ortho?d.f:V.add(d.f,offset);
+ const {points,faces}=active().geometry,s=d.scale;
+ let best=Infinity,normal;
+ for(let i=0;i<faces.length;i+=3){
+  const a=points[faces[i]],b=points[faces[i+1]],c=points[faces[i+2]];
+  const ax=a[0]*s[0],ay=a[1]*s[1],az=a[2]*s[2];
+  const bx=b[0]*s[0]-ax,by=b[1]*s[1]-ay,bz=b[2]*s[2]-az;
+  const cx=c[0]*s[0]-ax,cy=c[1]*s[1]-ay,cz=c[2]*s[2]-az;
+  const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx;
+  const den=nx*ray[0]+ny*ray[1]+nz*ray[2];
+  if(den>=-1e-16)continue;
+  const dx=origin[0]-ax,dy=origin[1]-ay,dz=origin[2]-az;
+  const t=-(dx*nx+dy*ny+dz*nz)/den;
+  if(t<=cam.near||t>=best)continue;
+  const qx=dy*ray[2]-dz*ray[1],qy=dz*ray[0]-dx*ray[2],qz=dx*ray[1]-dy*ray[0];
+  const u=-(qx*cx+qy*cy+qz*cz)/den,v=(qx*bx+qy*by+qz*bz)/den;
+  if(u< -1e-7||v< -1e-7||u+v>1.0000001)continue;
+  best=t;normal=V.normalize([nx,ny,nz]);
+ }
+ if(!normal)return null;
+ const units=factor*(ortho?1:best);
+ return {center:V.add(origin,V.scale(ray,best)),normal,units,r:d.size*units};
+}
+function prepareSculpt(d){
+ const o=active();let g=o.geometry;
+ const spare=250000-doc.objects.reduce((sum,p)=>sum+p.geometry.points.length,0)+g.points.length;
+ if($('autoDetail').checked){
+  while(g.points.length<1800&&g.faces.length<12000){
+   const next=Model.subdivide(g);if(next.points.length>spare)break;g=next;
+  }
+ }
+ if(g!==o.geometry){o.geometry=g;const e=objects[index];renderer.disposeMesh(e.mesh);e.mesh=Model.mesh(g)}
+ // Keep split normals on hard edges but move coincident positions as one.
+ const groups=new Map();
+ const vertices=g.points.map((p,i)=>{
+  const key=p.map(a=>Math.round(a*1e6)).join();
+  if(!groups.has(key))groups.set(key,{indices:[],neighbors:new Set(),orig:p.map((x,k)=>x*d.scale[k])});
+  const v=groups.get(key);v.indices.push(i);return v;
+ });
+ if(d.brush==='Smooth')for(let i=0;i<g.faces.length;i+=3)for(let j=0;j<3;j++){
+  const a=vertices[g.faces[i+j]],b=vertices[g.faces[i+(j+1)%3]];
+  if(a!==b){a.neighbors.add(b);b.neighbors.add(a)}
+ }
+ d.groups=[...groups.values()];
+ // Match the neighborhood result on symmetric vertices even when diagonals
+ // of the underlying triangles point in different directions.
+ if(d.signs.length>1&&(d.brush==='Smooth'||d.brush==='Inflate')){
+  const pairs=new Map();
+  for(const v of d.groups){
+   const key=v.orig.map((n,i)=>Math.round((d.signs.some(sign=>sign[i]<0)?Math.abs(n):n)*1e6)).join();
+   if(!pairs.has(key))pairs.set(key,[]);
+   v.pairs=pairs.get(key);v.pairs.push(v);
+  }
+  d.symAxes=[0,1,2].map(i=>d.signs.some(sign=>sign[i]<0));
+ }
+}
+function sculptDab(d,hit,x,y){
+ const g=active().geometry,mesh=objects[index].mesh;
+ const grab=d.brush==='Grab',delta=grab?V.scale(V.add(V.scale(d.right,x-d.x),V.scale(d.up,d.y-y)),hit.units):null;
+ const reflect=(p,sign)=>p.map((v,i)=>v*sign[i]);
+ const mirrors=d.signs.map(sign=>({center:reflect(hit.center,sign),n:reflect(hit.normal,sign),move:grab&&reflect(delta,sign)}));
+ const changes=[],r2=hit.r*hit.r;
+ for(const v of d.groups){
+  const i=v.indices[0],p=grab?v.orig:g.points[i];
+  const a=grab?p[0]:p[0]*d.scale[0],b=grab?p[1]:p[1]*d.scale[1],c=grab?p[2]:p[2]*d.scale[2];
+  let sum=0,max=0,dx=0,dy=0,dz=0;
+  for(const mirror of mirrors){
+   const fx=a-mirror.center[0],fy=b-mirror.center[1],fz=c-mirror.center[2];
+   const t=(fx*fx+fy*fy+fz*fz)/r2;
+   if(t>=1)continue;
+   const weight=(1-t)**2;
+   const direction=grab?mirror.move:mirror.n;
+   const multiplier=d.brush==='Flatten'?-(fx*direction[0]+fy*direction[1]+fz*direction[2]):1;
+   dx+=direction[0]*weight*multiplier;dy+=direction[1]*weight*multiplier;dz+=direction[2]*weight*multiplier;
+   max=Math.max(max,weight);sum+=weight;
+  }
+  if(!sum)continue;
+  let move=[dx/sum,dy/sum,dz/sum],gain=d.strength*max;
+  if(d.brush==='Smooth'){
+   if(!v.neighbors.size)continue;
+   const mean=[0,0,0];
+   for(const other of v.neighbors){
+    const q=g.points[other.indices[0]];
+    for(let k=0;k<3;k++)mean[k]+=q[k]*d.scale[k]/v.neighbors.size;
+   }
+   move=V.sub(mean,[a,b,c]);gain*=.9;
+  }else if(grab)gain*=1.6;
+  else if(d.brush!=='Flatten'){
+   if(d.brush==='Inflate'){
+    const n=[0,0,0];
+    for(const j of v.indices)for(let k=0;k<3;k++)n[k]+=mesh.vertices[6*j+3+k]/d.scale[k];
+    move=V.normalize(n);
+   }
+   gain*=hit.r*.18*(d.brush==='Push'?-1:1);
+  }
+  const q=V.add([a,b,c],V.scale(move,gain)).map((n,k)=>clamp(n/d.scale[k],-100000,100000));
+  changes.push([v,q]);
+ }
+ if(d.symAxes){
+  const changed=new Map(changes);
+  for(const [v,q] of changes){
+   if(v.pairs[0]!==v)continue;
+   for(const sibling of v.pairs){
+    const other=changed.get(sibling);if(!other)continue;
+    for(let k=0;k<3;k++){
+     if(d.symAxes[k]&&Math.abs(v.orig[k])<1e-7)other[k]=0;
+     else other[k]=q[k]*(d.symAxes[k]&&v.orig[k]*sibling.orig[k]<0?-1:1);
+    }
+   }
+  }
+ }
+ for(const [v,q] of changes)for(const i of v.indices)g.points[i]=q.slice();
+ if(changes.length)d.changed=true;
+}
+function sculptStroke(d,x,y){
+ if(d.brush==='Grab')sculptDab(d,d.first,x,y);
+ else{
+  const dist=Math.hypot(x-d.lastX,y-d.lastY),spacing=Math.max(2,d.size*.18);
+  if(dist<spacing)return;
+  const count=Math.min(18,Math.floor(dist/spacing));
+  const sx=d.lastX,sy=d.lastY;
+  for(let i=1;i<=count;i++){
+   const f=i*(dist>18*spacing?1/count:spacing/dist);
+   d.lastX=sx+(x-sx)*f;d.lastY=sy+(y-sy)*f;
+   const hit=brushHit(d,d.lastX,d.lastY);
+   if(hit&&d.brush==='Flatten'){
+    hit.normal=d.first.normal;
+    const rise=V.dot(V.sub(hit.center,d.first.center),hit.normal);
+    hit.center=V.sub(hit.center,V.scale(hit.normal,rise));
+   }
+   if(hit)sculptDab(d,hit,d.lastX,d.lastY);
+  }
+ }
+ if(d.changed)refreshSculpt();
+}
+function refreshSculpt(){
+ const e=objects[index],g=active().geometry;
+ renderer.disposeMesh(e.mesh);e.mesh=Model.mesh(g);draw();
+}
+function startSculpt(x,y,id){
+ const d={...brushFrame(),sculpt:true,id,x,y,lastX:x,lastY:y,size:$('brushSize').valueAsNumber,
+  strength:$('strength').valueAsNumber/100,brush:$('brushes').dataset.tool,signs:brushSigns()};
+ d.first=brushHit(d,x,y);
+ if(!d.first)return false;
+ drag=d;d.old=snapshot();prepareSculpt(d);
+ if(d.brush!=='Grab'){
+  sculptDab(d,d.first,x,y);if(d.changed)refreshSculpt();
+ }
+ return true;
+}
+
 function pick(x,y){
  const mode=$('mode').value;
  if(mode==='Vertex'){
@@ -696,6 +924,7 @@ overlay.onpointerdown=e=>{
  if(drag)return;
  if(playing){pause();update()}draw();overlay.setPointerCapture(e.pointerId);
  const x=e.offsetX,y=e.offsetY,pan=e.shiftKey||e.button!==0;
+ if(sculpting()&&active()?.visible&&!pan&&!e.altKey&&startSculpt(x,y,e.pointerId))return;
  const axis=!pan&&hitHandle(x,y);
  drag={x,y,axis,pan,yaw,pitch,target,id:e.pointerId};
  if(axis){
@@ -707,8 +936,10 @@ overlay.onpointerdown=e=>{
 overlay.oncontextmenu=e=>e.preventDefault();
 overlay.onpointermove=e=>{
  const d=drag;
- if(!d){overlay.style.cursor=hitHandle(e.offsetX,e.offsetY)?'grab':'default';return}
+ if(sculpting()&&active()?.visible)cursorAt(e.offsetX,e.offsetY);
+ if(!d){overlay.style.cursor=sculpting()?'crosshair':hitHandle(e.offsetX,e.offsetY)?'grab':'default';return}
  if(e.pointerId!==d.id)return;
+ if(d.sculpt){sculptStroke(d,e.offsetX,e.offsetY);return}
  const dx=e.offsetX-d.x,dy=e.offsetY-d.y,a=d.axis;
  if(!d.moved&&Math.hypot(dx,dy)<3)return;
  d.moved=true;
@@ -724,6 +955,11 @@ overlay.onlostpointercapture=overlay.onpointerup=overlay.onpointercancel=e=>{
  const d=drag;if(!d||d.id!==e.pointerId)return;
  if(e.type==='pointercancel'){cancelTransform();return}
  drag=null;
+ if(d.sculpt){
+  if(e.type==='pointerup'&&d.brush!=='Grab')sculptStroke(d,e.offsetX,e.offsetY);
+  if(!d.changed){[doc,index]=JSON.parse(d.old);rebuild();return}
+  record(d.old);update();draw();return;
+ }
  if(d.axis){record(d.old);update();draw()}
  else if(!d.moved&&!d.pan&&e.type==='pointerup')pick(d.x,d.y);
 };
