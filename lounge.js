@@ -75,7 +75,7 @@
   frame.title=titles[i];
   document.querySelector('.split').classList.toggle('action',i>=3);
   [...$('ultra').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j+3));
-  $('rules').textContent=['Clear the board for 1,300 points minus 50 per tap.','Every gem is worth its number × 10. Finish the trail to submit.','Earn 10× the number on the tile you merge. Finish all turns or run out of pairs to submit.','Pass as many cars as possible in 60 seconds. Close passes earn 120 points. Use arrows or A/D to steer.','Fly through the center of each ring for 100 points. Arrows or WASD steer.','Survive for 60 seconds. Each enemy destroyed earns 100 points.'][i];
+  $('rules').textContent=['Clear the board for 1,300 points minus 50 per tap.','Every gem is worth its number × 10. Finish the trail to submit.','Earn 10× the number on the tile you merge. Finish all turns or run out of pairs to submit.','Pass as many cars as possible in 60 seconds. Close passes earn 120 points. Use arrows or A/D to steer. Drag to orbit, scroll to zoom and press R to reset the camera.','Fly through the center of each ring for 100 points. Arrows or WASD steer.','Survive for 60 seconds. Each enemy destroyed earns 100 points.'][i];
   $('title').textContent=titles[i];$('type').textContent=types[i].toUpperCase();
   $('result').textContent='';
   [...$('titles').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
