@@ -186,8 +186,8 @@ function validate(p){
  }
  return p;
 }
-let doc,fresh=false;
-try{doc=validate(JSON.parse(localStorage.getItem(key)))}catch{doc=validate(window.solarSample||blank());fresh=!window.solarSample}
+let doc;
+try{doc=validate(JSON.parse(localStorage.getItem(key)))}catch{doc=validate(window.solarSample||blank())}
 let index=0,vertex=-1,face=-1,objects=[],yaw=2.38,pitch=.36,radius=6.8,target=[0,.77,0],wire=false,grid=true,ortho=false;
 let frame=0,playing=false,then=0,drag=null,projected=[],handles=[],w,h,project;
 const active=()=>doc.objects[index],past=[],future=[];
@@ -444,6 +444,7 @@ function update(){
   if(i===index)row.className='active';return row;
  }));
  $('tree').scrollTop=scroll;
+ $('emptyScene').hidden=!!doc.objects.length;
  $('props').hidden=!o;$('marks').replaceChildren();
  for(const id of ['key','copy','delete','focus','unkey'])$(id).disabled=!o;
  if(!o)return;
@@ -585,6 +586,127 @@ $('new').onclick=()=>{
  reset({format:'forge-model-1',name:'Untitled',light:'Studio',objects:[]});
  target=[0,0,0];radius=4;draw();
 };
+// A single closed outline, triangulated with ears so concave silhouettes stay intact.
+function extrudedOutline(path,depth){
+ if(!Number.isFinite(depth)||depth<.01||depth>100)throw Error('Choose a depth from 0.01 to 100.');
+ const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const pts=path.slice();
+ if(pts.length>1&&distance2(pts[0],pts.at(-1))<1)pts.pop();
+ for(let i=0;i<pts.length&&pts.length>=3;){
+  const a=pts.at(i-1),b=pts[i],c=pts[(i+1)%pts.length];
+  if(turn(a,b,c)!==0){i++;continue}
+  if((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1])<0)throw Error('Two edges overlap. Move a corner.');
+  pts.splice(i,1);i=0;
+ }
+ const n=pts.length;
+ if(n<3)throw Error('Draw at least three corners to make a shape.');
+ const ranges=(a,b,c,d)=>Math.max(Math.min(a,b),Math.min(c,d))<=Math.min(Math.max(a,b),Math.max(c,d));
+ for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){
+  if(!i&&j===n-1)continue;
+  const a=pts[i],b=pts[i+1],c=pts[j],d=pts[(j+1)%n];
+  if(ranges(a[0],b[0],c[0],d[0])&&ranges(a[1],b[1],c[1],d[1])&&
+     turn(a,b,c)*turn(a,b,d)<=0&&turn(c,d,a)*turn(c,d,b)<=0)
+   throw Error('The outline crosses itself. Drag a corner to untangle it.');
+ }
+ if(pts.reduce((s,p,i)=>s+turn([0,0],p,pts[(i+1)%n]),0)<0)pts.reverse();
+ const rim=pts.map((_,i)=>i),faces=[];
+ while(rim.length>3){
+  const i=rim.findIndex((b,i)=>{
+   const a=rim.at(i-1),c=rim[(i+1)%rim.length];
+   if(turn(pts[a],pts[b],pts[c])<=0)return false;
+   return !rim.some(k=>k!==a&&k!==b&&k!==c&&turn(pts[a],pts[b],pts[k])>=0&&
+    turn(pts[b],pts[c],pts[k])>=0&&turn(pts[c],pts[a],pts[k])>=0);
+  });
+  if(i<0)throw Error('Move overlapping corners apart.');
+  faces.push(rim.at(i-1),rim[i],rim[(i+1)%rim.length]);rim.splice(i,1);
+ }
+ faces.push(...rim);
+ const center=[0,1].map(i=>{
+  const a=pts.map(p=>p[i]);return (Math.min(...a)+Math.max(...a))/2;
+ });
+ const points=pts.map(([x,y])=>[(center[0]-x)/100,(center[1]-y)/100,depth/2]);
+ points.push(...points.map(([x,y,z])=>[x,y,-z]));
+ for(let i=0,len=faces.length;i<len;i+=3)faces.push(faces[i+2]+n,faces[i+1]+n,faces[i]+n);
+ // Keep flat side normals. Linked points moves duplicate corners together.
+ for(let i=0;i<n;i++){
+  const j=(i+1)%n,k=points.length;
+  for(const q of [i,i+n,j+n,j])points.push(points[q].slice());
+  faces.push(k,k+1,k+2,k,k+2,k+3);
+ }
+ return Model.validate({points,faces});
+}
+const sketch=$('sketch'),paper=$('paper'),pen=paper.getContext('2d');
+const distance2=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+let outline=[],strokes=[],stroke=null;
+function redrawSketch(){
+ const g=pen;g.clearRect(0,0,720,420);
+ g.lineWidth=1;
+ for(let i=0;i<=720;i+=20){
+  g.strokeStyle=i%100?'#293447':'#3c4861';g.beginPath();
+  g.moveTo(i+.5,0);g.lineTo(i+.5,420);g.moveTo(0,i+.5);g.lineTo(720,i+.5);g.stroke();
+ }
+ g.beginPath();for(const p of outline)g.lineTo(...p);
+ g.strokeStyle='#ffad6a';g.lineWidth=2.5;g.stroke();
+ if(outline.length>=3){
+  g.closePath();g.fillStyle='#ff95372b';g.fill();g.setLineDash([6,5]);
+  g.beginPath();g.moveTo(...outline.at(-1));g.lineTo(...outline[0]);g.stroke();g.setLineDash([]);
+ }
+ outline.forEach(([x,y],i)=>{
+  g.beginPath();g.arc(x,y,i?4:6,0,2*pi);g.fillStyle=i?'#ffb36b':'#63efd0';g.fill();
+ });
+ $('strokeUndo').disabled=!strokes.length;$('erase').disabled=!outline.length;
+ $('build').disabled=outline.length<3;
+ $('sketchNote').textContent=outline.length+' points · 5 squares = 1 unit';
+}
+function beginSketch(){
+ pause();outline=[];strokes=[];stroke=null;redrawSketch();sketch.showModal();
+}
+$('custom').onclick=$('startDrawing').onclick=beginSketch;
+$('cancelShape').onclick=()=>sketch.close();
+$('strokeUndo').onclick=()=>{if(strokes.length){outline=strokes.pop();redrawSketch()}};
+$('erase').onclick=()=>{strokes.push(outline.slice());outline=[];redrawSketch()};
+function sketchPoint(e){
+ const r=paper.getBoundingClientRect(),step=$('snap').checked?20:1;
+ return [[e.clientX-r.left,720,r.width],[e.clientY-r.top,420,r.height]].map(([p,max,size])=>clamp(Math.round(p*max/(size*step))*step,0,max));
+}
+paper.onpointerdown=e=>{
+ if(stroke||e.button!==0)return;
+ const p=sketchPoint(e),i=outline.findIndex(q=>distance2(q,p)<9);
+ if(i<0&&outline.length>=256)return;
+ paper.setPointerCapture(e.pointerId);
+ strokes.push(outline.slice());if(strokes.length>100)strokes.shift();
+ stroke={id:e.pointerId,i};
+ if(i<0)outline.push(p);
+ redrawSketch();
+};
+paper.onpointermove=e=>{
+ if(stroke?.id!==e.pointerId)return;
+ const p=sketchPoint(e);
+ if(stroke.i>=0)outline[stroke.i]=p;
+ else if(outline.length<256&&distance2(outline.at(-1),p)>=14)outline.push(p);
+ redrawSketch();
+};
+paper.onpointerup=paper.onlostpointercapture=paper.onpointercancel=e=>{
+ if(stroke?.id!==e.pointerId)return;
+ if(stroke.i<0&&outline.length>3&&distance2(outline[0],outline.at(-1))<12)outline.pop();
+ stroke=null;redrawSketch();
+};
+sketch.onkeydown=e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('strokeUndo').click()}
+};
+$('build').onclick=()=>{
+ try{
+  const geometry=extrudedOutline(outline,$('thickness').valueAsNumber);
+  const rotation={Front:[0,0,0],Top:[pi/2,pi,0],Side:[0,-pi/2,0]}[$('plane').value];
+  const o={...object('Custom shape '+(doc.objects.length+1),Mesh.shared.box,'#f28546',target.slice(),[1,1,1],rotation),geometry};
+  validate({...doc,objects:[...doc.objects,o]});
+  const first=!doc.objects.length;
+  sketch.close();change(()=>insert(o));
+  if(first){yaw=2.76;pitch=.23;ortho=false;$('persp').setAttribute('aria-pressed','false')}
+  focus();
+ }catch(err){$('sketchNote').textContent=err.message}
+};
+
 const chooser=$('starters');
 function openGallery(){
  pause();chooser.showModal();
@@ -678,12 +800,12 @@ $('obj').onclick=()=>{
  download(new Blob([lines.join('\n')]),'obj');
 };
 document.addEventListener('keydown',e=>{
- if(chooser.open||library.open||drag||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ if(sketch.open||chooser.open||library.open||drag||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  const id=mod?({z:e.shiftKey?'redo':'undo',y:'redo',s:'save',d:'copy'})[k]:({f:'focus',delete:'delete',backspace:'delete',i:'key'})[k];
  if(id){e.preventDefault();$(id).click()}
 });
 if(!doc.objects.length){target=[0,0,0];radius=4}
 rebuild();focus(true);new ResizeObserver(draw).observe(overlay);
-if(fresh||location.hash==='#templates')openGallery();
+
 })();

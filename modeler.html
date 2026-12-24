@@ -21,12 +21,13 @@
 <div class="row"><button id="copy">Duplicate</button><button id="delete">Delete</button></div>
 </aside>
 <article>
-<div class="toolbar"><select id="shape" aria-label="Primitive"><option>Cube</option><option>Sphere</option><option>Cylinder</option><option>Torus</option><option>Plane</option></select><button id="add">＋ Add</button>
+<div class="toolbar"><button id="custom">✎ Draw shape</button><select id="shape" aria-label="Primitive"><option>Cube</option><option>Sphere</option><option>Cylinder</option><option>Torus</option><option>Plane</option></select><button id="add">＋ Add</button>
 <select id="mode" aria-label="Edit mode"><option>Object</option><option>Vertex</option><option>Face</option></select>
 <button id="focus" title="Frame selection (F)">Focus</button><button id="all">Fit all</button>
 <button id="wire">Wire</button><button id="grid" aria-pressed="true">Grid</button>
 </div>
 <div id="view"><canvas id="gl"></canvas><canvas id="overlay" tabindex="0" aria-label="Model viewport"></canvas>
+<div id="emptyScene"><button id="startDrawing">✎ Draw your own model</button><p>Sketch an outline and give it depth</p></div>
 <div id="info"></div><div id="views"><button id="front">Front</button><button id="side">Side</button><button id="top">Top</button><button id="persp">Ortho</button></div>
 <div id="hint">Drag to orbit · Shift-drag to pan · Wheel to zoom · Click to select</div></div>
 <footer><div class="row"><button id="play">▶ Play</button><button id="key">◆ Set key</button><button id="unkey">Remove key</button><span id="frame"></span></div>
@@ -54,6 +55,13 @@
 <details><summary>Controls &amp; files</summary><p>Click a mesh or select a part in Scene. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
 </aside>
 </main>
+<dialog id="sketch" aria-label="Draw a custom shape">
+<div class="row"><strong>Draw a shape</strong><div class="spacer"></div><button id="strokeUndo">Undo</button><button id="erase">Clear</button><button id="cancelShape">Cancel</button></div>
+<p>Click to place corners or drag to draw freehand. Drag a point to move it. The dotted line closes the outline.</p>
+<canvas id="paper" width="720" height="420" aria-label="Outline drawing grid"></canvas>
+<p id="sketchNote" role="status"></p>
+<div class="row"><label><input id="snap" type="checkbox"> Snap to grid</label><label>View <select id="plane"><option>Front</option><option>Top</option><option>Side</option></select></label><label>Depth <input id="thickness" type="number" value="0.5" min="0.01" max="100" step="0.01"></label><div class="spacer"></div><button id="build">Make 3D</button></div>
+</dialog>
 <dialog id="starters" aria-label="Choose a starting point">
 <div class="row"><strong>What do you want to build?</strong><div class="spacer"></div><button id="back">Close</button></div>
 <div class="row"><button id="blank">＋ Blank scene</button><button id="chooseFile">Open project</button><label><input type="checkbox" id="append"> Add template to current scene</label></div>
