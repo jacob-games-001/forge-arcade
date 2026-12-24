@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.7.0)
+# Forge Engine API reference (v0.7.1)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -335,3 +335,19 @@ async function loadCar(scene) {
 - `Model.subdivide(g)` splits each triangle into four. `Model.extrude(g, offset, distance)` moves one triangle along its normal and adds side walls. Offset is the first index in faces, a multiple of three. Both return geometry and share unchanged point arrays with the input.
 - Set entity roughness, metalness and clearcoat from 0 to 1 for studio reflections. Omitting roughness preserves legacy shading. Reflections use procedural lighting and do not show nearby objects.
 - Transform keys use frames 0 through 120 at 24 fps. Rotation is in radians in files and degrees in the editor. Keys are sorted and linearly interpolated. Once a part has a key, editing a transform at a new frame creates another key.
+
+## 4K texture library
+
+Select a part in Modeler and click **Browse 75 textures**. Search by name or category. Choosing a texture sets the base tint to white. Use the color picker to tint the surface, Repeat to set tiles per local unit, or Clear to restore the original color. Project files save the ID, tint and repeat value. OBJ files contain geometry only.
+
+```js
+const finish = Forge.Textures.catalog.find(t => t.name === 'Silver Twill');
+const part = scene.spawn({
+  mesh: Forge.Mesh.box(), texture: finish.id, textureScale: 2,
+  roughness: 0.24, metalness: 0.4, clearcoat: 0.8
+});
+```
+
+The 75 original procedural color maps use triplanar projection in object space. No UV unwrap is needed. Roughness and metalness stay separate material controls. ID 0 disables texturing. IDs 1 through 75 identify built-in patterns. Use `Forge.Textures.pixels(id, 4096)` to generate sRGB RGBA pixels on demand.
+
+The renderer uses 256 px previews while a worker generates the 4096 px maps. Two distinct finishes can occupy full resolution simultaneously, prioritizing `renderer.textureFocus` and then scene order. Other finishes retain previews. Devices without a suitable texture size or worker support stay in preview mode. Use `renderer.textureSize(id)` to check residency. For still scenes, assign `renderer.onTextureReady = () => renderer.render(scene)` for progressive redraws.

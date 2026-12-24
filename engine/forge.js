@@ -206,23 +206,280 @@
   // ===================================================================
   // Renderer
   // ===================================================================
+  // Periodic color maps. Keep this function self-contained for the texture worker.
+  function texturePixels(id,size=4096){
+    if(!Number.isInteger(id)||id<1||id>75||!Number.isInteger(size)||size<1||size>4096)throw RangeError('Invalid texture');
+    const data=new Uint8ClampedArray(size*size*4),tau=Math.PI*2;
+    const group=Math.floor((id-1)/5),j=(id-1)%5;
+    const colors=[
+      'cc1411 0572b6 5d22ab 008780 f2af18','343843 575963 252632 76532c 0b5069',
+      'c4c8ce a87554 d0a455 767b83 485463','212326 292929 17191c 323137 1b1a1e',
+      '484950 343842 756e66 4f524f 363435','b6b4ae 949698 817f7e b0a090 696867',
+      'b15a3c 976151 b39c81 6d777b 803b31','804425 b88a52 563320 d2af7e 956342',
+      'e9e7e3 34343a 659784 c6a27d 778395','483028 87251d 1f222a 975d34 314866',
+      '454e63 8d8980 2d495d 854c41 635434','536b2e 9b8146 526433 276354 65793c',
+      'a9875e d6b886 894831 695244 c99160','1b2636 133f51 342a54 371f25 303133',
+      '284438 565968 865738 5c6e85 464248'
+    ];
+    const c=parseInt(colors[group].split(' ')[j],16),r=c>>16,g=c>>8&255,b=c&255;
+    const frac=x=>x-Math.floor(x),abs=Math.abs,sin=Math.sin,cos=Math.cos;
+    function hash(x,y){
+      let z=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(id,1274126177);
+      z=Math.imul(z^(z>>>13),1274126177);
+      return ((z^(z>>>16))>>>0)/4294967296;
+    }
+    function noise(u,v,n){
+      const x=u*n,y=v*n,i=Math.floor(x),k=Math.floor(y),m=n-1;
+      let a=x-i,d=y-k;a*=a*(3-2*a);d*=d*(3-2*d);
+      return (1-d)*((1-a)*hash(i&m,k&m)+a*hash((i+1)&m,k&m))
+         +d*((1-a)*hash(i&m,(k+1)&m)+a*hash((i+1)&m,(k+1)&m))-.5;
+    }
+    const f=8+4*j;
+    for(let y=0,t=0;y<size;y++)for(let x=0;x<size;x++){
+      const u=(x+.5)/size,v=(y+.5)/size;
+      const grain=hash(x,y)-.5,low=noise(u,v,4),mid=noise(u,v,32),fine=noise(u,v,256);
+      const cloud=low+.53*noise(u,v,8)+.32*mid+.18*noise(u,v,64)+.08*fine;
+      let k=1,add=0,R=0,G=0,B=0;
+      switch(group){
+       case 0:{ // Flake lacquer, pearl and candy finishes
+        const flake=noise(u,v,512);
+        k+=.09*cloud+.18*fine+.16*grain;
+        add=flake>.29?140*(flake-.29)*5:flake*22;
+        if(j===2||j===3){B=38+42*sin(tau*(u+v+cloud*.2));R=28-28*sin(tau*(u+v))}
+        if(j===4)add+=17*sin(tau*12*v+low);
+        break;
+       }
+       case 1:{
+        const a=(u+(j===2?v:0))*f*2,d=(v-(j===2?u:0))*f*2;
+        const p=Math.floor(a),q=Math.floor(d),over=((p+(j===1?-q:q))&(j===0?1:3))<(j===0?1:2);
+        const s=over?frac(a):frac(d),l=over?frac(d):frac(a);
+        k=(.38+.75*sin(Math.PI*s))*(over?1.42:.82)*(.9+.16*cos(tau*l)+.19*sin(tau*s*12)+grain*.22);
+        if(j===3&&!over){R=40;G=24}
+        if(j===4&&p%6===0)B=80;
+        break;
+       }
+       case 2:{
+        const h=j===2?u+v:j===3?Math.hypot(frac(u*4)-.5,frac(v*4)-.5):j===4?u:v;
+        k+=.16*cloud+.08*grain+.12*(hash(Math.floor(h*2048)&2047,0)-.5)+.042*sin(tau*1024*h+mid);
+        if(j===1)add=cloud<-.26?45:0;
+        if(j===4&&Math.min(abs(frac(v*12)-.5),abs(frac(u*12)-.5))<.02)k*=.48;
+        break;
+       }
+       case 3:{
+        const a=frac(u*6),d=frac(v*f+(j===0?abs(a-.5):j===1?a:j===2?0:j===3?sin(tau*a)*.3:-a));
+        k+=.4*grain+.17*fine;
+        if(a<.09||d<.13||(j===4&&frac(v*f+a)<.15))k*=.28;
+        else if(a<.13||d<.17)add=20;
+        else if(j!==2&&frac(d*4)<.07)k*=.55;
+        break;
+       }
+       case 4:{
+        const stone=noise(u,v,512);
+        k+=.29*cloud+.44*fine+.41*stone+.55*grain;
+        if(stone>.3)add+=34;
+        if(j===1)add+=grain>.46?65:0;
+        if(j===2&&abs(low+.12*mid+.05*fine)<.012)k*=.28;
+        if(j===3&&abs(u-.5+fine*.006)<.05&&noise(u,v,128)>-.32){R=165;G=121;B=9}
+        if(j===4&&abs(u-.5)<.055&&frac(v*2)<.63&&fine>-.34)add=144;
+        break;
+       }
+       case 5:{
+        k+=.19*cloud+.12*mid+.11*fine+.14*grain;
+        if(fine>.34)k*=.63;
+        const a=frac(u*(2+j)),d=frac(v*(2+j));
+        if(j&&Math.min(a,d)<.012)k*=.49;
+        if(j===2&&Math.hypot(a-.11,d-.11)<.034)k*=.38;
+        if(j===3)k+=.07*sin(tau*v*64+mid);
+        if(j===4&&abs(cloud)<.015)add=51;
+        break;
+       }
+       case 6:{
+        const y0=v*(8+j*2)+fine*.046,row=Math.floor(y0),x0=u*(4+j)+(row&1)*(j===3?0:.5)+fine*.04;
+        const a=abs(frac(x0)-.5),d=abs(frac(y0)-.5);
+        k+=.38*(hash(Math.floor(x0)%(4+j),row)-.5)+.24*cloud+.2*fine+.17*grain;
+        if(a>.48||d>.46){k=.2;add=115+grain*25}
+        else if(a>.46||d>.43)k*=.69;
+        break;
+       }
+       case 7:{
+        const p=v*(4+j),w=p+.23*cloud+.018*mid;
+        k+=.24*cloud+.17*sin(tau*w*7)+.09*sin(tau*w*39)+grain*.1;
+        if(j===2)k+=.16*sin(50*Math.hypot(frac(u*3)-.5,frac(v*5)-.5)+cloud*3);
+        if(j!==3&&frac(p)<.018)k*=.4;
+        if(j===4&&frac(u*3+(Math.floor(p)&1)*.5)<.01)k*=.35;
+        break;
+       }
+       case 8:{
+        const vein=abs(sin(tau*(u*(1+j%2)+v+cloud*.65)));
+        k+=.23*cloud+.07*fine+grain*.045;
+        if(j===1||j===2||j===4)add+=115*Math.exp(-vein*20)+20*Math.exp(-vein*4);
+        else k-=.43*Math.exp(-vein*13);
+        if(j===3)k+=.1*cos(vein*47);
+        break;
+       }
+       case 9:{
+        k+=.18*cloud+.3*fine+grain*.18;
+        const a=frac((u+v)*f),d=frac((v-u)*f);
+        if(j===1||j===4){k*=.65+.44*sin(Math.PI*a)*sin(Math.PI*d);if(a<.022&&frac(u*128)<.55)add=95}
+        if(j===2&&Math.hypot(frac(u*64)-.5,frac(v*64)-.5)<.2)k*=.15;
+        if(j===3&&abs(mid+fine*.15)<.04)k*=.6;
+        break;
+       }
+       case 10:{
+        const a=u*64,d=v*(64+j*16),q=(Math.floor(a)+Math.floor(d))&1;
+        k+=.16*cloud+.19*grain+.23*sin(tau*(q?a:d))+.12*cos(tau*(q?d:a));
+        if(j===1&&frac(u*8)<.3)k*=.61;
+        if(j===2&&frac((u-v)*16)<.5)k*=.72;
+        if(j===3&&(frac(u*8)<.16||frac(v*8)<.16))add=65;
+        if(j===4)k+=.26*sin(tau*(u+v)*32);
+        break;
+       }
+       case 11:{
+        k+=.67*cloud+.67*fine+.38*grain;
+        const blade=frac(512*u+f*v+low*6+mid*2);
+        k+=.29*sin(tau*blade)*cos(tau*(v*32+mid));
+        if(j===2&&fine>.24)add=54;
+        if(j===3&&cloud<0)k*=.69;
+        if(j===4&&fine>.29){R=132;G=100;B=72}
+        break;
+       }
+       case 12:{
+        k+=cloud*.34+fine*.26+grain*.28;
+        if(j===1)k+=.1*sin(tau*(v*16+low));
+        if(j===2&&abs(low+.14*mid+.03*fine)<.015)k*=.32;
+        if(j===3&&fine>.23)add=51;
+        if(j===4)k+=.18*sin(tau*(u*4+v*16+cloud*.3));
+        break;
+       }
+       case 13:{
+        const a=frac((u+(j===2?v:0))*f),d=frac(v*f),dist=Math.hypot(a-.5,d-.5);
+        const edge=j===0?Math.min(a,d):j===1?abs(dist-.32):j===2?a:j===3?abs(a-abs(d-.5)*1.5):abs(abs(a-.5)+abs(d-.5)-.42);
+        const light=Math.exp(-edge*60)+.23*Math.exp(-edge*10);
+        k+=.16*mid+.08*grain;R=light*[34,12,171,247,230][j];G=light*[147,235,35,46,155][j];B=light*[255,227,255,7,43][j];
+        break;
+       }
+       case 14:{
+        const mask=cloud+.19*noise(u,v,16)+.016*grain;
+        k=mask<-.29?.38:mask<-.12?.78:mask<.08?1.18:mask<.28?1.7:2.35;
+        if(j===1||j===3)k=1+Math.round(noise(Math.floor(u*64)/64,Math.floor(v*64)/64,8)*4)*.31;
+        if(j===4)k=1+.47*Math.sign(sin(tau*(u*4+cloud*.85)));
+        k+=.12*grain;break;
+       }
+      }
+      data[t++]=r*k+add+R;data[t++]=g*k+add+G;data[t++]=b*k+add+B;data[t++]=255;
+    }
+    return data;
+  }
+
+  const Textures = {
+    catalog: [{"id": 1, "category": "Lacquer", "name": "Ruby Flake"},
+      {"id": 2, "category": "Lacquer", "name": "Glacier Blue"},
+      {"id": 3, "category": "Lacquer", "name": "Iris Shift"},
+      {"id": 4, "category": "Lacquer", "name": "Lagoon Pearl"},
+      {"id": 5, "category": "Lacquer", "name": "Solar Gold"},
+      {"id": 6, "category": "Carbon", "name": "Plain Carbon"},
+      {"id": 7, "category": "Carbon", "name": "Silver Twill"},
+      {"id": 8, "category": "Carbon", "name": "Diagonal Graphite"},
+      {"id": 9, "category": "Carbon", "name": "Bronze Hybrid"},
+      {"id": 10, "category": "Carbon", "name": "Azure Tow"},
+      {"id": 11, "category": "Metal", "name": "Brushed Steel"},
+      {"id": 12, "category": "Metal", "name": "Aged Copper"},
+      {"id": 13, "category": "Metal", "name": "Satin Brass"},
+      {"id": 14, "category": "Metal", "name": "Machined Discs"},
+      {"id": 15, "category": "Metal", "name": "Gunmetal Panels"},
+      {"id": 16, "category": "Rubber", "name": "Rain Chevron"},
+      {"id": 17, "category": "Rubber", "name": "Rally Cut"},
+      {"id": 18, "category": "Rubber", "name": "Track Blocks"},
+      {"id": 19, "category": "Rubber", "name": "Wave Sipes"},
+      {"id": 20, "category": "Rubber", "name": "Cross Lug"},
+      {"id": 21, "category": "Road", "name": "Granite Asphalt"},
+      {"id": 22, "category": "Road", "name": "Wet Bitumen"},
+      {"id": 23, "category": "Road", "name": "Cracked Tar"},
+      {"id": 24, "category": "Road", "name": "Yellow Centerline"},
+      {"id": 25, "category": "Road", "name": "Dashed White"},
+      {"id": 26, "category": "Concrete", "name": "Cast Cement"},
+      {"id": 27, "category": "Concrete", "name": "Slab Seams"},
+      {"id": 28, "category": "Concrete", "name": "Tie Holes"},
+      {"id": 29, "category": "Concrete", "name": "Board Form"},
+      {"id": 30, "category": "Concrete", "name": "Dark Aggregate"},
+      {"id": 31, "category": "Masonry", "name": "Kiln Brick"},
+      {"id": 32, "category": "Masonry", "name": "Old Warehouse"},
+      {"id": 33, "category": "Masonry", "name": "Sandstone Wall"},
+      {"id": 34, "category": "Masonry", "name": "Slate Tiles"},
+      {"id": 35, "category": "Masonry", "name": "Narrow Brick"},
+      {"id": 36, "category": "Wood", "name": "Cedar"},
+      {"id": 37, "category": "Wood", "name": "Honey Oak"},
+      {"id": 38, "category": "Wood", "name": "Knotted Walnut"},
+      {"id": 39, "category": "Wood", "name": "Maple"},
+      {"id": 40, "category": "Wood", "name": "Teak Deck"},
+      {"id": 41, "category": "Stone", "name": "Carrara"},
+      {"id": 42, "category": "Stone", "name": "Black Onyx"},
+      {"id": 43, "category": "Stone", "name": "Green Jade"},
+      {"id": 44, "category": "Stone", "name": "Banded Agate"},
+      {"id": 45, "category": "Stone", "name": "Blue Quartz"},
+      {"id": 46, "category": "Leather", "name": "Espresso Hide"},
+      {"id": 47, "category": "Leather", "name": "Ruby Quilted"},
+      {"id": 48, "category": "Leather", "name": "Perforated Black"},
+      {"id": 49, "category": "Leather", "name": "Saddle Grain"},
+      {"id": 50, "category": "Leather", "name": "Navy Stitch"},
+      {"id": 51, "category": "Fabric", "name": "Canvas"},
+      {"id": 52, "category": "Fabric", "name": "Striped Linen"},
+      {"id": 53, "category": "Fabric", "name": "Denim"},
+      {"id": 54, "category": "Fabric", "name": "Tartan"},
+      {"id": 55, "category": "Fabric", "name": "Twill"},
+      {"id": 56, "category": "Grass", "name": "Meadow"},
+      {"id": 57, "category": "Grass", "name": "Dry Prairie"},
+      {"id": 58, "category": "Grass", "name": "Moss"},
+      {"id": 59, "category": "Grass", "name": "Pine Turf"},
+      {"id": 60, "category": "Grass", "name": "Alpine Bloom"},
+      {"id": 61, "category": "Earth", "name": "Packed Dirt"},
+      {"id": 62, "category": "Earth", "name": "Dune Sand"},
+      {"id": 63, "category": "Earth", "name": "Cracked Clay"},
+      {"id": 64, "category": "Earth", "name": "Gravel"},
+      {"id": 65, "category": "Earth", "name": "Desert Ripples"},
+      {"id": 66, "category": "Neon", "name": "Blue Grid"},
+      {"id": 67, "category": "Neon", "name": "Aqua Rings"},
+      {"id": 68, "category": "Neon", "name": "Violet Slash"},
+      {"id": 69, "category": "Neon", "name": "Ember Arrows"},
+      {"id": 70, "category": "Neon", "name": "Amber Lattice"},
+      {"id": 71, "category": "Camo", "name": "Woodland"},
+      {"id": 72, "category": "Camo", "name": "Digital Urban"},
+      {"id": 73, "category": "Camo", "name": "Outback"},
+      {"id": 74, "category": "Camo", "name": "Digital Arctic"},
+      {"id": 75, "category": "Camo", "name": "Tiger Stripe"}],
+    pixels: texturePixels,
+    worker(){
+      const src=texturePixels.toString()+';onmessage=({data:id})=>{const pixels=texturePixels(id);postMessage({id,pixels},[pixels.buffer])}';
+      const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+      try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
+    }
+  };
+
   const VERT_SRC = `#version 300 es
   layout(location = 0) in vec3 aPos;
   layout(location = 1) in vec3 aNormal;
   uniform mat4 uModel;
   uniform mat4 uViewProj;
   uniform mat3 uNormalMat;
+  out vec3 vLocal;
+  out vec3 vAxis;
   out vec3 vNormal;
   out vec3 vWorld;
   void main() {
     vec4 world = uModel * vec4(aPos, 1.0);
     vWorld = world.xyz;
+    vLocal = aPos;
+    vAxis = aNormal;
     vNormal = normalize(uNormalMat * aNormal);
     gl_Position = uViewProj * world;
   }`;
 
   const FRAG_SRC = `#version 300 es
   precision highp float;
+  in vec3 vLocal;
+  in vec3 vAxis;
+  uniform highp sampler2D uMap;
+  uniform float uTile;
   in vec3 vNormal;
   in vec3 vWorld;
   uniform vec3 uColor;
@@ -240,6 +497,15 @@
   void main() {
     vec3 n = normalize(vNormal);
     vec3 base = uColor;
+    if (uTile > 0.) {
+      vec3 weights = pow(abs(vAxis),vec3(6.));
+      weights /= max(dot(weights,vec3(1.)),.00001);
+      vec3 p = vLocal*uTile;
+      vec3 surface = texture(uMap,p.zy).rgb*weights.x
+                   + texture(uMap,p.xz).rgb*weights.y
+                   + texture(uMap,p.xy).rgb*weights.z;
+      base *= surface;
+    }
     if (uChecker > 0.0) {
       vec3 c = floor(vWorld / uChecker + 0.001);
       float k = mod(c.x + c.y + c.z, 2.0);
@@ -303,6 +569,64 @@
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       this.drawCalls = 0;
       this.buffers = new WeakMap();
+      this.maps = new Map();
+      this.blank = this._map(new Uint8Array([255,255,255,255]),1);
+      this.textureFocus = 0;
+    }
+
+    _map(pixels,size) {
+      const gl=this.gl,tex=gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.SRGB8_ALPHA8,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      return tex;
+    }
+
+    // Keep a small preview for each visible finish. Limit full mip chains to two.
+    _prepareMaps(scene) {
+      const ids=new Set();
+      for(const e of scene.entities)if(e.visible&&e.mesh&&Number.isInteger(e.texture)&&e.texture>0&&e.texture<=75)ids.add(e.texture);
+      for(const [id,item] of this.maps)if(!ids.has(id)){
+        this.gl.deleteTexture(item.preview);
+        if(item.full)this.gl.deleteTexture(item.full);
+        this.maps.delete(id);
+      }
+      if(!ids.size&&!this.detailIds)return;
+      for(const id of ids)if(!this.maps.has(id))this.maps.set(id,{preview:this._map(texturePixels(id,256),256)});
+      const order=[...ids];
+      if(ids.has(this.textureFocus))order.unshift(...order.splice(order.indexOf(this.textureFocus),1));
+      this.detailIds=order.slice(0,2);
+      for(const [id,item] of this.maps)if(item.full&&!this.detailIds.includes(id)){
+        this.gl.deleteTexture(item.full);item.full=null;
+      }
+      if(this.loadingMap||this.mapError)return;
+      const id=this.detailIds.find(i=>!this.maps.get(i).full);
+      if(!id){this.mapWorker?.terminate();this.mapWorker=null;return}
+      if(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE)<4096){this.mapError=true;return}
+      const fail=()=>{
+        this.mapWorker?.terminate();this.mapWorker=null;this.mapError=true;this.loadingMap=0;
+        this.onTextureReady?.();
+      };
+      try{
+        this.loadingMap=id;
+        this.mapWorker??=Textures.worker();
+        this.mapWorker.onerror=fail;
+        this.mapWorker.onmessage=({data})=>{
+          this.loadingMap=0;
+          const item=this.maps.get(data.id);
+          if(item&&this.detailIds.includes(data.id))item.full=this._map(data.pixels,4096);
+          this.onTextureReady?.();
+          if(!this.loadingMap){this.mapWorker?.terminate();this.mapWorker=null}
+        };
+        this.mapWorker.postMessage(id);
+      }catch{this.mapError=true;this.loadingMap=0}
+    }
+
+    textureSize(id){
+      const item=this.maps.get(id);
+      return item?.full?4096:item?256:0;
     }
 
     disposeMesh(mesh) {
@@ -372,6 +696,8 @@
     render(scene) {
       const gl = this.gl;
       this.resize();
+      gl.activeTexture(gl.TEXTURE0);
+      this._prepareMaps(scene);
       const cam = scene.camera;
       const aspect = this.canvas.width / Math.max(1, this.canvas.height);
       const proj = cam.ortho
@@ -421,6 +747,9 @@
       gl.uniformMatrix4fv(u.uModel, false, model);
       gl.uniformMatrix3fv(u.uNormalMat, false, Mat4.normalMatrix(model));
       gl.uniform3fv(u.uColor, e.color);
+      const item=this.maps.get(e.texture);
+      gl.bindTexture(gl.TEXTURE_2D,item?.full||item?.preview||this.blank);
+      gl.uniform1f(u.uTile,item?e.textureScale:0);
       gl.uniform1f(u.uEmissive, e.emissive);
       gl.uniform1f(u.uChecker, e.checker);
       gl.uniform1f(u.uOpacity, e.opacity);
@@ -451,6 +780,8 @@
       this.color = opts.color || [1, 1, 1];
       this.emissive = opts.emissive ?? 0;
       this.checker = opts.checker ?? 0;
+      this.texture = opts.texture ?? 0;
+      this.textureScale = opts.textureScale ?? 1;
       this.opacity = opts.opacity ?? 1;
       this.roughness = opts.roughness ?? -1;
       this.metalness = opts.metalness ?? 0;
@@ -1538,14 +1869,14 @@
     },
     spawn(scene,o){
       return scene.spawn({name:o.name,mesh:this.mesh(o.geometry),position:o.position,rotation:o.rotation,scale:o.scale,
-        color:o.color,roughness:o.roughness,metalness:o.metalness,clearcoat:o.clearcoat,emissive:o.emissive,visible:o.visible});
+        color:o.color,texture:o.texture,textureScale:o.textureScale,roughness:o.roughness,metalness:o.metalness,clearcoat:o.clearcoat,emissive:o.emissive,visible:o.visible});
     }
   };
 
-  const VERSION = '0.7.0';
+  const VERSION = '0.7.1';
 
   global.Forge = {
-    VERSION, Vec3, Mat4, Mesh, Model, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
+    VERSION, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
     Spinner, Mover, FirstPersonController, Arcade, Multiplayer,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

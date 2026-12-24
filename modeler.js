@@ -54,6 +54,9 @@ function validate(p){
  const vector=v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6);
  let total=0;
  for(const o of p.objects){
+  if(o.texture!=null&&(!Number.isInteger(o.texture)||o.texture<0||o.texture>75)||
+     o.textureScale!=null&&(!Number.isFinite(o.textureScale)||o.textureScale<.05||o.textureScale>64)||
+     o.originalColor!=null&&(!vector(o.originalColor)||o.originalColor.some(x=>x<0||x>1)))throw Error('Invalid texture settings.');
   Model.validate(o.geometry);total+=o.geometry.points.length;
   if(total>250000||typeof o.name!=='string'||!vector(o.color)||o.color.some(x=>x<0||x>1)||typeof o.visible!=='boolean'||!Array.isArray(o.keys)||o.keys.length>121||Object.keys(material).some(k=>!(Number.isFinite(o[k])&&o[k]>=0&&o[k]<=1)))throw Error('Invalid material, animation or scene size.');
   for(const t of [o,...o.keys])if(!props.every(k=>vector(t[k]))||t.scale.some(n=>n<.001))throw Error('Invalid transform.');
@@ -138,7 +141,8 @@ function draw(){
   e.color=o.color;e.visible=o.visible;
   for(const k in material)e[k]=o[k];
  });
- renderer.render(scene);
+ renderer.textureFocus=active()?.texture||0;
+ renderer.render(scene);textureStatus();
  if(grid){
   const step=10**Math.floor(Math.log10(radius/3)),cx=Math.round(target[0]/step),cz=Math.round(target[2]/step);
   for(let i=-16;i<=16;i++)for(let j=-16;j<16;j++){
@@ -238,6 +242,74 @@ for(const k of ['color',...Object.keys(material)]){
  };
  input.onchange=()=>{if(old){record(old);old=null;update()}};
 }
+const library=$('library'),catalog=Forge.Textures.catalog;
+function textureStatus(){
+ const id=active()?.texture;
+ $('resolution').textContent=!id?'':renderer.textureSize(id)===4096?'4096 × 4096':renderer.mapError?'Preview only':renderer.textureSize(id)?'Loading 4K…':'Hidden';
+}
+renderer.onTextureReady=draw;
+function paintSwatch(canvas,id){
+ const n=canvas.width;
+ canvas.getContext('2d').putImageData(new ImageData(Forge.Textures.pixels(id,n),n,n),0,0);
+}
+function applyTexture(id){
+ library.close();
+ change(()=>{
+  const o=active();
+  if(id){
+   if(!o.texture)o.originalColor=o.color.slice();
+   o.color=[1,1,1];o.texture=id;o.textureScale??=1;
+  }else{
+   if(o.originalColor)o.color=o.originalColor;
+   delete o.texture;delete o.originalColor;delete o.textureScale;
+  }
+ });
+}
+function filterTextures(){
+ const query=$('searchTexture').value.trim().toLowerCase();
+ const group=$('category').value;
+ let count=0;
+ for(const tile of $('samples').children){
+  tile.hidden=(group!=='All'&&group!==tile.dataset.category)||!tile.title.toLowerCase().includes(query);
+  if(!tile.hidden)count++;
+  tile.setAttribute('aria-pressed',Number(tile.dataset.id)===active()?.texture);
+ }
+ $('found').textContent=count+' / 75';
+}
+for(const name of new Set(catalog.map(t=>t.category)))$('category').add(new Option(name,name));
+$('category').onchange=$('searchTexture').oninput=filterTextures;
+$('browse').onclick=()=>{
+ pause();
+ if(!$('samples').childElementCount){
+  for(const {id,name,category} of catalog){
+   const tile=el('button'),canvas=el('canvas');canvas.width=canvas.height=144;
+   tile.dataset.category=category;tile.dataset.id=id;tile.title=category+' · '+name;
+   tile.append(canvas,el('span',name));tile.onclick=()=>applyTexture(id);
+   $('samples').append(tile);
+  }
+ }
+ filterTextures();library.showModal();
+ const tiles=[...$('samples').children];
+ function batch(){
+  if(!library.open)return;
+  for(let i=0;i<4&&tiles.length;i++){
+   const tile=tiles.shift();
+   if(!tile.dataset.drawn){paintSwatch(tile.firstChild,+tile.dataset.id);tile.dataset.drawn='1'}
+  }
+  if(tiles.length)requestAnimationFrame(batch);
+ }
+ requestAnimationFrame(batch);
+};
+$('done').onclick=()=>library.close();
+$('clearTexture').onclick=()=>applyTexture(0);
+$('tiling').onchange=()=>change(()=>active().textureScale=$('tiling').valueAsNumber);
+function updateTexture(o){
+ const tile=catalog[o.texture-1];
+ $('browse').textContent=tile?tile.name:'Browse 75 textures';
+ $('clearTexture').hidden=$('repeatRow').hidden=!tile;
+ $('tiling').value=o.textureScale??1;
+}
+
 function update(){
  const o=active();
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
@@ -253,6 +325,7 @@ function update(){
  $('props').hidden=!o;$('marks').replaceChildren();
  for(const id of ['key','copy','delete','focus','unkey'])$(id).disabled=!o;
  if(!o)return;
+ updateTexture(o);
  $('label').value=o.name;$('color').value=hex(o.color);$('preset').value='Custom';
  for(const k in material){$(k).value=o[k];$(k).previousSibling.value=fmt(o[k])}
  $('trs').replaceChildren();const t=Model.sample(o,frame);
