@@ -2,6 +2,19 @@
  const A=window.ForgeAccount,F=window.ForgeBucks,$=id=>document.getElementById(id);
  const date=new Date().toISOString().slice(0,7);
  $('art').innerHTML=ForgeAvatar.svg({plusSuit:'solar',plusBag:date})+ForgeAvatar.svg({plusSuit:'lunar'});
+ let publicGame=null;
+ async function checkRelease(){
+  try{
+   const r=await fetch('https://forge-download.sbmgp57t9d.workers.dev/ember',{credentials:'omit',cache:'no-store'});
+   const data=await r.json();
+   if(!data.html)return;
+   publicGame=data.html;
+   $('early-label').textContent='OPEN TO EVERYONE';
+   $('play').hidden=false;
+   $('play').onclick=()=>{$('game').srcdoc=publicGame;$('game').hidden=false;$('play').hidden=true};
+  }catch{}
+ }
+ if(Date.now()>=Date.parse('2026-12-31T21:15:00Z'))checkRelease();
  await A.ready;
  const owner=A.profile?.id,returning=location.hash.startsWith('#purchase=');
  const status=message=>$('status').textContent=message;
@@ -12,8 +25,8 @@
   if(!current()){location.reload();return}
   const p=A.profile,active=F.plus&&checked;
   $('signup').hidden=!checked||active||returning;
-  $('play').hidden=!active||!$('game').hidden;
-  if(!active){$('game').hidden=true;$('game').removeAttribute('srcdoc')}
+  $('play').hidden=(!publicGame&&!active)||!$('game').hidden;
+  if(!active&&!publicGame){$('game').hidden=true;$('game').removeAttribute('srcdoc')}
   if(active)status('✦ '+p.username+' · Paid through '+new Date(p.plus.until*1000).toLocaleDateString());
   else if(checked&&!returning)status('Joining as '+p.username+'. Save this profile for future access.');
   $('looks').replaceChildren();

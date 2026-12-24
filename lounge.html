@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plus Lounge · Forge Arcade</title>
+<meta name="description" content="Get monthly ForgeBucks, member prices and early access.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22M16%202c2%206%209%208%209%2017a9%209%200%200%201-18%200c0-5%203-7%204-11%201%203%202%204%203%205%201-4%200-8%202-11z%22%20fill%3D%22%23ff7a2f%22/%3E%3Cpath%20d%3D%22M16%2014c1%203%205%205%205%209a5%205%200%200%201-10%200c0-3%202-4%203-7%201%202%201%202%202%203%200-2-1-3%200-5z%22%20fill%3D%22%23ffd23a%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15122b">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Forge Arcade">
+
+<link rel="stylesheet" href="lounge.css"></head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 6 9 8 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 2 4 3 5 1-4 0-8 2-11z" fill="#ff7a2f"/><path d="M16 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 2-4 3-7 1 2 1 2 2 3 0-2-1-3 0-5z" fill="#ffd23a"/></svg>Forge Arcade</a>
+  <nav><a href="index.html#games">Games</a><a href="avatar.html">Avatar</a><a href="shop.html">Shop</a><a href="plus.html" aria-current="page">Forge Plus</a></nav>
+</div></header>
+
+<main>
+<div class="gate">
+<div><small>FORGE ARCADE &nbsp; / &nbsp; MEMBER CLUB</small>
+<h1>Plus <em>Lounge</em></h1>
+<p id="note" role="status">Checking your membership…</p>
+<a class="vip-link" id="join" href="plus.html" hidden>Explore Forge Plus · $10/month →</a></div>
+<svg viewBox="0 0 200 160" aria-hidden="true"><defs><linearGradient id="metal" x2=".4" y2="1"><stop stop-color="#fff7c5"/><stop offset=".55" stop-color="#ffdb78"/><stop offset="1" stop-color="#c27c28"/></linearGradient></defs>
+<g stroke="#f1bb4b" fill="none"><circle cx="100" cy="80" r="76" opacity=".25"/><circle cx="100" cy="80" r="65" stroke-dasharray="1 6"/></g>
+<path fill="url(#metal)" fill-rule="evenodd" d="M43 54 77 73 100 32 123 73 157 54 142 105H58Z M100 67 91 81 100 94 109 81Z M60 110H140V119H60Z"/>
+<path fill="#fff1ad" d="M153 21l3 10 10 3-10 3-3 10-3-10-10-3 10-3ZM36 102l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/></svg>
+</div>
+<div id="club" hidden>
+<h2>Members only</h2>
+<div id="titles"></div>
+<div class="split">
+<section><small id="type"></small><h2 id="title"></h2>
+<iframe sandbox="allow-scripts" title="Plus game" id="arena"></iframe>
+<p id="rules"></p><p id="result" role="status"></p></section>
+<section><small>WEEKLY CHALLENGE</small><h2 id="goal"></h2>
+<progress id="meter" value="0"></progress><p id="progress"></p>
+<p>Reach any one target to earn this week’s crest. Resets Monday at 00:00 UTC.</p>
+<h3>Top 10</h3><p id="alias"></p><ol id="leaders"></ol><button id="refresh">Refresh scores</button></section>
+</div>
+<section><small id="month"></small><h2>Limited editions</h2>
+<p id="funds"></p><div id="stock"></div><p role="status" id="receipt"></p></section>
+</div>
+<section id="locker" hidden><small>YOUR COLLECTION</small><h2>Equip rewards</h2><div id="gear"></div></section>
+<a class="vip-link" href="plus.html#early">Early access · Ember Relay →</a> &nbsp; <a href="account.html">My profile</a> &nbsp; <a href="privacy.html">Privacy</a>
+</main>
+<script src="config.js"></script><script src="avatar.js"></script><script src="accounts.js"></script>
+<script src="cloud-accounts.js"></script><script src="forgebucks.js"></script><script src="lounge.js"></script><script src="app.js"></script>
+</body></html>

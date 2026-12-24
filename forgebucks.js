@@ -78,7 +78,7 @@
     SHOP, COIN, online,
     get plus(){return prof()?.plus?.until>Date.now()/1000;},
     price(item){return this.plus?Math.round(item.price*.8):item.price;},
-    label(el){el.style.color=this.plus?'#ffda68':'';el.textContent=prof().username+(this.plus?' ✦':'');el.title=this.plus?'Forge Plus member':'';},
+    label(el){el.classList.toggle('vip-name',this.plus);el.style.color=this.plus?'#ffda68':'';el.textContent=prof().username+(this.plus?' ✦':'')+(prof().equipped.crest?' ◆':'');el.title=this.plus?'Forge Plus member':'';},
     get balance() { return online ? (prof() ? prof().forgebucks + (prof().packBalance || 0) : 0) : wallet.balance; },
     get wallet() { return wallet; },
     owns: (id) => { const it = byId(id); if (it && it.price === 0 && it.slot !== 'boost') return true; return online ? !!prof() && prof().owned.includes(id) : wallet.owned.includes(id); },
@@ -121,7 +121,7 @@
     },
   };
   window.ForgeBucks = ForgeBucks;
-  if (online && ACC.syncPacks && prof()?.packKey && !/(shop|plus)\.html$/.test(location.pathname)) {
+  if (online && ACC.syncPacks && prof()?.packKey && !/(shop|plus|lounge)\.html$/.test(location.pathname)) {
     ACC.syncPacks().catch(()=>{ /* Keep the last known balance when offline. */ });
   }
 
@@ -144,6 +144,7 @@
       pill.href = 'shop.html';
       nav.after(pill);
     }
+    pill.classList.toggle('vip-border',ForgeBucks.plus);
     const avatar = byId(equippedNow().avatar) || byId('avatar-flame');
     if (online && !prof()) {
       // Accounts on, but not logged in

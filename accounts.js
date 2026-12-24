@@ -125,6 +125,7 @@
       const result = await r.json();
       const fresh = currentWallet(owner);
       if (fresh.packKey !== secret) throw Error('Wallet changed');
+      if(['lounge','rank'].includes(action))return result;
       if(action==='preview')return result.preview;
       if (['checkout','join','island'].includes(action)) {
         const url = new URL(result.url);
@@ -136,6 +137,8 @@
       fresh.plus=result.plus||null;
       if(!(fresh.plus?.until>Date.now()/1000))delete fresh.equipped.plusSuit;
       if(!fresh.plus?.editions?.includes(fresh.equipped.plusBag))delete fresh.equipped.plusBag;
+      for(const slot of ['halo','wings'])if(!fresh.plus?.drops?.includes(fresh.equipped[slot]))delete fresh.equipped[slot];
+      if(!fresh.plus?.crests?.includes(fresh.equipped.crest))delete fresh.equipped.crest;
       fresh.packReceipts ||= [];
       const seen = new Set(fresh.packReceipts);
       for (const grant of result.grants) {
@@ -231,11 +234,17 @@
       async refresh() { load(); emit(); return profile; },
       async deleteAccount() { delete store.users[store.current]; store.current = null; save(); load(); emit(); },
       async earn() { return 0; },
+      lounge(owner,action,details={}){
+        if(!['lounge','rank','drop'].includes(action))throw Error('Unknown lounge action');
+        return withWallet(()=>updateWallet(owner,action,details));
+      },
       joinPlus(owner){return withWallet(()=>updateWallet(owner,'join',{adult:true}));},
       previewPlus(owner){return withWallet(()=>updateWallet(owner,'preview',{}));},
       plusIsland(owner,ref){return withWallet(()=>updateWallet(owner,'island',{adult:true,ref}));},
       stylePlus(owner,slot,value){
         const p=currentWallet(owner);
+        if(['halo','wings'].includes(slot)&&(!value||p.plus?.drops?.includes(value)&&value.startsWith('vip-'+slot+'-')))p.equipped[slot]=value;
+        if(slot==='crest'&&(!value||p.plus?.crests?.includes(value)))p.equipped.crest=value;
         if(slot==='plusSuit'&&(!value||p.plus?.until>Date.now()/1000&&['solar','lunar'].includes(value)))p.equipped.plusSuit=value;
         if(slot==='plusBag'&&(!value||p.plus?.editions.includes(value)))p.equipped.plusBag=value;
         touch();

@@ -178,6 +178,18 @@
       rect(g,11,18,7,6,'#85402d');rect(g,11,18,7,3,'#ffc446');rect(g,12,21,5,2,gem);
       rect(g,14,20,1,2,'#fff6b4');px(g,12+n%5,19,gem);
     }
+    const tint=key=>['#ffb464','#77ffe4','#fc7bd2','#9dc0ff','#bb97ff','#ebff79'][Number(key.slice(-2))%6];
+    if(/^vip-wings-\d{4}-\d{2}$/.test(equipped?.wings)){
+      for(let j=0;j<4;j++)for(const x of [j,19-j]){
+        rect(g,x,9+2*j,1,7,tint(equipped.wings));px(g,x,9+2*j,'#fff5b6');px(g,x,15+2*j,'#c78642');
+      }
+    }
+    if(/^vip-halo-\d{4}-\d{2}$/.test(equipped?.halo)){
+      rect(g,5,0,10,1,'#fff4b0');rect(g,5,2,10,1,tint(equipped.halo));px(g,4,1,'#fff4b0');px(g,15,1,'#fff4b0');
+    }
+    if(/^\d{4}-\d{2}-\d{2}$/.test(equipped?.crest)){
+      rect(g,7,15,4,3,'#ffe38c');rect(g,8,18,2,1,'#ffb446');rect(g,8,16,2,1,tint(equipped.crest));
+    }
     // dark outline around the whole character
     const out = grid();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

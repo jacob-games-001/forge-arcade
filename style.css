@@ -482,3 +482,12 @@ body.fake-fs .fs-exit { display: grid; place-items: center; position: absolute; 
 #sync-panel [hidden]{display:none!important}
 
 #su-parent-row[hidden]{display:none!important}
+
+/* Forge Plus */
+.vip-link{color:#ffe08a;font-weight:800}
+.vip-gate,.vip-border{border:1px solid #f8ca67!important;box-shadow:0 0 15px #ffc43d38;animation:vipGlow 3.5s ease-in-out infinite alternate}
+.vip-gate{display:inline-block;text-decoration:none;padding:13px 19px;border-radius:14px;background:linear-gradient(115deg,#392b14,#17151b);margin:14px 10px 14px 0}
+.me-head.vip-border{padding:16px;border-radius:18px;background:linear-gradient(120deg,#352616,#161320)}
+.vip-name{text-shadow:0 0 14px #ffbb5544}
+@keyframes vipGlow{to{box-shadow:0 0 24px #ffcc5759,inset 0 0 8px #ffdb512b;border-color:#fff0b7}}
+@media(prefers-reduced-motion:reduce){.vip-gate,.vip-border{animation:none}}

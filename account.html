@@ -79,7 +79,7 @@
   </div>
 
   <div class="acct-card" id="acct-me" hidden>
-    <div class="me-head"><span class="me-avatar" id="me-avatar"></span><div><h1 id="me-name"></h1><p id="me-since"></p></div></div>
+    <div class="me-head"><span class="me-avatar" id="me-avatar"></span><div><h1 id="me-name"></h1><p id="me-since"></p><a class="vip-link" href="lounge.html">✦ Plus Lounge</a></div></div>
     <div class="me-stats">
       <div><span class="fb-coin" id="me-coin"></span><b id="me-fb">0</b><small>ForgeBucks</small></div>
       <div><b id="me-items">0</b><small>items owned</small></div>
@@ -214,7 +214,8 @@
     $('acct-forms').hidden = !!p; $('acct-me').hidden = !p;
     if (!p) return;
     const avatar = FB.SHOP.find((i) => i.id === p.equipped.avatar) || FB.SHOP[0];
-    $('me-avatar').innerHTML = avatar.icon;
+    $('me-avatar').innerHTML = FB.plus||p.equipped.crest||p.equipped.halo||p.equipped.wings?ForgeAvatar.svg(p.equipped):avatar.icon;
+    $('me-avatar').closest('.me-head').classList.toggle('vip-border',FB.plus);
     FB.label($('me-name'));
     $('me-since').textContent = 'Member since ' + new Date(p.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     $('me-coin').innerHTML = FB.COIN;
