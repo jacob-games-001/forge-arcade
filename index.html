@@ -41,11 +41,17 @@
     <p></p>
     <b>$9.99 USD · Includes 1,000 bonus ForgeBucks</b>
     <div id="island-status" style="margin:12px 0 18px">
-      <a class="btn" href="https://github.com/jacob-games-001/forge-arcade/releases/download/island-mac-v1.0/Forge-Arcade-Mac.zip">Download for Mac · 779 MB</a>
-      <div style="margin:10px 0;color:var(--soft);font-size:14px">Apple silicon · macOS 15 or later · ZIP</div>
-      <div style="margin:10px 0">Open Forge Arcade on your Mac and select <strong>The Island → Buy</strong>. Stripe checkout starts in the app so your purchase is linked to your player profile.</div>
-      <div>After manual review, your activation code will be emailed to your checkout address. Use it on the same Mac profile to unlock the game and bonus.</div>
-      <div style="margin-top:12px;padding:12px;border-left:3px solid var(--gold);background:#0002;font-size:14px"><strong>Check before buying.</strong> Apple hasn’t notarized this build. If macOS blocks it, don’t pay. <a href="https://github.com/jacob-games-001/forge-arcade/releases/tag/island-mac-v1.0">Release details and checksum</a></div>
+      <div style="margin-bottom:10px;color:var(--soft);font-size:14px">Apple silicon · macOS 15 or later · 779 MB</div>
+      <div>Pay once through Stripe. After we verify payment manually, we’ll email the download and activation code to your checkout address. Delivery is not instant.</div>
+      <div style="margin:12px 0;padding:12px;border-left:3px solid var(--gold);background:#0002;font-size:14px"><strong>Before you pay</strong> · Apple hasn’t notarized this build. macOS may block it from opening. The game runs in the Mac app only.</div>
+      <div id="island-signin"><a href="account.html?next=index.html%23island">Sign in to Forge Arcade to buy</a></div>
+      <div id="island-order" hidden>
+        <div>Buying for <b id="island-player"></b></div>
+        <div style="margin:6px 0 12px;font-size:14px">Keep this profile. Use <a href="account.html?next=index.html%23island">Account → Use on another device</a> to copy it into the Mac app. Never share your account code.</div>
+        <label style="display:flex;gap:8px;align-items:start;font-size:14px"><input type="checkbox" id="island-consent">I’m 18 or older and buying for myself or as a parent or guardian.</label>
+        <button class="btn" type="button" style="margin-top:12px;width:100%" id="island-buy" disabled>Buy The Island · $9.99 USD</button>
+        <div id="island-feedback" role="status" style="font-size:14px;margin-top:6px"></div>
+      </div>
     </div>
     <form method="dialog" class="actions">
       <button type="button" id="island-open" class="btn" hidden>View in Mac app</button>
@@ -198,6 +204,7 @@ function statsHtml(live, visits) {
   });
 }
 </script>
+<script src="games/island/checkout.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
