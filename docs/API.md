@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.8.0)
+# Forge Engine API reference (v0.8.1)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -338,7 +338,7 @@ async function loadCar(scene) {
 
 ## 4K texture library
 
-Select a part in Modeler and click **Browse 75 textures**. Search by name or category. Choosing a texture sets the base tint to white. Use the color picker to tint the surface, Repeat to set tiles per local unit, or Clear to restore the original color. Project files save the ID, tint and repeat value. OBJ files contain geometry only.
+Select a part in Modeler and click **Browse 75 textures**. Search by name or category. Choosing a texture sets the base tint to white. Use the color picker to tint the surface, Repeat to adjust pattern size, or Clear to restore the original color. Keep proportions compensates for uneven scaling and centers lane markings. Stretch to fit restores the original mapping. Use the arrow button to turn a pattern in 90-degree steps. Projects save the ID, tint, mapping, angle and repeat value. In code use textureFit ("Tile" or "Stretch") and textureAngle (0, 90, 180 or 270 degrees). OBJ files contain geometry only.
 
 ```js
 const finish = Forge.Textures.catalog.find(t => t.name === 'Silver Twill');
@@ -350,7 +350,7 @@ const part = scene.spawn({
 
 The 75 original procedural color maps use triplanar projection in object space. No UV unwrap is needed. Roughness and metalness stay separate material controls. ID 0 disables texturing. IDs 1 through 75 identify built-in patterns. Use `Forge.Textures.pixels(id, 4096)` to generate sRGB RGBA pixels on demand.
 
-The renderer uses 256 px previews while a worker generates the 4096 px maps. Two distinct finishes can occupy full resolution simultaneously, prioritizing `renderer.textureFocus` and then scene order. Other finishes retain previews. Devices without a suitable texture size or worker support stay in preview mode. Use `renderer.textureSize(id)` to check residency. For still scenes, assign `renderer.onTextureReady = () => renderer.render(scene)` for progressive redraws.
+The renderer uses 256 px previews while a worker generates the 4096 px maps. Two distinct finishes can occupy full resolution simultaneously, prioritizing `renderer.textureFocus` and then scene order. The next eight visible finishes target 1024 px, and additional finishes target 512 px. The device texture limit applies, and browsers without worker support keep 256 px previews. Use `renderer.textureSize(id)` to check residency. For still scenes, assign `renderer.onTextureReady = () => renderer.render(scene)` for progressive redraws.
 
 ## Building models and scenes
 

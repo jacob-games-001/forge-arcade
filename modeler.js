@@ -189,6 +189,8 @@ function validate(p){
  for(const o of p.objects){
   if(o.texture!=null&&(!Number.isInteger(o.texture)||o.texture<0||o.texture>75)||
      o.textureScale!=null&&(!Number.isFinite(o.textureScale)||o.textureScale<.05||o.textureScale>64)||
+     o.textureFit!=null&&!['Stretch','Tile'].includes(o.textureFit)||
+     o.textureAngle!=null&&![0,90,180,270].includes(o.textureAngle)||
      o.originalColor!=null&&(!vector(o.originalColor)||o.originalColor.some(x=>x<0||x>1)))throw Error('Invalid texture settings.');
   Model.validate(o.geometry);total+=o.geometry.points.length;
   if(total>250000||typeof o.name!=='string'||!vector(o.color)||o.color.some(x=>x<0||x>1)||typeof o.visible!=='boolean'||!Array.isArray(o.keys)||o.keys.length>121||Object.keys(material).some(k=>!(Number.isFinite(o[k])&&o[k]>=0&&o[k]<=1)))throw Error('Invalid material, animation or scene size.');
@@ -464,7 +466,8 @@ for(const k of ['color',...Object.keys(material)]){
 const library=$('library'),catalog=Forge.Textures.catalog;
 function textureStatus(){
  const id=active()?.texture;
- $('resolution').textContent=!id?'':renderer.textureSize(id)===4096?'4096 × 4096':renderer.mapError?'Preview only':renderer.textureSize(id)?'Loading 4K…':'Hidden';
+ const size=renderer.textureSize(id);
+ $('resolution').textContent=!id?'':!size?'Hidden':size===4096||renderer.mapError||size===renderer.mapLimit?size+' × '+size:size+' px · loading';
 }
 renderer.onTextureReady=draw;
 function paintSwatch(canvas,id){
@@ -480,7 +483,7 @@ function applyTexture(id){
    o.color=[1,1,1];o.texture=id;o.textureScale??=1;
   }else{
    if(o.originalColor)o.color=o.originalColor;
-   delete o.texture;delete o.originalColor;delete o.textureScale;
+   delete o.texture;delete o.originalColor;delete o.textureScale;delete o.textureAngle;delete o.textureFit;
   }
  });
 }
@@ -501,17 +504,17 @@ $('browse').onclick=()=>{
  pause();
  if(!$('samples').childElementCount){
   for(const {id,name,category} of catalog){
-   const tile=el('button'),canvas=el('canvas');canvas.width=canvas.height=144;
+   const tile=el('button'),canvas=el('canvas');canvas.width=canvas.height=288;
    tile.dataset.category=category;tile.dataset.id=id;tile.title=category+' · '+name;
    tile.append(canvas,el('span',name));tile.onclick=()=>applyTexture(id);
    $('samples').append(tile);
   }
  }
  filterTextures();library.showModal();
- const tiles=[...$('samples').children];
+ const tiles=[...$('samples').children].sort((a,b)=>Number(a.hidden)-Number(b.hidden));
  function batch(){
   if(!library.open)return;
-  for(let i=0;i<4&&tiles.length;i++){
+  for(let i=0;i<2&&tiles.length;i++){
    const tile=tiles.shift();
    if(!tile.dataset.drawn){paintSwatch(tile.firstChild,+tile.dataset.id);tile.dataset.drawn='1'}
   }
@@ -522,7 +525,20 @@ $('browse').onclick=()=>{
 $('done').onclick=()=>library.close();
 $('clearTexture').onclick=()=>applyTexture(0);
 $('tiling').onchange=()=>change(()=>active().textureScale=$('tiling').valueAsNumber);
+$('mapping').onchange=()=>change(()=>active().textureFit=$('mapping').value);
+$('spinMap').onclick=()=>change(()=>active().textureAngle=((active().textureAngle||0)+90)%360);
+let repeatBefore;
+$('tileSlider').oninput=()=>{
+ pause();repeatBefore??=snapshot();
+ const value=Math.max(.05,Math.round(2**$('tileSlider').valueAsNumber*100)/100);
+ active().textureScale=value;$('tiling').value=value;
+ objects[index].textureScale=value;draw();
+};
+$('tileSlider').onchange=()=>{if(repeatBefore){record(repeatBefore);repeatBefore=null;update()}};
 function updateTexture(o){
+ $('mapping').value=o.textureFit||'Tile';
+ $('spinMap').textContent='↻ '+(o.textureAngle||0)+'°';
+ $('tileSlider').value=Math.log2(o.textureScale??1);
  const tile=catalog[o.texture-1];
  $('browse').textContent=tile?tile.name:'Browse 75 textures';
  $('clearTexture').hidden=$('repeatRow').hidden=!tile;

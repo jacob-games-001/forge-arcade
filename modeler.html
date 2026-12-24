@@ -51,7 +51,11 @@
 <div class="row"><input id="color" aria-label="Base color" type="color"><select id="preset" aria-label="Material preset"><option>Custom</option><option>Car paint</option><option>Chrome</option><option>Rubber</option><option>Neon</option><option>Clay</option></select></div>
 <h3>Texture · 4K</h3>
 <div class="row"><button id="browse">Browse 75 textures</button><button id="clearTexture" hidden>Clear</button></div>
-<label id="repeatRow" hidden>Repeat <input id="tiling" type="number" min=".05" max="64" step=".05"><output id="resolution"></output></label>
+<div id="repeatRow" hidden>
+<div class="row"><select id="mapping" aria-label="Texture mapping"><option value="Tile">Keep proportions</option><option value="Stretch">Stretch to fit</option></select><button id="spinMap" title="Rotate texture 90 degrees">↻ 0°</button></div>
+<label>Repeat <input id="tiling" type="number" min=".05" max="64" step=".01"><output id="resolution"></output></label>
+<input type="range" min="-4.32" max="6" step=".01" id="tileSlider" aria-label="Texture repeat">
+</div>
 <div id="sliders"></div>
 <h3>Geometry</h3><div id="meshStats"></div>
 <div class="row"><button id="divide">Subdivide</button><button id="smooth">Smooth</button></div>

@@ -83,3 +83,5 @@ label{display:block;margin-top:10px;font-size:12px;color:#cad0dc}label output,#f
 #lighting h2{margin:0}#lighting label{margin-top:14px}
 #lighting p{color:var(--muted);font-size:12px}
 #lighting select{margin-top:6px}#lighting output{font-size:12px}
+#repeatRow .row{margin-top:8px}
+#mapping{flex:1}#spinMap{min-width:62px}#resolution{padding-top:6px;color:#ffc08c}

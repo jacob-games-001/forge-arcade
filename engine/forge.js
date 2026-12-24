@@ -371,6 +371,27 @@
     return data;
   }
 
+  // Generate the smaller fallback off the UI thread with the high resolution map.
+  function generateMap({data:{id,size}}){
+    const pixels=texturePixels(id,size);
+    if(size===4096){
+      const small=new Uint8Array(1024*1024*4);
+      for(let y=0,t=0;y<4096;y+=4)for(let x=0;x<4096;x+=4){
+        const p=(y*4096+x)*4;
+        for(let c=0;c<3;c++){
+          let sum=0;
+          for(let j=0;j<4;j++){
+            const k=p+j*16384+c;
+            sum+=pixels[k]+pixels[k+4]+pixels[k+8]+pixels[k+12];
+          }
+          small[t++]=sum/16;
+        }
+        small[t++]=255;
+      }
+      postMessage({id,size,pixels,small},[pixels.buffer,small.buffer]);
+    }else postMessage({id,size,pixels},[pixels.buffer]);
+  }
+
   const Textures = {
     catalog: [{"id": 1, "category": "Lacquer", "name": "Ruby Flake"},
       {"id": 2, "category": "Lacquer", "name": "Glacier Blue"},
@@ -449,7 +470,7 @@
       {"id": 75, "category": "Camo", "name": "Tiger Stripe"}],
     pixels: texturePixels,
     worker(){
-      const src=texturePixels.toString()+';onmessage=({data:id})=>{const pixels=texturePixels(id);postMessage({id,pixels},[pixels.buffer])}';
+      const src=texturePixels.toString()+';onmessage='+generateMap.toString();
       const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
       try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
     }
@@ -480,6 +501,9 @@
   in vec3 vAxis;
   uniform highp sampler2D uMap;
   uniform float uTile;
+  uniform vec3 uTileAxes;
+  uniform vec2 uTileAngle;
+  uniform float uTileOffset;
   in vec3 vNormal;
   in vec3 vWorld;
   uniform vec3 uColor;
@@ -538,10 +562,11 @@
     if (uTile > 0.) {
       vec3 weights = pow(abs(vAxis),vec3(6.));
       weights /= max(dot(weights,vec3(1.)),.00001);
-      vec3 p = vLocal*uTile;
-      vec3 surface = texture(uMap,p.zy).rgb*weights.x
-                   + texture(uMap,p.xz).rgb*weights.y
-                   + texture(uMap,p.xy).rgb*weights.z;
+      vec3 p = vLocal*uTileAxes*uTile;
+      mat2 spin=mat2(uTileAngle.x,uTileAngle.y,-uTileAngle.y,uTileAngle.x);
+      vec3 surface = texture(uMap,spin*p.zy+uTileOffset).rgb*weights.x
+                   + texture(uMap,spin*p.xz+uTileOffset).rgb*weights.y
+                   + texture(uMap,spin*p.xy+uTileOffset).rgb*weights.z;
       base *= surface;
     }
     if (uChecker > 0.0) {
@@ -611,6 +636,9 @@
       this.drawCalls = 0;
       this.buffers = new WeakMap();
       this.maps = new Map();
+      this.aniso=gl.getExtension('EXT_texture_filter_anisotropic');
+      this.anisoLimit=this.aniso?Math.min(8,gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
+      this.mapLimit=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),4096);
       this.blank = this._map(new Uint8Array([255,255,255,255]),1);
       this.textureFocus = 0;
     }
@@ -621,11 +649,12 @@
       gl.bindTexture(gl.TEXTURE_2D,tex);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.SRGB8_ALPHA8,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      if(this.aniso&&size>1)gl.texParameterf(gl.TEXTURE_2D,this.aniso.TEXTURE_MAX_ANISOTROPY_EXT,this.anisoLimit);
       gl.generateMipmap(gl.TEXTURE_2D);
       return tex;
     }
 
-    // Keep a small preview for each visible finish. Limit full mip chains to two.
+    // Prioritize the selected finish. Budget two 4K maps, then 1K and 512px.
     _prepareMaps(scene) {
       const ids=new Set();
       for(const e of scene.entities)if(e.visible&&e.mesh&&Number.isInteger(e.texture)&&e.texture>0&&e.texture<=75)ids.add(e.texture);
@@ -634,40 +663,60 @@
         if(item.full)this.gl.deleteTexture(item.full);
         this.maps.delete(id);
       }
-      if(!ids.size&&!this.detailIds)return;
-      for(const id of ids)if(!this.maps.has(id))this.maps.set(id,{preview:this._map(texturePixels(id,256),256)});
+      if(!ids.size&&!this.loadingMap)return;
       const order=[...ids];
       if(ids.has(this.textureFocus))order.unshift(...order.splice(order.indexOf(this.textureFocus),1));
-      this.detailIds=order.slice(0,2);
-      for(const [id,item] of this.maps)if(item.full&&!this.detailIds.includes(id)){
-        this.gl.deleteTexture(item.full);item.full=null;
-      }
+      const jobs=[];
+      order.forEach((id,i)=>{
+        if(!this.maps.has(id))this.maps.set(id,{preview:this._map(texturePixels(id,256),256),size:256});
+        const item=this.maps.get(id);
+        item.target=Math.min(this.mapLimit,i<2?4096:i<10?1024:512);
+        if(item.full&&item.target<4096){
+          this.gl.deleteTexture(item.full);item.full=null;
+        }
+        if(item.size>item.target){
+          this.gl.deleteTexture(item.preview);
+          item.size=item.target;item.preview=this._map(texturePixels(id,item.size),item.size);
+        }
+        if(this.textureSize(id)<item.target)jobs.push({id,size:item.target});
+      });
       if(this.loadingMap||this.mapError)return;
-      const id=this.detailIds.find(i=>!this.maps.get(i).full);
-      if(!id){this.mapWorker?.terminate();this.mapWorker=null;return}
-      if(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE)<4096){this.mapError=true;return}
+      const job=jobs[0];
+      if(!job){this.mapWorker?.terminate();this.mapWorker=null;return}
       const fail=()=>{
         this.mapWorker?.terminate();this.mapWorker=null;this.mapError=true;this.loadingMap=0;
         this.onTextureReady?.();
       };
       try{
-        this.loadingMap=id;
+        this.loadingMap=job.id;
         this.mapWorker??=Textures.worker();
         this.mapWorker.onerror=fail;
-        this.mapWorker.onmessage=({data})=>{
+        this.mapWorker.onmessage=({data:{id,size,pixels,small}})=>{
           this.loadingMap=0;
-          const item=this.maps.get(data.id);
-          if(item&&this.detailIds.includes(data.id))item.full=this._map(data.pixels,4096);
+          const item=this.maps.get(id);
+          if(item&&item.target>=size){
+            if(size===4096){
+              item.full=this._map(pixels,size);
+              // Keep a filtered copy when another object takes this 4K slot.
+              if(item.size<1024){
+                this.gl.deleteTexture(item.preview);
+                item.preview=this._map(small,1024);item.size=1024;
+              }
+            }else{
+              this.gl.deleteTexture(item.preview);
+              item.preview=this._map(pixels,size);item.size=size;
+            }
+          }
           this.onTextureReady?.();
           if(!this.loadingMap){this.mapWorker?.terminate();this.mapWorker=null}
         };
-        this.mapWorker.postMessage(id);
+        this.mapWorker.postMessage(job);
       }catch{this.mapError=true;this.loadingMap=0}
     }
 
     textureSize(id){
       const item=this.maps.get(id);
-      return item?.full?4096:item?256:0;
+      return item?.full?4096:item?.size??0;
     }
 
     disposeMesh(mesh) {
@@ -905,6 +954,19 @@
       const item=this.maps.get(e.texture);
       gl.bindTexture(gl.TEXTURE_2D,item?.full||item?.preview||this.blank);
       gl.uniform1f(u.uTile,item?e.textureScale:0);
+      if(item){
+        const a=(e.textureAngle||0)*Math.PI/180;
+        gl.uniform2f(u.uTileAngle,Math.cos(a),Math.sin(a));
+        const legacy=e.textureFit==='Stretch';
+        const axes=legacy?[1,1,1]:e.scale.map(Math.abs);
+        // Road markings run down the center of one lane across its width.
+        if(!legacy&&(e.texture===24||e.texture===25)){
+          const width=axes[Math.abs(Math.sin(a))>.5?2:0]||1;
+          for(let i=0;i<3;i++)axes[i]/=width;
+        }
+        gl.uniform3fv(u.uTileAxes,axes);
+        gl.uniform1f(u.uTileOffset,legacy?0:.5);
+      }
       gl.uniform1f(u.uEmissive, e.emissive);
       gl.uniform1f(u.uChecker, e.checker);
       gl.uniform1f(u.uOpacity, e.opacity);
@@ -937,6 +999,8 @@
       this.checker = opts.checker ?? 0;
       this.texture = opts.texture ?? 0;
       this.textureScale = opts.textureScale ?? 1;
+      this.textureFit = opts.textureFit ?? 'Tile';
+      this.textureAngle = opts.textureAngle ?? 0;
       this.opacity = opts.opacity ?? 1;
       this.roughness = opts.roughness ?? -1;
       this.metalness = opts.metalness ?? 0;
@@ -2024,11 +2088,11 @@
     },
     spawn(scene,o){
       return scene.spawn({name:o.name,mesh:this.mesh(o.geometry),position:o.position,rotation:o.rotation,scale:o.scale,
-        color:o.color,texture:o.texture,textureScale:o.textureScale,roughness:o.roughness,metalness:o.metalness,clearcoat:o.clearcoat,emissive:o.emissive,visible:o.visible});
+        color:o.color,texture:o.texture,textureScale:o.textureScale,textureAngle:o.textureAngle,textureFit:o.textureFit,roughness:o.roughness,metalness:o.metalness,clearcoat:o.clearcoat,emissive:o.emissive,visible:o.visible});
     }
   };
 
-  const VERSION = '0.8.0';
+  const VERSION = '0.8.1';
 
   global.Forge = {
     VERSION, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
