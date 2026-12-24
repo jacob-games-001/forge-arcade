@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.6.0)
+# Forge Engine API reference (v0.7.0)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -299,3 +299,39 @@ MP.finish(time, `${time.toFixed(1)}s`, 'lower');
 ```
 
 To test on one computer, open your game on Forge Arcade with `?nettest` in the address (for example `play.html?nettest#coin-hop`) in two browser tabs.
+
+## Forge Modeler
+
+Open [Modeler](../modeler.html) in a WebGL 2 browser. Save a .forge file to keep
+the whole project, including materials and animation. OBJ exports the visible
+geometry at the current frame. OBJ import accepts positions and faces, including
+relative indices, and triangulates convex polygons as a fan. UVs, normals and
+external material files are ignored. Meshes support up to 65,535 vertices each.
+
+### Using a saved model in a game
+
+Serve the .forge file alongside your game. Call this function once with a Forge
+scene, then call its returned function with elapsed seconds on each update.
+
+```js
+async function loadCar(scene) {
+  const response = await fetch('./car.forge');
+  if (!response.ok) throw Error('Could not load car');
+  const project = await response.json();
+  const parts = project.objects.map(o => Forge.Model.spawn(scene, o));
+  return seconds => {
+    project.objects.forEach((o, i) => {
+      const pose = Forge.Model.sample(o, (seconds * 24) % 121);
+      for (const field of ['position', 'rotation', 'scale']) {
+        parts[i][field] = pose[field].slice();
+      }
+    });
+  };
+}
+```
+
+- `Mesh.cylinder(segments = 32)` runs along Y. `Mesh.torus(radius = .38, tube = .12)` lies in XY.
+- `Model.geometry(mesh)` and `Model.parseOBJ(text)` return local XYZ points and flat triangle indices in `{points, faces}`. `Model.mesh(g)` builds a renderable mesh with area-weighted normals. Dispose replaced meshes with `renderer.disposeMesh(mesh)`.
+- `Model.subdivide(g)` splits each triangle into four. `Model.extrude(g, offset, distance)` moves one triangle along its normal and adds side walls. Offset is the first index in faces, a multiple of three. Both return geometry and share unchanged point arrays with the input.
+- Set entity roughness, metalness and clearcoat from 0 to 1 for studio reflections. Omitting roughness preserves legacy shading. Reflections use procedural lighting and do not show nearby objects.
+- Transform keys use frames 0 through 120 at 24 fps. Rotation is in radians in files and degrees in the editor. Keys are sorted and linearly interpolated. Once a part has a key, editing a transform at a new frame creates another key.

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forge Modeler · Forge Engine</title>
+<link rel="stylesheet" href="modeler.css">
+</head>
+<body>
+<header><strong><i>◆</i> FORGE <span>Modeler</span></strong><small id="version"></small>
+<button id="new">New</button><button id="open">Open</button><button id="save">Save project</button>
+<button id="obj">Export OBJ</button><button id="shot">PNG</button>
+<input type="file" id="file" accept=".json,.forge,.obj" hidden>
+<div class="spacer"></div><button id="undo" title="Undo (Ctrl or Command Z)">↶</button><button id="redo" title="Redo">↷</button>
+<a href="studio.html">Level editor ↗</a></header>
+<main>
+<aside id="left">
+<h2>Scene <span id="num"></span></h2>
+<input id="name" aria-label="Project name" maxlength="60">
+<div id="tree"></div>
+<div class="row"><button id="copy">Duplicate</button><button id="delete">Delete</button></div>
+</aside>
+<article>
+<div class="toolbar"><select id="shape" aria-label="Primitive"><option>Cube</option><option>Sphere</option><option>Cylinder</option><option>Torus</option><option>Plane</option></select><button id="add">＋ Add</button>
+<select id="mode" aria-label="Edit mode"><option>Object</option><option>Vertex</option><option>Face</option></select>
+<button id="focus" title="Frame selection (F)">Focus</button><button id="all">Fit all</button>
+<button id="wire">Wire</button><button id="grid" aria-pressed="true">Grid</button>
+</div>
+<div id="view"><canvas id="gl"></canvas><canvas id="overlay" tabindex="0" aria-label="Model viewport"></canvas>
+<div id="info"></div><div id="views"><button id="front">Front</button><button id="side">Side</button><button id="top">Top</button><button id="persp">Ortho</button></div>
+<div id="hint">Drag to orbit · Shift-drag to pan · Wheel to zoom · Click to select</div></div>
+<footer><div class="row"><button id="play">▶ Play</button><button id="key">◆ Set key</button><button id="unkey">Remove key</button><span id="frame"></span></div>
+<div class="track"><input type="range" id="timeline" min="0" max="120" step="1" value="0" aria-label="Frame"><div id="marks"></div></div></footer>
+</article>
+<aside id="right">
+<h2>Inspector</h2>
+<div id="props">
+<input id="label" aria-label="Object name" maxlength="60">
+<h3>Transform</h3><div id="trs"></div>
+<h3>Material</h3>
+<div class="row"><input id="color" aria-label="Base color" type="color"><select id="preset" aria-label="Material preset"><option>Custom</option><option>Car paint</option><option>Chrome</option><option>Rubber</option><option>Neon</option><option>Clay</option></select></div>
+<div id="sliders"></div>
+<h3>Geometry</h3><div id="meshStats"></div>
+<div class="row"><button id="divide">Subdivide</button><button id="smooth">Smooth</button></div>
+<div class="row"><button id="mirror">Mirror X</button><button id="weld" aria-pressed="true" title="Move coincident vertices together">Linked points</button></div>
+<div id="vertex" hidden></div>
+<div id="face" hidden><label>Depth <input type="number" id="depth" step=".05" value=".15"></label><button id="extrude">Extrude face</button></div>
+</div>
+<h3>Lighting</h3><select id="light"><option>Studio</option><option>Sunset</option><option>Midnight</option></select>
+<p id="status" role="status"></p>
+<details><summary>Controls &amp; files</summary><p>Click a mesh or select a part in Scene. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
+</aside>
+</main>
+<script src="engine/forge.js"></script><script src="modeler.js"></script>
+</body></html>

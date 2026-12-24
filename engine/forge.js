@@ -6,7 +6,8 @@
  *
  * Modules:
  *   Forge.Vec3 / Forge.Mat4   math
- *   Forge.Mesh                procedural geometry (box, sphere, plane)
+ *   Forge.Mesh                procedural geometry (box, sphere, plane, cylinder, torus)
+ *   Forge.Model               editable triangles, OBJ import, transform keys
  *   Forge.Renderer            WebGL2 lit renderer with fog + checker texturing
  *   Forge.Entity / Component  scene objects with attachable behaviour
  *   Forge.Scene               entity container, camera, lighting
@@ -234,6 +235,7 @@
   uniform float uEmissive;    // 0 = lit, 1 = fully self-lit
   uniform float uChecker;     // checker tile size in world units, 0 = off
   uniform float uOpacity;
+  uniform vec3 uSurface; // roughness (negative for classic shading), metalness, clearcoat
   out vec4 outColor;
   void main() {
     vec3 n = normalize(vNormal);
@@ -251,6 +253,28 @@
     // Hemisphere-style ambient: brighter from above.
     vec3 amb = uAmbient * (0.75 + 0.25 * n.y);
     vec3 lit = base * (amb + uLightColor * diff) + uLightColor * spec;
+    if (uSurface.x >= 0.0) {
+      // GGX direct light plus a procedural studio reflection environment.
+      float r = clamp(uSurface.x, .055, 1.), metal = clamp(uSurface.y, 0., 1.);
+      float nv = clamp(dot(n,V),.001,1.), nh = max(dot(n,H),0.);
+      float a2 = r*r*r*r;
+      float den = nh*nh*(a2-1.)+1.;
+      float D = a2 / max(3.14159*den*den,.000001);
+      float k = (r+1.)*(r+1.)*.125;
+      vec3 f0 = mix(vec3(.04),base,metal);
+      vec3 f = f0+(1.-f0)*pow(1.-clamp(dot(H,V),0.,1.),5.);
+      vec3 specular = f*D/(4.*mix(nv,1.,k)*mix(diff,1.,k));
+      vec3 R = reflect(-V,n);
+      float sky = smoothstep(-.18-r*.45,.17+r*.45,R.y);
+      vec3 env = mix(vec3(.045,.046,.068),vec3(.46,.55,.78),sky);
+      float strip = abs(R.y-.39+.17*R.x);
+      env += vec3(3.7,3.95,4.)*(1.-smoothstep(.02,.09+.42*r,strip))*pow(1.-r,2.);
+      env += vec3(2.6,1.38,.7)*pow(max(dot(R,normalize(vec3(-.8,.25,.5))),0.),12.)*(1.-r);
+      vec3 rim = f0+(1.-f0)*pow(1.-nv,5.);
+      lit = base*(1.-metal)*(amb+uLightColor*diff*.8)+specular*diff*uLightColor;
+      lit += env*(rim*(1.-.62*r)+uSurface.z*(.045+.42*pow(1.-nv,4.)));
+      lit = lit/(1.+lit*.64);
+    }
     vec3 color = mix(lit, base, uEmissive);
     float dist = length(uCameraPos - vWorld);
     float fog = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
@@ -278,6 +302,17 @@
       gl.enable(gl.CULL_FACE);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       this.drawCalls = 0;
+      this.buffers = new WeakMap();
+    }
+
+    disposeMesh(mesh) {
+      const gpu=this.buffers.get(mesh);
+      if (!gpu) return;
+      this.gl.deleteBuffer(gpu.vbo);
+      this.gl.deleteBuffer(gpu.ibo);
+      this.gl.deleteVertexArray(gpu.vao);
+      this.buffers.delete(mesh);
+      if (mesh.gpu===gpu) mesh.gpu=null;
     }
 
     _buildProgram(vs, fs) {
@@ -312,7 +347,9 @@
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
-      mesh.gpu = { vao, count: mesh.indices.length };
+      mesh.gpu = { vao, vbo, ibo, count: mesh.indices.length };
+      this.buffers.set(mesh,mesh.gpu);
+      return mesh.gpu;
     }
 
     resize() {
@@ -379,7 +416,7 @@
 
     _draw(e) {
       const gl = this.gl, u = this.u;
-      if (!e.mesh.gpu) this._upload(e.mesh);
+      const gpu=this.buffers.get(e.mesh)||this._upload(e.mesh);
       const model = e.worldMatrix();
       gl.uniformMatrix4fv(u.uModel, false, model);
       gl.uniformMatrix3fv(u.uNormalMat, false, Mat4.normalMatrix(model));
@@ -387,8 +424,9 @@
       gl.uniform1f(u.uEmissive, e.emissive);
       gl.uniform1f(u.uChecker, e.checker);
       gl.uniform1f(u.uOpacity, e.opacity);
-      gl.bindVertexArray(e.mesh.gpu.vao);
-      gl.drawElements(gl.TRIANGLES, e.mesh.gpu.count, gl.UNSIGNED_SHORT, 0);
+      gl.uniform3f(u.uSurface, e.roughness ?? -1, e.metalness || 0, e.clearcoat || 0);
+      gl.bindVertexArray(gpu.vao);
+      gl.drawElements(gl.TRIANGLES, gpu.count, gl.UNSIGNED_SHORT, 0);
       this.drawCalls++;
     }
   }
@@ -414,6 +452,9 @@
       this.emissive = opts.emissive ?? 0;
       this.checker = opts.checker ?? 0;
       this.opacity = opts.opacity ?? 1;
+      this.roughness = opts.roughness ?? -1;
+      this.metalness = opts.metalness ?? 0;
+      this.clearcoat = opts.clearcoat ?? 0;
       this.visible = opts.visible ?? true;
       this.solid = opts.solid ?? false;       // blocks physics bodies
       this.collider = opts.collider || null;  // { half: [x,y,z] } — defaults to scale/2
@@ -1394,10 +1435,117 @@
     });
   }
 
-  const VERSION = '0.6.4';
+  // Forge Model objects store local positions, triangle indices and transform keys.
+  Mesh.cylinder = function(segments=32) {
+    const v=[],f=[];
+    if(!Number.isInteger(segments)||segments<3||segments>1024)throw Error('Invalid cylinder segments');
+    for(let i=0;i<=segments;i++){
+      const a=i*2*Math.PI/segments,x=Math.cos(a),z=Math.sin(a),n=i*4;
+      v.push(x/2,-.5,z/2,x,0,z,x/2,.5,z/2,x,0,z,x/2,-.5,z/2,0,-1,0,x/2,.5,z/2,0,1,0);
+      if(i)f.push(n-4,n-3,n+1,n-4,n+1,n);
+      if(i>1&&i<segments)f.push(2,n-2,n+2,3,n+3,n-1);
+    }
+    return new Mesh(v,f);
+  };
+  Mesh.torus = function(radius=.38,tube=.12) {
+    const v=[],f=[];
+    for(let i=0;i<48;i++)for(let j=0;j<16;j++){
+      const a=i*Math.PI/24,b=j*Math.PI/8,x=Math.cos(a),y=Math.sin(a),c=Math.cos(b),z=Math.sin(b),r=radius+tube*c;
+      v.push(x*r,y*r,tube*z,x*c,y*c,z);
+      const p=i*16+j,q=(i+1)%48*16+j,t=(j+1)%16-j;
+      f.push(p,q,q+t,p,q+t,p+t);
+    }
+    return new Mesh(v,f);
+  };
+  const Model={
+    geometry(mesh){
+      const points=[];
+      for(let i=0;i<mesh.vertices.length;i+=6)points.push(Array.from(mesh.vertices.slice(i,i+3)));
+      return {points,faces:Array.from(mesh.indices)};
+    },
+    validate(g){
+      if(!g||!Array.isArray(g.points)||!g.points.length||g.points.length>65535||
+        !g.points.every(p=>Array.isArray(p)&&p.length===3&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000))||
+        !Array.isArray(g.faces)||!g.faces.length||g.faces.length%3||g.faces.length>600000||
+        !g.faces.every(i=>Number.isInteger(i)&&i>=0&&i<g.points.length))throw Error('Invalid geometry or mesh exceeds 65,535 vertices.');
+      return g;
+    },
+    normal(g,i){
+      const [a,b,c]=g.faces.slice(i,i+3).map(k=>g.points[k]);
+      return Vec3.cross(Vec3.sub(b,a),Vec3.sub(c,a));
+    },
+    mesh(g){
+      this.validate(g);
+      const v=[],normals=g.points.map(()=>[0,0,0]);
+      for(let i=0;i<g.faces.length;i+=3){
+        const n=this.normal(g,i);
+        for(let j=i;j<i+3;j++){const k=g.faces[j];normals[k]=Vec3.add(normals[k],n)}
+      }
+      g.points.forEach((p,i)=>v.push(...p,...Vec3.normalize(normals[i])));
+      return new Mesh(v,g.faces);
+    },
+    subdivide(g){
+      this.validate(g);
+      if(g.faces.length>150000)throw Error('Too many triangles to subdivide.');
+      const points=g.points.slice(),faces=[],edges=new Map();
+      const mid=(a,b)=>{
+        const k=a<b?a+':'+b:b+':'+a;
+        if(!edges.has(k))edges.set(k,points.push(Vec3.lerp(points[a],points[b],.5))-1);
+        return edges.get(k);
+      };
+      for(let i=0;i<g.faces.length;i+=3){
+        const [a,b,c]=g.faces.slice(i,i+3),d=mid(a,b),e=mid(b,c),f=mid(c,a);
+        faces.push(a,d,f,d,b,e,f,e,c,d,e,f);
+      }
+      return this.validate({points,faces});
+    },
+    extrude(g,i,height){
+      this.validate(g);
+      if(!Number.isInteger(i)||i<0||i%3||i+2>=g.faces.length||!Number.isFinite(height)||!height)throw Error('Select a triangle and a nonzero depth.');
+      const step=Vec3.scale(Vec3.normalize(this.normal(g,i)),height);
+      if(!Vec3.length(step))throw Error('Degenerate triangle.');
+      const points=g.points.slice(),faces=g.faces.slice(),old=faces.slice(i,i+3);
+      const cap=old.map(j=>points.push(Vec3.add(points[j],step))-1);
+      faces.splice(i,3,...cap);
+      for(let a=0;a<3;a++){
+        const b=(a+1)%3;
+        faces.push(old[a],old[b],cap[b],old[a],cap[b],cap[a]);
+      }
+      return this.validate({points,faces});
+    },
+    parseOBJ(text){
+      const points=[],faces=[];
+      for(const line of text.split(/\r?\n/)){
+        const [type,...args]=line.split('#')[0].trim().split(/\s+/);
+        if(type==='v')points.push(args.slice(0,3).map(Number));
+        if(type==='f'){
+          const ids=args.map(s=>{const k=Number(s.split('/')[0]);return k<0?points.length+k:k-1});
+          for(let i=1;i+1<ids.length;i++)faces.push(ids[0],ids[i],ids[i+1]);
+        }
+      }
+      return this.validate({points,faces});
+    },
+    sample(o,frame){
+      const keys=o.keys||[];
+      if(!keys.length)return o;
+      const b=keys.findIndex(k=>k.frame>=frame);
+      if(b<0)return keys[keys.length-1];
+      if(!b)return keys[0];
+      const from=keys[b-1],to=keys[b],t=(frame-from.frame)/(to.frame-from.frame);
+      const result={};
+      for(const prop of ['position','rotation','scale'])result[prop]=Vec3.lerp(from[prop],to[prop],t);
+      return result;
+    },
+    spawn(scene,o){
+      return scene.spawn({name:o.name,mesh:this.mesh(o.geometry),position:o.position,rotation:o.rotation,scale:o.scale,
+        color:o.color,roughness:o.roughness,metalness:o.metalness,clearcoat:o.clearcoat,emissive:o.emissive,visible:o.visible});
+    }
+  };
+
+  const VERSION = '0.7.0';
 
   global.Forge = {
-    VERSION, Vec3, Mat4, Mesh, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
+    VERSION, Vec3, Mat4, Mesh, Model, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,
     Spinner, Mover, FirstPersonController, Arcade, Multiplayer,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
