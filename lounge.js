@@ -2,13 +2,17 @@
  const A=window.ForgeAccount,F=window.ForgeBucks,$=id=>document.getElementById(id);
  await A.ready;
  const owner=A.profile?.id,frame=$('arena');
- const titles=['Lightfall','Gem Trail','Fuse Vault'],types=['Logic','Pathfinding','Tile fusion'];
- let data,current=0,ready=false;
+ const titles=['Lightfall','Gem Trail','Fuse Vault','Solar Run','Skybreak','Iron Grid'],types=['Logic','Pathfinding','Tile fusion','3D · Racing','3D · Flight','3D · Survival'];
+ let data,current=-1,ready=false,library;
+ $('full').onclick=async()=>{
+  try{if(!frame.requestFullscreen)throw Error();await frame.requestFullscreen();frame.focus()}
+  catch{frame.classList.toggle('wide');$('full').classList.toggle('exit');$('full').textContent=frame.classList.contains('wide')?'Exit fullscreen':'Fullscreen ↗'}
+ };
  function lock(message){
   $('club').hidden=true;frame.removeAttribute('srcdoc');$('join').hidden=false;$('note').textContent=message;
  }
  if(!owner){
-  lock('Sign in to play three exclusive games, compete and earn weekly rewards.');
+  lock('Sign in to play six exclusive games, compete and earn weekly rewards.');
   $('join').href='account.html?next=lounge.html';$('join').textContent='Sign in →';return;
  }
  function gear(){
@@ -63,16 +67,27 @@
   if(!data.boards[current].length)$('alias').append('. First score takes the lead!');
  }
  function select(i){
+  const previous=current;
   current=i;
-  $('rules').textContent=['Clear the board for 1,300 points minus 50 per tap.','Every gem is worth its number × 10. Finish the trail to submit.','Earn 10× the number on the tile you merge. Finish all turns or run out of pairs to submit.'][i];
+  if(i>=3||previous>=3||previous===-1){
+   ready=false;frame.srcdoc=i>=3?library.ultra[i-3]:library.html;
+  }
+  frame.title=titles[i];
+  document.querySelector('.split').classList.toggle('action',i>=3);
+  [...$('ultra').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j+3));
+  $('rules').textContent=['Clear the board for 1,300 points minus 50 per tap.','Every gem is worth its number × 10. Finish the trail to submit.','Earn 10× the number on the tile you merge. Finish all turns or run out of pairs to submit.','Pass as many cars as possible in 60 seconds. Close passes earn 120 points. Use arrows or A/D to steer.','Fly through the center of each ring for 100 points. Arrows or WASD steer.','Survive for 60 seconds. Each enemy destroyed earns 100 points.'][i];
   $('title').textContent=titles[i];$('type').textContent=types[i].toUpperCase();
   $('result').textContent='';
   [...$('titles').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
-  if(ready)frame.contentWindow.postMessage(i,'*');
+  if(ready&&i<3)frame.contentWindow.postMessage(i,'*');
   scores();
  }
  function buttons(){
-  titles.forEach((title,i)=>{
+  [...$('ultra').children].forEach((b,i)=>{
+   b.disabled=!library.ultra;
+   b.onclick=()=>{if(i+3!==current)select(i+3);frame.scrollIntoView({block:'center'});frame.focus()};
+  });
+  titles.slice(0,3).forEach((title,i)=>{
    const button=document.createElement('button');
    const colors=['#ffcf68','#69e9c1','#cbacff'];
    const marks=['010111010','110011001','110111011'][i];
@@ -94,7 +109,7 @@
  }
  window.addEventListener('message',e=>{
   if(e.source!==frame.contentWindow||!data||!F.plus)return;
-  if(e.data?.type==='ready'){ready=true;select(current)}
+  if(current<3&&e.data?.type==='ready'){ready=true;select(current)}
   if(e.data?.type==='finish'&&e.data.game===current)refresh(e.data);
  });
  $('refresh').onclick=()=>refresh();
@@ -106,12 +121,12 @@
  });
  try{
   await A.syncPacks();
-  if(!F.plus){lock('Join Plus for three exclusive games, weekly challenges and limited items.');return}
+  if(!F.plus){lock('Join Plus for six exclusive games, weekly challenges and limited items.');return}
   data=await A.lounge(owner,'lounge');
   if(!data.html)throw Error();
   $('note').textContent='Welcome, '+A.profile.username+'. Pick a game to start your weekly run.';
   $('club').hidden=false;$('join').hidden=true;
-  buttons();select(0);shop();gear();frame.srcdoc=data.html;
+  library=data;buttons();select(library.ultra?3:0);shop();gear();
   setInterval(()=>{if(!F.plus||Date.now()>=data.reset)location.reload()},60000);
  }catch{lock('Couldn’t check access. Reconnect and refresh.')}
 })();
