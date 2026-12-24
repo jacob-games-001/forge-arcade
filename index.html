@@ -94,7 +94,7 @@
 </div></div>
 <div class="fb-band"><div class="wrap">
   <span class="big-coin" id="fb-big-coin"></span>
-  <div><h2>ForgeBucks: <span id="fb-home-balance">0</span></h2><p>Earn up to 10 ForgeBucks a day by playing, then spend them in the shop on avatars, themes and car paint. <span id="fb-today"></span></p></div>
+  <div><h2>ForgeBucks: <span id="fb-home-balance">0</span></h2><p>Spend your ForgeBucks on avatars, themes and car paint in the shop.</p></div>
   <div class="actions"><a class="btn" href="shop.html">Open the shop</a></div>
 </div></div>
 <div class="band"><div class="wrap">
@@ -182,7 +182,7 @@ function statsHtml(live, visits) {
   document.getElementById('fb-big-coin').innerHTML = FB.COIN;
   const draw = () => {
     document.getElementById('fb-home-balance').textContent = FB.balance.toLocaleString();
-    document.getElementById('fb-today').textContent = `Earned today: ${FB.earnedToday()} / ${FB.DAILY_CAP}.`;
+
   };
   FB.onChange(draw);
   draw();

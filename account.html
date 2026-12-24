@@ -81,7 +81,7 @@
     <div class="me-stats">
       <div><span class="fb-coin" id="me-coin"></span><b id="me-fb">0</b><small>ForgeBucks</small></div>
       <div><b id="me-items">0</b><small>items owned</small></div>
-      <div><b id="me-today">0</b><small>earned today (max 10)</small></div>
+
     </div>
     <p class="acct-note" id="me-young" hidden>Your account has extra safety settings because you're under 13.</p>
     <p class="acct-note" id="me-device" hidden>This account is saved on this device. To play it on another device, use <b>Use on another device</b> below.</p>
@@ -89,7 +89,7 @@
       <p>Copy this code and send it to your other device (for example with AirDrop, Notes or Messages). On that device, tap <b>Log in → I have an account code</b>, paste it, and type your password.</p>
       <textarea id="me-code" rows="4" readonly></textarea>
       <button class="btn ghost" type="button" id="me-copy">Copy code</button>
-      <p class="acct-small">The code copies your account as it is right now. If you earn ForgeBucks on the other device, move it back the same way. Don't share it with anyone else.</p>
+      <p class="acct-small">The code copies your account as it is right now. If your balance changes on the other device, move it back the same way. Don't share it with anyone else.</p>
     </details>
     <div class="me-actions"><a class="btn" id="me-continue" href="index.html#games">Play games</a><a class="btn ghost" href="shop.html">Shop</a><button class="btn ghost" type="button" id="logout">Log out</button></div>
     <details class="me-danger"><summary>Delete my account</summary>
@@ -160,7 +160,7 @@
     $('me-coin').innerHTML = FB.COIN;
     $('me-fb').textContent = p.forgebucks.toLocaleString();
     $('me-items').textContent = p.owned.length;
-    $('me-today').textContent = FB.earnedToday();
+
     $('me-young').hidden = !(A.age() < 13);
     $('me-device').hidden = $('me-move').hidden = !A.makeCode;
     if (p.moved) { FB.toast(`Your ${p.moved} ForgeBucks were moved into your account`); delete p.moved; }

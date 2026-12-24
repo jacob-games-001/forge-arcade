@@ -83,7 +83,7 @@ Prices and rules change, so check each store's own sign-up page before paying.
 > • Play games like Pixel Highway, Lava Rise, Balloon Pop, Maze Escape, Sky Orbs and Coin Hop
 > • Easy, Normal and Hard modes
 > • Play with friends in multiplayer rooms (no chat)
-> • Earn ForgeBucks by playing, and spend them on avatar clothes, hats, buddies and boosts
+> • Spend ForgeBucks on avatar clothes, hats, buddies and boosts
 > • Works with touch screens, keyboards and game controllers
 > • Learn to make your own games: step-by-step videos, a Game maker that writes a whole game for you, and a Code helper that finds bugs
 >

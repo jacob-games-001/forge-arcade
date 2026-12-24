@@ -285,12 +285,11 @@
       a: "Forge Arcade rules: made with Forge Engine; only your own work (no copied games, characters, art or music); friendly for all ages; no code that tracks players or contacts other websites. You keep ownership of your game." },
 
     { k: 'forgebucks forgebuck bucks currency money reward rewards robux earn earning', p: ['forge bucks', 'give forgebucks', 'earn forgebucks', 'get forgebucks', 'reward the player'],
-      a: "ForgeBucks are Forge Arcade's free play currency. Players earn them in games and spend them in the ForgeBucks Shop on avatars, themes and car paint. In your game, reward players with Forge.Arcade.earn. Players can earn up to 10 ForgeBucks a day in total. Buying them with real money (coming soon) needs someone 18+ or a parent or guardian.",
-      c: "// when the player grabs a coin:\nForge.Arcade.earn(2, 'coin');\n\n// when they win:\nForge.Arcade.earn(20, 'win');" },
+      a: "Spend ForgeBucks in the shop on avatars, themes and car paint. You can claim your purchase bonus on The Island’s game page. Playing games does not add ForgeBucks to your balance." },
     { k: 'age kid kids child children minor minors permission guardian parent', p: ['buy forgebucks', 'buying forgebucks', 'how old to buy', 'can kids buy', 'under 18', 'real money'],
-      a: "Buying ForgeBucks with real money needs someone 18 or older. If you're under 18, a parent or guardian has to do it with you: they confirm their own age and give permission. Real-money purchases are coming soon. Until then, you can earn up to 10 ForgeBucks a day for free by playing." },
+      a: "Buying ForgeBucks with real money needs someone 18 or older. If you're under 18, a parent or guardian has to do it with you: they confirm their own age and give permission. Real-money purchases are coming soon." },
     { k: 'shop spend spending buy buying avatar avatars theme themes paint', p: ['forgebucks shop', 'spend my forgebucks', 'what can i buy'],
-      a: "Open the Shop at the top of any Forge Arcade page. You can buy pixel avatars, arcade colour themes and car paint for Pixel Highway. Things you buy are equipped straight away, and you can switch between things you own any time. You can earn up to 10 ForgeBucks a day by playing games." },
+      a: "Open the Shop at the top of any Forge Arcade page. You can buy pixel avatars, arcade colour themes and car paint for Pixel Highway. Things you buy are equipped straight away, and you can switch between things you own any time." },
 
     // ---- Editing code ----
     { k: 'edit editing editor textedit vscode notepad safari opens open app', p: ["can't edit", 'cant edit', 'cannot edit', 'opens in safari', 'open game.js', 'what app', 'which app', 'edit my code', 'edit the code'],

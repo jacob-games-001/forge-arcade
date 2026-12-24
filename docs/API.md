@@ -255,20 +255,11 @@ Spins an entity and bobs it up and down. Good for collectibles.
 
 ## Forge Arcade: ForgeBucks
 
-ForgeBucks are Forge Arcade's free play currency. Players earn them by playing games and spend them in the ForgeBucks Shop. They can't be bought with real money.
+Players spend ForgeBucks in the ForgeBucks Shop.
 
 ### `Forge.Arcade.earn(amount, reason)`
 
-Rewards the player with ForgeBucks. Up to 50 per call, and players can earn at most 10 ForgeBucks a day in total across all games. When your game runs outside Forge Arcade (for example while you test it), this does nothing.
-
-```js
-// when the player grabs a coin
-Forge.Arcade.earn(2, 'coin');
-// when they win
-Forge.Arcade.earn(20, 'win');
-```
-
-Reward real achievements rather than just time spent, and keep amounts small: a coin is usually worth 1 or 2.
+This legacy call has no effect on a player's balance. Track points and coins inside your game.
 
 ### `Forge.Arcade.onItems(fn)`
 

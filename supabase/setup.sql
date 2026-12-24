@@ -80,22 +80,9 @@ language sql security definer set search_path = public stable as $$
 $$;
 grant execute on function public.username_available(text) to anon, authenticated;
 
--- ---------- ForgeBucks: earning (max 50 a call, 10 a day) ----------
+-- Keep legacy clients compatible without awarding gameplay currency.
 create or replace function public.earn_forgebucks(amount int) returns int
-language plpgsql security definer set search_path = public as $$
-declare
-  p public.profiles;
-  add int;
-begin
-  select * into p from public.profiles where id = auth.uid() for update;
-  if not found then raise exception 'Not logged in'; end if;
-  if p.earned_day <> current_date then p.earned_today := 0; end if;
-  add := greatest(0, least(coalesce(amount, 0), 50, 10 - p.earned_today));
-  update public.profiles
-     set forgebucks = forgebucks + add, earned_today = p.earned_today + add, earned_day = current_date
-   where id = p.id;
-  return add;
-end $$;
+language sql as $$ select 0; $$;
 
 -- ---------- Shop: buy and equip ----------
 create or replace function public.buy_item(item text) returns boolean

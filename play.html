@@ -53,16 +53,6 @@
   let current = null;
   const lobbyPanel = document.getElementById('lobby');
   let activeLobby = null;
-  // ForgeBucks: games ask for them with Forge.Arcade.earn(amount). Only messages from the game frame count.
-  let capWarned = false;
-  addEventListener('message', (e) => {
-    if (!current || e.source !== frame.contentWindow || !e.data || e.data.type !== 'forgebucks:earn') return;
-    const game = current;
-    window.ForgeBucks.earn(game, e.data.amount).then((got) => {
-      if (got > 0) window.ForgeBucks.toast(`+${got} ForgeBucks`);
-      else if (!capWarned) { capWarned = true; window.ForgeBucks.toast(`You've earned today's ${window.ForgeBucks.DAILY_CAP} ForgeBucks. Come back tomorrow!`); }
-    });
-  });
   // Game saves: games can't save inside their sealed box, so the arcade keeps one save per game for each player.
   addEventListener('message', (e) => {
     if (!current || e.source !== frame.contentWindow || !e.data) return;

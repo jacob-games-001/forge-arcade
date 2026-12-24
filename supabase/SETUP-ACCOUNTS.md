@@ -49,7 +49,7 @@ The **anon public** key is designed to be public, so it's fine in the website. *
 ## 5. Before inviting players
 
 - Read `terms.html` and `privacy.html`, replace **[parent/guardian email goes here]** with your contact email, and remove the "Draft" notice.
-- Make a test account and check you can log in, earn ForgeBucks, buy something and delete the account.
+- Make a test account and check you can log in, check your balance, buy something and delete the account.
 - If players under 13 will use Forge Arcade, check the rules where you live (in the US, the COPPA rule). Forge Arcade keeps only a username, scrambled password, birthday and ForgeBucks, and lets parents delete an account at any time.
 
 ## Good to know

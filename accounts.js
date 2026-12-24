@@ -54,7 +54,7 @@
     return { amount: (b[0] << 8) | b[1], id: 'gift:' + [...b.slice(2, 6)].join('.'), mine };
   }
   const FREE_EQUIPPED = { avatar: 'avatar-flame', theme: 'theme-ember', 'pixel-highway-paint': 'paint-red', ...((window.ForgeAvatar && window.ForgeAvatar.DEFAULT_LOOK) || {}) };
-  const DAILY_CAP = 10;
+
   const listeners = [];
   let profile = null;
 
@@ -66,7 +66,7 @@
     if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age--;
     return age;
   }
-  const today = () => new Date().toISOString().slice(0, 10);
+
   const emit = () => listeners.forEach((fn) => { try { fn(profile); } catch (e) { /* ignore */ } });
   const cleanGender = (g) => (g === 'girl' || g === 'boy' ? g : null);
   function checkForm({ username, password, birthdate }) {
@@ -118,7 +118,7 @@
         const salt = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
         const now = new Date().toISOString();
         const p = { id: 'd-' + salt, username, birthdate, gender: cleanGender(gender), forgebucks: 0, owned: FREE_ITEMS.slice(), equipped: { ...FREE_EQUIPPED },
-          earned_day: today(), earned_today: 0, created_at: now, updated_at: now };
+          created_at: now, updated_at: now };
         // Bring along ForgeBucks and items earned on this device before accounts existed (only once)
         try {
           const old = JSON.parse(localStorage.getItem('forgebucks-v1') || 'null');
@@ -147,14 +147,7 @@
       async logOut() { store.current = null; save(); load(); emit(); },
       async refresh() { load(); emit(); return profile; },
       async deleteAccount() { delete store.users[store.current]; store.current = null; save(); load(); emit(); },
-      async earn(amount) {
-        const p = mine().profile;
-        if (p.earned_day !== today()) { p.earned_day = today(); p.earned_today = 0; }
-        const add = Math.max(0, Math.min(Math.floor(amount) || 0, 50, DAILY_CAP - p.earned_today));
-        p.forgebucks += add; p.earned_today += add;
-        touch();
-        return add;
-      },
+      async earn() { return 0; },
       async buy(item) {
         const p = mine().profile, it = (window.ForgeBucks ? window.ForgeBucks.SHOP : []).find((i) => i.id === item);
         if (!it || p.forgebucks < it.price) return false;
@@ -361,7 +354,7 @@
       async logOut() { if (client) await client.auth.signOut(); profile = null; emit(); },
       async refresh() { if (client) { await loadProfile(); emit(); } return profile; },
       async deleteAccount() { await rpc('delete_my_account'); await client.auth.signOut(); profile = null; emit(); },
-      async earn(amount) { return (await rpc('earn_forgebucks', { amount })) || 0; },
+      async earn() { return 0; },
       async buy(item) { return !!(await rpc('buy_item', { item })); },
       async equip(item) { return !!(await rpc('equip_item', { item })); },
       async useBoost(item) { return !!(await rpc('use_boost', { item })); },

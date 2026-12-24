@@ -138,9 +138,7 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 .item .price { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; color: var(--gold); }
 .item .price .fb-coin svg { width: 16px; height: 16px; }
 .item .btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
-.earn { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; padding: 0; list-style: none; margin: 0; }
-.earn li { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-.earn li b { display: block; } .earn li span { color: var(--soft); font-size: 15px; }
+
 .fine { color: var(--soft); font-size: 14px; margin-top: 28px; max-width: 75ch; }
 
 .packs { margin-top: 10px; }
@@ -218,7 +216,7 @@ footer .wrap { display: flex; gap: 20px; justify-content: space-between; flex-wr
 .me-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
 .me-head h1 { margin: 0 !important; } .me-head p { margin: 4px 0 0; color: var(--soft); }
 .me-avatar svg { width: 72px; height: 72px; display: block; background: #0e0c1f; border-radius: 50%; padding: 10px; image-rendering: pixelated; }
-.me-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.me-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
 .me-stats div { background: #0e0c1f; border-radius: 12px; padding: 12px; display: grid; gap: 2px; justify-items: start; }
 .me-stats b { font-size: 24px; } .me-stats small { color: var(--soft); font-size: 13px; }
 .me-stats .fb-coin svg { width: 20px; height: 20px; }

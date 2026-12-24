@@ -1,10 +1,9 @@
 // ForgeBucks: Forge Arcade's free play currency.
-// Earned by playing games, spent in the ForgeBucks Shop. Never bought with real money.
-// Saved in this browser only (no accounts).
+// Gameplay does not credit the wallet.
 (() => {
   'use strict';
   const KEY = 'forgebucks-v1';
-  const DAILY_CAP = 10;         // the most a player can earn per day, across all games
+
 
   // ---- Pixel art (8×8 grids) ----
   const PAL = { o: '#f77622', y: '#ffd23a', r: '#e43b44', w: '#f4f4f4', b: '#262b44', g: '#8b9bb4', p: '#ff9eb5', c: '#2ce8f5', n: '#63c74d', d: '#c98a10' };
@@ -51,10 +50,10 @@
   const byId = (id) => SHOP.find((i) => i.id === id);
 
   // ---- Wallet (saved in this browser) ----
-  const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+
   function fresh() {
     return { balance: 0, total: 0, owned: SHOP.filter((i) => i.price === 0).map((i) => i.id),
-      equipped: Object.fromEntries(SHOP.filter((i) => i.price === 0).map((i) => [i.slot, i.id])), daily: '', earned: {} };
+      equipped: Object.fromEntries(SHOP.filter((i) => i.price === 0).map((i) => [i.slot, i.id])) };
   }
   let wallet = fresh();
   try {
@@ -76,7 +75,7 @@
   if (online) ACC.onChange(() => { listeners.forEach((fn) => fn(wallet)); render(); });
 
   const ForgeBucks = {
-    SHOP, COIN, DAILY_CAP, online,
+    SHOP, COIN, online,
     get balance() { return online ? (prof() ? prof().forgebucks : 0) : wallet.balance; },
     get wallet() { return wallet; },
     owns: (id) => { const it = byId(id); if (it && it.price === 0 && it.slot !== 'boost') return true; return online ? !!prof() && prof().owned.includes(id) : wallet.owned.includes(id); },
@@ -88,28 +87,9 @@
       return (online ? (prof() ? prof().equipped : {}) : wallet.equipped)[i.slot] === id;
     },
     onChange(fn) { listeners.push(fn); },
-    // Called when a game sends ForgeBucks. Resolves to how many were actually added.
-    async earn(gameId, amount) {
-      if (online) { if (!prof()) return 0; try { return await ACC.earn(amount); } catch (e) { return 0; } }
-      return this.earnLocal(gameId, amount);
-    },
-    earnLocal(gameId, amount) {
-      const n = Math.max(0, Math.min(50, Math.floor(amount) || 0));
-      const day = today();
-      if (!wallet.earned[day]) wallet.earned = { [day]: {} };   // forget older days
-      const sofar = Object.values(wallet.earned[day]).reduce((a, b) => a + b, 0);   // earned today, all games
-      const add = Math.max(0, Math.min(n, DAILY_CAP - sofar));
-      if (!add) return 0;
-      wallet.earned[day][gameId] = (wallet.earned[day][gameId] || 0) + add;
-      wallet.balance += add;
-      wallet.total += add;
-      save();
-      return add;
-    },
-    earnedToday: () => {
-      if (online) { const p = prof(); return p && p.earned_day === new Date().toISOString().slice(0, 10) ? p.earned_today : 0; }
-      return Object.values(wallet.earned[today()] || {}).reduce((a, b) => a + b, 0);
-    },
+    // Older games may still request rewards. Keep their calls harmless.
+    async earn() { return 0; },
+    earnLocal() { return 0; },
     async buy(id) {
       if (online) { try { return await ACC.buy(id); } catch (e) { return false; } }
       const item = byId(id);
