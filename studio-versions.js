@@ -3,6 +3,14 @@ window.studioArchive = {
   "allBytes": 3744543,
   "builds": [
     {
+      "version": "1.0 Lite",
+      "build": 1,
+      "name": "Forge-Studio-1.0-Lite-b1.zip",
+      "bytes": 1383194,
+      "summary": "Draw models on paper, bend parts, build paths and snap pieces together.",
+      "tier": "lite"
+    },
+    {
       "version": "1.2.0-Astra.3",
       "build": 1,
       "name": "Forge-Studio-1.2.0-Astra.3-b1.zip",
@@ -72,6 +80,11 @@ window.studioArchive = {
     "astra": {
       "label": "v1.2 Astra",
       "cents": 2999,
+      "retired": false
+    },
+    "lite": {
+      "label": "v1.0 Lite",
+      "cents": 799,
       "retired": false
     }
   }

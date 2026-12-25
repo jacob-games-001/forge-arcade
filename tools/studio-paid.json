@@ -38,5 +38,18 @@
         "summary": "Layer scratches, fingerprints, rust, dirt, and wetness onto surfaces with adjustable intensity."
       }
     ]
+  },
+  {
+    "tier": "lite",
+    "label": "v1.0 Lite",
+    "builds": [
+      {
+        "version": "1.0 Lite",
+        "build": 1,
+        "name": "Forge-Studio-1.0-Lite-b1.zip",
+        "bytes": 1383194,
+        "summary": "Draw models on paper, bend parts, build paths and snap pieces together."
+      }
+    ]
   }
 ]
