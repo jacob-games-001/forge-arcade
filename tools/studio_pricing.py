@@ -14,7 +14,10 @@ def catalog_prices(releases):
             raise ValueError('Missing builds or duplicate Studio license')
         if not re.fullmatch(r'v[0-9][a-zA-Z0-9 .-]*',e['label']):
             raise ValueError('Invalid version label')
-        if i>=2:
+        if key=='lite':
+            if any(b['version']!='1.0 Lite' for b in e['builds']):
+                raise ValueError('Unexpected Lite version')
+        elif i>=2:
             version=e['builds'][0]['version']
             if not re.fullmatch(r'[1-9][0-9]*\.[0-9]+\.[0-9]+ Astra',version) or version.startswith(('1.0.','1.2.')) or version in versions:
                 raise ValueError('Add a rebuild to its existing license')
@@ -23,8 +26,8 @@ def catalog_prices(releases):
                 raise ValueError('One version per new license')
         # The two existing offers start at their current prices. Each later paid
         # version counts once, even if it is subsequently retired.
-        drops=len(releases)-max(2,i+1)
-        price=max(FLOOR,BASE.get(key,LAUNCH)-STEP*drops)
+        drops=sum(r["tier"]!="lite" for r in releases[max(2,i+1):])
+        price=799 if key=="lite" else max(FLOOR,BASE.get(key,LAUNCH)-STEP*drops)
         editions[key]=dict(label=e['label'],cents=price,retired=bool(e.get('retired',False)))
         for b in e['builds']:
             if (b['name'] in files or not re.fullmatch(r'Forge-Studio-[a-zA-Z0-9.-]+-b[0-9]+\.zip',b['name'])

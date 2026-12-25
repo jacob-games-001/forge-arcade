@@ -29,7 +29,7 @@
       </div>
       <div class="va-offers">
         <strong>One-time purchases · USD</strong>
-        <p>Each new paid version starts at $29.99. Earlier paid editions drop by $5 per release, down to $4.99. Updates to the same version don’t change prices.</p>
+        <p>Lite has a separate one-time price. New Astra versions start at $29.99 and lower earlier full editions by $5, down to $4.99. Updates to the same version don’t change prices.</p>
         <p class="va-costs"></p>
         <p>Keep access to every build you buy.</p>
         <p class="va-status" role="status"></p>
