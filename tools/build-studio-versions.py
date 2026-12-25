@@ -24,6 +24,7 @@ history = [
     ('1c4b821','Rigging, hand poses, hair and expressions'),
     ('89f662e','Grabbing, carrying and releasing objects'),
     ('8e648f5','Detailed humans, physics, curves, cameras, GLB and FBX'),
+    ('0f80539','Safer autosave, protected editor shortcuts and more reliable saved games'),
 ]
 url='https://jacob-games-001.github.io/forge-arcade/'
 out=Path('studio-downloads')
@@ -70,6 +71,9 @@ def package(c,version,build,summary):
         s=s.replace('href="index.html"',f'href="{url}"')
         s=s.replace('</title>',f' · {version} build {build}</title>',1)
         if n!='play-level.html':
+            s=s.replace('<link rel="stylesheet" href="versions.css">','')
+            s=s.replace('<script src="studio-versions.js"></script><script src="versions.js"></script>','')
+            s=s.replace('<a href="versions.html" id="studioDownloads">↓ Versions</a>','')
             badge=f'<a class="btn" style="color:#8fe0d4;font-size:12px" href="{url}versions.html" target="_blank" rel="noopener">↓ Versions</a>'
             s=s.replace('<button id="playBtn"',badge+'<button id="playBtn"',1) if n=='studio.html' else s.replace('</header>',badge+'</header>',1)
         for ref in re.findall(r'(?:src|href)="([^"]+)"',s):
