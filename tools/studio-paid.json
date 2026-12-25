@@ -38,7 +38,8 @@
         "bytes": 2303180,
         "summary": "Layer scratches, fingerprints, rust, dirt, and wetness onto surfaces with adjustable intensity."
       }
-    ]
+    ],
+    "retired": true
   },
   {
     "tier": "lite",
@@ -66,6 +67,21 @@
         "summary": "Draw models on paper, bend parts, build paths and snap pieces together.",
         "retired": true
       }
-    ]
+    ],
+    "retired": true
+  },
+  {
+    "tier": "carlite14",
+    "label": "v1.4 Astra Car Lite",
+    "builds": [
+      {
+        "version": "1.4 Car Lite",
+        "build": 1,
+        "name": "Forge-Studio-1.4-Car-Lite-b1.zip",
+        "bytes": 993503,
+        "summary": "Sketch your car, place its wheels, then tune and test your design."
+      }
+    ],
+    "retired": true
   }
 ]
