@@ -24,6 +24,7 @@ window.studioArchive = {
       "name": "Forge-Studio-1.0-Lite-b1.zip",
       "bytes": 1383194,
       "summary": "Draw models on paper, bend parts, build paths and snap pieces together.",
+      "retired": true,
       "tier": "lite"
     },
     {
@@ -91,7 +92,7 @@ window.studioArchive = {
     "v1": {
       "label": "v1.0 RC1",
       "cents": 1499,
-      "retired": false
+      "retired": true
     },
     "astra": {
       "label": "v1.2 Astra",
@@ -99,7 +100,7 @@ window.studioArchive = {
       "retired": false
     },
     "lite": {
-      "label": "v1 Lite",
+      "label": "v1.1 and 1.2 Lite",
       "cents": 799,
       "retired": false
     }

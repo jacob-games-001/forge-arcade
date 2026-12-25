@@ -2,7 +2,7 @@
   'use strict';
   const {builds,allBytes,editions={}}=window.studioArchive;
   const usd=cents=>'$'+(cents/100).toFixed(2);
-  const visible=b=>!b.tier||editions[b.tier]&&!editions[b.tier].retired;
+  const visible=b=>!b.retired&&(!b.tier||editions[b.tier]&&!editions[b.tier].retired);
   const current=builds.filter(visible);
   const trigger=document.getElementById('studioDownloads');
   const root=trigger?document.createElement('dialog'):document.getElementById('versionArchive');
@@ -29,7 +29,7 @@
       </div>
       <div class="va-offers">
         <strong>One-time purchases · USD</strong>
-        <p>One Lite purchase includes v1.0, v1.1 and v1.2. Existing owners can sign in to download the update for free. New Astra versions start at $29.99 and lower earlier full editions by $5, down to $4.99. Updates to the same version don’t change prices.</p>
+        <p>One Lite purchase includes v1.1 and v1.2. Existing owners can sign in to download the update for free. New Astra versions start at $29.99 and lower earlier full editions by $5, down to $4.99. Updates to the same version don’t change prices.</p>
         <p class="va-costs"></p>
         <p>Keep access to every build you buy.</p>
         <p class="va-status" role="status"></p>
@@ -43,7 +43,7 @@
       <footer class="va-farewell">
         <strong>Farewell to Chapter 6</strong>
         <p>In v0.6, we built our first levels and pressed Play. Thank you to everyone who started building with us.</p>
-        <p>We’ve retired v0.6 through v0.9. You can still use your downloaded copies.</p>
+        <p>We’ve retired v0.6 through v0.9, Studio v1.0 RC1 and Lite v1.0. You can still use your downloaded copies.</p>
       </footer>
     </div>`;
   root.querySelector('.va-actions').append(
@@ -121,7 +121,7 @@
       const row=document.createElement('article');
       row.className='va-row';
       row.setAttribute('aria-label',`Version ${b.version}, build ${b.build}`);
-      row.innerHTML=`<div><b>${b.tier==='astra'?'v1.2 Astra.'+b.version.split('.').pop():b.tier==='lite'?'v'+b.version:b.tier?labels[b.tier]:'v'+b.version}</b><span>Build ${b.build}</span><p></p></div>`;
+      row.innerHTML=`<div><b>${b.tier==='astra'?'v1.2 Astra.'+b.version.split('.').pop():b.tier==='lite'?'v'+b.version:b.tier?labels[b.tier]:'v'+b.version}</b><span>Build ${b.build}${visible(b)?'':' · Retired'}</span><p></p></div>`;
       const a=control(b);
       a.setAttribute('aria-label',`${a.textContent} Forge Studio ${b.version} build ${b.build} ZIP`);
       row.querySelector('p').textContent=b.summary;

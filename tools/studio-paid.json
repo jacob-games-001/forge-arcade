@@ -10,7 +10,8 @@
         "bytes": 1175946,
         "summary": "Render scenes, mask sculptures, rig characters, build worlds, and export WebM videos."
       }
-    ]
+    ],
+    "retired": true
   },
   {
     "tier": "astra",
@@ -41,7 +42,7 @@
   },
   {
     "tier": "lite",
-    "label": "v1 Lite",
+    "label": "v1.1 and 1.2 Lite",
     "builds": [
       {
         "version": "1.2 Lite",
@@ -62,7 +63,8 @@
         "build": 1,
         "name": "Forge-Studio-1.0-Lite-b1.zip",
         "bytes": 1383194,
-        "summary": "Draw models on paper, bend parts, build paths and snap pieces together."
+        "summary": "Draw models on paper, bend parts, build paths and snap pieces together.",
+        "retired": true
       }
     ]
   }
