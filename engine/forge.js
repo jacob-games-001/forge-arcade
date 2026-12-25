@@ -2583,7 +2583,7 @@
     }
     return {grasp,curl,solve,reach,bind,skin,sample,validate,cloth};
   })();
-  const VERSION = '0.11.0';
+  const VERSION = '0.12.0';
 
   global.Forge = {
     VERSION, Character, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

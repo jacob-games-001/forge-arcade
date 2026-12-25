@@ -58,7 +58,17 @@
   function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(level)); level = cleanLevel(JSON.parse(undo.pop())); afterLoad(); log('Undo'); }
   function doRedo() { if (!redo.length) return; undo.push(JSON.stringify(level)); level = cleanLevel(JSON.parse(redo.pop())); afterLoad(); log('Redo'); }
   let saveT = 0;
-  function changed() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('forge-studio-autosave', JSON.stringify(level)); } catch (e) { /* full */ } }, 400); }
+  function flushSave() {
+    if (!saveT) return;
+    clearTimeout(saveT);
+    saveT = 0;
+    try { localStorage.setItem('forge-studio-autosave', JSON.stringify(level)); }
+    catch { log('Autosave failed. Keep this tab open and export a copy of your game.', 'warn'); }
+  }
+  function changed() { clearTimeout(saveT); saveT = setTimeout(flushSave, 400); }
+  addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+
 
   // ---------------------------------------------------------------
   // 3D scene: parts, selection box and handles
@@ -328,8 +338,9 @@
   // ---------------------------------------------------------------
   const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA'); };
   addEventListener('keydown', (e) => {
+    if (!$('modal').hidden && e.code === 'Escape') { closeModal(); return; }
     if (mode === 'play') { if (e.code === 'Escape' && !document.pointerLockElement) stopPlay(); return; }
-    if (typing()) return;
+    if (!$('modal').hidden || document.querySelector('dialog[open]') || typing()) return;
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
     else if (mod && e.code === 'KeyY') { e.preventDefault(); doRedo(); }
@@ -349,7 +360,7 @@
   engine.onUpdate = editorUpdate;
   function editorUpdate(dt) {
     input.consumeMouse();
-    if (typing()) return;
+    if (!$('modal').hidden || document.querySelector('dialog[open]') || typing()) return;
     const f = cam.forward(), r = Vec3.normalize(Vec3.cross(f, [0, 1, 0]));
     const sp = (input.isDown('ShiftLeft') || input.isDown('ShiftRight') ? 60 : 22) * dt;
     const mv = (k, v) => { if (input.isDown(k)) cam.position = Vec3.add(cam.position, Vec3.scale(v, sp)); };
@@ -390,23 +401,40 @@
   // ---------------------------------------------------------------
   // Files: new, open, save, share, export
   // ---------------------------------------------------------------
-  const saves = () => { try { return JSON.parse(localStorage.getItem('forge-studio-saves')) || {}; } catch (e) { return {}; } };
+  function saves() {
+    try {
+      const data = JSON.parse(localStorage.getItem('forge-studio-saves') ?? '{}');
+      if (data && typeof data === 'object' && !Array.isArray(data)) return Object.assign(Object.create(null), data);
+    } catch {}
+    log('Could not read saved games. Export your current game to keep a copy.', 'warn');
+    return null;
+  }
   function modal(html) { $('modalBox').innerHTML = html; $('modal').hidden = false; }
   const closeModal = () => { $('modal').hidden = true; };
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeModal(); });
   function afterLoad() { selId = null; rebuild(); drawAll(); changed(); $('skySel').value = level.sky; }
   function saveAs() {
-    const all = saves(); all[level.name] = level;
+    const all = saves(); if (!all) return; all[level.name] = level;
     try { localStorage.setItem('forge-studio-saves', JSON.stringify(all)); log('💾 Saved "' + level.name + '" on this device.', 'ok'); } catch (e) { log('Could not save: storage is full.', 'warn'); }
   }
   function openDialog() {
-    const all = saves(), names = Object.keys(all);
+    const all = saves(); if (!all) return; const names = Object.keys(all);
     modal(`<h2>📂 Open a game</h2><div class="saves">${names.length ? names.map((n) => `<div><span>${esc(n)}</span><button class="btn" data-open="${esc(n)}">Open</button><button class="btn ghost" data-del="${esc(n)}">Delete</button></div>`).join('') : '<p>No saved games yet. Use <b>FILE → Save</b>.</p>'}</div>
       <p style="margin-top:14px">Or paste a <b>share link</b>:</p><textarea id="pasteLink" placeholder="https://…/play-level.html#L=…"></textarea>
       <div class="btns"><button class="btn ghost" id="mClose">Cancel</button><button class="btn" id="mPaste">Open link</button></div>`);
     $('mClose').onclick = closeModal;
-    $('modalBox').querySelectorAll('[data-open]').forEach((b) => b.onclick = () => { pushUndo(); level = cleanLevel(JSON.parse(JSON.stringify(saves()[b.dataset.open]))); afterLoad(); closeModal(); log('Opened "' + level.name + '"'); });
-    $('modalBox').querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { const a = saves(); delete a[b.dataset.del]; localStorage.setItem('forge-studio-saves', JSON.stringify(a)); openDialog(); });
+    $('modalBox').querySelectorAll('[data-open]').forEach((b) => b.onclick = () => {
+      const saved = saves()?.[b.dataset.open];
+      if (!Array.isArray(saved?.parts)) { closeModal(); log('Game missing or unreadable. Current game kept.', 'warn'); return; }
+      pushUndo(); level = cleanLevel(saved); afterLoad(); closeModal(); log('Opened "' + level.name + '"');
+    });
+    $('modalBox').querySelectorAll('[data-del]').forEach((b) => b.onclick = () => {
+      const a = saves();
+      if (!a || !confirm('Delete saved game "' + b.dataset.del + '"?')) return;
+      delete a[b.dataset.del];
+      try { localStorage.setItem('forge-studio-saves', JSON.stringify(a)); openDialog(); }
+      catch { closeModal(); log('Could not delete saved game.', 'warn'); }
+    });
     $('mPaste').onclick = async () => {
       const m = /#L=([A-Za-z0-9_-]+)/.exec($('pasteLink').value);
       if (!m) { log('That doesn\'t look like a Forge Studio link.', 'warn'); return; }
