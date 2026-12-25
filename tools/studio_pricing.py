@@ -15,7 +15,7 @@ def catalog_prices(releases):
         if not re.fullmatch(r'v[0-9][a-zA-Z0-9 .-]*',e['label']):
             raise ValueError('Invalid version label')
         if key=='lite':
-            if any(b['version'] not in ('1.0 Lite','1.1 Lite') for b in e['builds']):
+            if any(b['version'] not in ('1.0 Lite','1.1 Lite','1.2 Lite') for b in e['builds']):
                 raise ValueError('Unexpected Lite version')
         elif i>=2:
             version=e['builds'][0]['version']

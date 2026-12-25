@@ -29,7 +29,7 @@
       </div>
       <div class="va-offers">
         <strong>One-time purchases · USD</strong>
-        <p>One Lite purchase includes v1.0 and v1.1. Existing owners can sign in to download the update for free. New Astra versions start at $29.99 and lower earlier full editions by $5, down to $4.99. Updates to the same version don’t change prices.</p>
+        <p>One Lite purchase includes v1.0, v1.1 and v1.2. Existing owners can sign in to download the update for free. New Astra versions start at $29.99 and lower earlier full editions by $5, down to $4.99. Updates to the same version don’t change prices.</p>
         <p class="va-costs"></p>
         <p>Keep access to every build you buy.</p>
         <p class="va-status" role="status"></p>
