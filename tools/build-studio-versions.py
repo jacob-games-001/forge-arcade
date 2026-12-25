@@ -103,10 +103,13 @@ paid=[{'version': '1.2.0-Astra.3', 'build': 1, 'name': 'Forge-Studio-1.2.0-Astra
 rows=[]
 counts=Counter()
 complete={}
+# Pre-0.10 releases remain in the developer archive only.
 for c,summary in history:
     assert len(summary.split()) == 12, summary
     version=re.search(rb"const VERSION = '([0-9.]+(?:-rc\.[0-9]+)?)'",git('show',c+':engine/forge.js')).group(1).decode()
     assert version.startswith('0.') and int(version.split('.')[1])<=12
+    if int(version.split('.')[1]) < 10:
+        continue
     counts[version]+=1
     build=counts[version]
     paths=package(c,version,build,summary)

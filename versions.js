@@ -20,7 +20,7 @@
     </div>
     <div class="va-content">
       <div class="va-latest">
-        <div class="va-title">Free through v${latest.version}</div>
+        <div class="va-title">Free · v0.10 to v0.12</div>
         <p>${latest.summary}</p>
         <div class="va-actions"></div>
       </div>
@@ -32,9 +32,14 @@
       </div>
       <p class="va-guide">Extract the ZIP and open <b>index.html</b> in your browser on Mac or Windows. Keep the folder together. Save a copy of your project before using an older build.</p>
       <div class="va-tools"><b>${versions.size} versions · ${builds.length} builds</b>
-        <select aria-label="Filter Studio builds"><option value="all">All builds</option><option value="free">Free</option><option value="paid">Paid</option><option value="model">3D Modeler</option><option value="early">Level editor only</option></select>
+        <select aria-label="Filter Studio builds"><option value="all">All builds</option><option value="free">Free</option><option value="paid">Paid</option></select>
       </div>
       <div class="va-list"></div>
+      <footer class="va-farewell">
+        <strong>Farewell to Chapter 6</strong>
+        <p>In v0.6, we built our first levels and pressed Play. Thank you to everyone who started building with us.</p>
+        <p>We’ve retired v0.6 through v0.9. You can still use your downloaded copies.</p>
+      </footer>
     </div>`;
   root.querySelector('.va-actions').append(
     link(latest.name,'↓ Free ZIP · '+size(latest.bytes),true),
@@ -104,12 +109,11 @@
   function render(){
     list.replaceChildren();
     for(const b of builds){
-      const early=b.version.startsWith('0.6.');
-      if(({early:!early,model:early,free:!!b.tier,paid:!b.tier})[filter.value])continue;
+      if(({free:!!b.tier,paid:!b.tier})[filter.value])continue;
       const row=document.createElement('article');
       row.className='va-row';
       row.setAttribute('aria-label',`Version ${b.version}, build ${b.build}`);
-      row.innerHTML=`<div><b>${b.tier==='astra'?'v1.2 Astra.'+b.version.split('.').pop():b.tier==='v1'?'v1.0 RC1':'v'+b.version}</b><span>Build ${b.build}${early?' · Level editor only':''}</span><p>${b.summary}</p></div>`;
+      row.innerHTML=`<div><b>${b.tier==='astra'?'v1.2 Astra.'+b.version.split('.').pop():b.tier==='v1'?'v1.0 RC1':'v'+b.version}</b><span>Build ${b.build}</span><p>${b.summary}</p></div>`;
       const a=control(b);
       a.setAttribute('aria-label',`${a.textContent} Forge Studio ${b.version} build ${b.build} ZIP`);
       row.append(a);list.append(row);

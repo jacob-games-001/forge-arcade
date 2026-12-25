@@ -37,3 +37,6 @@ main#versionArchive{margin:5vh auto;max-height:none}
 #versionArchive .va-row button{color:#ffda95;min-width:124px}
 #versionArchive .va-row button:disabled{opacity:.62;cursor:wait}
 @media(max-width:520px){#versionArchive .va-row{align-items:stretch;flex-direction:column}#versionArchive .va-tools{flex-wrap:wrap}}
+
+#versionArchive .va-farewell{margin-top:20px;padding:18px 4px 2px;border-top:1px solid var(--edge)}
+#versionArchive .va-farewell strong{color:var(--mint);font-size:16px}
