@@ -110,7 +110,8 @@
     }
     async function updateWallet(owner, action, details) {
       const p = currentWallet(owner);
-      if (!p.packKey && !['checkout','join'].includes(action)) return {credited: 0};
+      if (!p.packKey && action==='studio-list')return {owned:[]};
+      if (!p.packKey && !['checkout','join','studio-buy'].includes(action)) return {credited: 0};
       if (!p.packKey) {
         p.packKey = randomHex(32);
         persistWallet();
@@ -122,12 +123,17 @@
         signal: AbortSignal.timeout(15000)
       });
       if (!r.ok) throw Error('Wallet unavailable');
-      const result = await r.json();
+      const result = action==='studio-download' ? await r.blob() : await r.json();
       const fresh = currentWallet(owner);
       if (fresh.packKey !== secret) throw Error('Wallet changed');
+      if(action==='studio-download'){
+        if(result.type!=='application/zip')throw Error('Invalid file');
+        return result;
+      }
+      if(action==='studio-list'||(action==='studio-buy'&&result.owned))return result;
       if(['lounge','rank'].includes(action))return result;
       if(action==='preview')return result.preview;
-      if (['checkout','join','island'].includes(action)) {
+      if (['checkout','join','island','studio-buy'].includes(action)) {
         const url = new URL(result.url);
         if (url.origin !== 'https://buy.stripe.com') throw Error('Checkout unavailable');
         return url.href;
@@ -237,6 +243,10 @@
       lounge(owner,action,details={}){
         if(!['lounge','rank','drop'].includes(action))throw Error('Unknown lounge action');
         return withWallet(()=>updateWallet(owner,action,details));
+      },
+      studio(owner,action,file){
+        if(!['studio-list','studio-buy','studio-download'].includes(action))throw Error('Unknown action');
+        return withWallet(()=>updateWallet(owner,action,{file,adult:action==='studio-buy'}));
       },
       joinPlus(owner){return withWallet(()=>updateWallet(owner,'join',{adult:true}));},
       previewPlus(owner){return withWallet(()=>updateWallet(owner,'preview',{}));},

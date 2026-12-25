@@ -627,24 +627,7 @@
   uniform float uOpacity;
   uniform float uScatter;
   uniform vec3 uSurface; // roughness (negative for classic shading), metalness, clearcoat
-  uniform highp sampler2D uDepth, uContactDepth;
-  uniform vec4 uContact; // inverse viewport, strength, depth scale
-  float contactLight(){
-    if(uContact.z<=0.)return 1.;
-    vec2 uv=gl_FragCoord.xy*uContact.xy;
-    float z=gl_FragCoord.z;
-    vec2 slope=vec2(dFdx(z),dFdy(z));
-    float scale=max(1.e-7,uContact.w>0.?1.-z+uContact.w:-uContact.w);
-    float occ=0.;
-    for(int i=0;i<16;i++){
-      float a=float(i)*2.39996;
-      vec2 offset=vec2(cos(a),sin(a))*(.004+.002*float(i))/uContact.y;
-      vec2 st=uv+offset*uContact.xy;
-      float dz=(z+dot(offset,slope)-texture(uContactDepth,st).r)/scale;
-      occ+=smoothstep(.002,.019,dz)*(1.-smoothstep(.045,.15,dz));
-    }
-    return 1.-uContact.z*min(.85,occ*.105);
-  }
+  uniform highp sampler2D uDepth;
   uniform mat4 uSunVP;
   uniform float uShadow, uSpread, uFloor, uReflection, uRim;
   uniform vec3 uFloorCenter;
@@ -718,7 +701,7 @@
     vec3 H = normalize(L + V);
     float spec = pow(max(dot(n, H), 0.0), 32.0) * 0.25 * step(0.0, diff);
     // Hemisphere-style ambient: brighter from above.
-    vec3 amb = uAmbient * (0.75 + 0.25 * n.y) * contactLight();
+    vec3 amb = uAmbient * (0.75 + 0.25 * n.y);
     vec3 lit = base * (amb + direct * diff) + direct * spec;
     if (uSurface.x >= 0.0) {
       // GGX direct light plus a procedural studio reflection environment.
@@ -988,17 +971,12 @@
       const r=box.size*.53,eye=Vec3.sub(box.center,Vec3.scale(direction,2*r));
       const view=Mat4.lookAt(eye,box.center,Math.abs(direction[1])>.98?[0,0,1]:[0,1,0]);
       const vp=Mat4.multiply(Mat4.orthographic(-r,r,-r,r,.5*r,4*r),view);
-      this._depthPass(s,parts,vp,true);
-      return vp;
-    }
-    _depthPass(s,parts,vp,bias){
-      const gl=this.gl;
       gl.bindFramebuffer(gl.FRAMEBUFFER,s.fbo);
       gl.viewport(0,0,s.size,s.size);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.useProgram(s.program);
       gl.disable(gl.CULL_FACE);
-      if(bias){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2)}
+      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);
       for(const e of parts){
         const gpu=this.buffers.get(e.mesh)||this._upload(e.mesh);
         gl.uniformMatrix4fv(s.mvp,false,Mat4.multiply(vp,e.worldMatrix()));
@@ -1010,6 +988,7 @@
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,this.canvas.width,this.canvas.height);
       gl.useProgram(this.program);
+      return vp;
     }
 
     _cube(size){
@@ -1074,8 +1053,6 @@
 
     _studio(scene,parts,vp,transparent){
       const gl=this.gl,u=this.u,fx=scene.studio,cam=scene.camera;
-      gl.uniform1i(u.uContactDepth,3);gl.uniform4f(u.uContact,0,0,0,0);
-      gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.blank);
       gl.uniform1i(u.uDepth,1);
       gl.uniform1f(u.uShadow,0);gl.uniform1f(u.uFloor,0);
       gl.uniform1f(u.uRim,fx?.rim??0);
@@ -1169,17 +1146,6 @@
       gl.disable(gl.BLEND);
       gl.depthMask(true);
       this._studio(scene,opaque,viewProj,transparent);
-      if(scene.studio?.ao>0 && opaque.length){
-        gl.activeTexture(gl.TEXTURE3);
-        const target=this.contactTarget??=this._shadowTarget();
-        if(target){
-          this._depthPass(target,opaque,viewProj,false);
-          gl.bindTexture(gl.TEXTURE_2D,target.texture);
-          gl.uniform4f(u.uContact,1/this.canvas.width,1/this.canvas.height,scene.studio.ao,
-            cam.ortho?-cam.ortho*2/(cam.far-cam.near):cam.near/(cam.far-cam.near));
-        }
-        gl.activeTexture(gl.TEXTURE0);
-      }
       for (const e of opaque) this._draw(e);
       if (transparent.length) {
         gl.enable(gl.BLEND);
@@ -2487,10 +2453,9 @@
     const zero=()=>[0,0,0],unit=i=>[0,1,2].map(j=>+(i===j)),rad=Math.PI/180;
     const apply=(m,v)=>add(scale(m[0],v[0]),add(scale(m[1],v[1]),scale(m[2],v[2])));
     const turn=(v,n,a)=>add(add(scale(v,Math.cos(a)),scale(cross(n,v),Math.sin(a))),scale(n,dot(n,v)*(1-Math.cos(a))));
-    function solve(r,pose,last=r.bones.length-1){
+    function solve(r,pose){
       const out=[];
-      for(let i=0;i<=last;i++){
-        const b=r.bones[i];
+      for(const [i,b] of r.bones.entries()){
         const parent=out[b.parent],origin=parent?parent.move(b.a):b.a;
         let basis=parent?parent.basis:[unit(0),unit(1),unit(2)];
         const axes=[];
@@ -2511,7 +2476,7 @@
       if(chain.length>1&&!p[i*3])p[i*3]=5;
       for(let pass=0;pass<14;pass++){
         for(const j of chain)for(let k=2;k>=0;k--){
-          const s=solve(r,p,i),{origin,axes}=s[j],axis=axes[k];
+          const s=solve(r,p),{origin,axes}=s[j],axis=axes[k];
           const a=sub(s[i].end,origin),b=sub(target,origin);
           const x=dot(a,b)-dot(a,axis)*dot(b,axis),y=dot(axis,cross(a,b));
           if(Math.abs(y)+Math.abs(x)>1e-10){
@@ -2519,20 +2484,16 @@
             p[n]=((p[n]+Math.atan2(y,x)/rad+540)%360)-180;
           }
         }
-        if(distance(solve(r,p,i)[i].end,target)<.0005)break;
+        if(distance(solve(r,p)[i].end,target)<.0005)break;
       }
     }
     function bind(points,bones){
       return points.map(p=>{
-        // Only the two nearest segments contribute to a vertex.
-        let i=0,j=0,x=Infinity,y=Infinity;
-        for(let n=0;n<bones.length;n++){
-          const {a,b}=bones[n],v=sub(b,a),t=Math.max(0,Math.min(1,dot(sub(p,a),v)/(dot(v,v)||1)));
-          const d=distance(p,lerp(a,b,t))+.00001;
-          if(d<x){j=i;y=x;i=n;x=d}
-          else if(d<y){j=n;y=d}
-        }
-        if(bones.length===1)y=x;
+        const d=bones.map(({a,b},i)=>{
+          const v=sub(b,a),t=Math.max(0,Math.min(1,dot(sub(p,a),v)/(dot(v,v)||1)));
+          return [i,distance(p,lerp(a,b,t))+.00001];
+        }).sort((a,b)=>a[1]-b[1]);
+        const [i,x]=d[0],[j,y]=d[1]||d[0];
         return [i,j,+(1/(1+(x/y)**4)).toFixed(4)];
       });
     }
@@ -2622,7 +2583,7 @@
     }
     return {grasp,curl,solve,reach,bind,skin,sample,validate,cloth};
   })();
-  const VERSION = '1.0.0-rc.1';
+  const VERSION = '0.12.0';
 
   global.Forge = {
     VERSION, Character, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

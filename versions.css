@@ -19,10 +19,21 @@ main#versionArchive{margin:5vh auto;max-height:none}
 #versionArchive .va-latest{padding:16px;background:#172e32;border:1px solid #305755;border-radius:10px}
 #versionArchive .va-title{font-size:18px;font-weight:700}
 #versionArchive .va-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:22px 0 8px}
-#versionArchive .va-row{justify-content:space-between;border-top:1px solid var(--edge);padding:13px 0}
+#versionArchive .va-row{justify-content:space-between;border:1px solid var(--edge);border-radius:12px;padding:16px;background:#202733;box-shadow:0 3px 8px #0002}
 #versionArchive .va-row b{font-size:15px;font-weight:650}
-#versionArchive .va-row p{font-size:12px;margin:3px 0 0}
-#versionArchive .va-row span{color:#9cabbf;font-size:12px;margin-left:8px}
+#versionArchive .va-row p{font-size:14px;margin:8px 0 0}
+#versionArchive .va-row span{color:var(--mint);font-size:12px;margin-left:8px;font-weight:600}
 #versionArchive .va-row a{font-variant-numeric:tabular-nums;min-width:110px;text-align:center;color:var(--mint)}
 #versionArchive .va-guide{margin:15px 1px 0}
 @media(max-width:560px){#versionArchive .va-head,#versionArchive .va-content{padding:14px}#versionArchive .va-row{gap:8px}#versionArchive .va-row a{padding:7px;min-width:85px}#versionArchive .va-row span{display:block;margin:0}#versionArchive .va-actions a{width:100%;text-align:center}}
+
+#versionArchive .va-list{display:grid;gap:10px}
+#versionArchive .va-row:hover,#versionArchive .va-row:focus-within{border-color:#588d89}
+@media(max-width:420px){#versionArchive .va-row{align-items:stretch;flex-direction:column;padding:12px}#versionArchive .va-row span{display:inline;margin-left:6px}#versionArchive .va-tools{flex-wrap:wrap}}
+#versionArchive .va-offers{margin-top:14px;padding:16px;border:1px solid #665535;border-radius:12px;background:#282524}
+#versionArchive .va-offers strong{color:#ffda95}
+#versionArchive .va-account{font-size:12px;margin-top:6px;color:var(--mint)}
+#versionArchive .va-status{color:white}
+#versionArchive .va-row button{color:#ffda95;min-width:124px}
+#versionArchive .va-row button:disabled{opacity:.62;cursor:wait}
+@media(max-width:520px){#versionArchive .va-row{align-items:stretch;flex-direction:column}#versionArchive .va-tools{flex-wrap:wrap}}

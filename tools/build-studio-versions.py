@@ -7,25 +7,24 @@ from pathlib import Path
 from collections import Counter
 
 history = [
-    ('451b859','First level editor with playtesting and game export'),
-    ('d60fd15','Level editor with Forge Engine 0.6.4'),
-    ('ddf4352','First 3D Modeler, mesh editing, OBJ and keyframes'),
-    ('45d4902','75 searchable 4K textures'),
-    ('d4873c0','Starter gallery and combining projects'),
-    ('ded3949','Blank scenes and freehand solid shapes'),
-    ('a58f5c8','Transform handles, snapping and grounding'),
-    ('e5769ad','Lighting controls, shadows and mirrored floors'),
-    ('1bc0098','Sharper texture maps and rotation'),
-    ('41b9f3d','Texture proportions and per-unit tiling'),
-    ('b6a417f','Bevels, glass, reflections and texture relief'),
-    ('38e9950','Sculpting brushes, symmetry and sphere workflow'),
-    ('d431c69','Skin tones and fabrics in a 100-material library'),
-    ('1bbc99e','Photographic skin detail'),
-    ('1c4b821','Rigging, hand poses, hair and expressions'),
-    ('89f662e','Grabbing, carrying and releasing objects'),
-    ('8e648f5','Detailed humans, physics, curves, cameras, GLB and FBX'),
-    ('0f80539','Safer autosave, protected editor shortcuts and more reliable saved games'),
-    ('4c823a9','Release candidate · Forge Render, sculpt masks, humanoid rigging, WebM export and World builder'),
+    ('451b859','Design your first level, playtest it, then export a complete playable game.'),
+    ('d60fd15','Build and test playable levels using the updated Forge Engine 0.6.4 runtime.'),
+    ('ddf4352','Edit meshes, work with OBJ models, and animate objects using timeline keyframes.'),
+    ('45d4902','Search 75 different 4K textures and apply them directly to your models.'),
+    ('d4873c0','Explore starter scenes and combine multiple projects into one editable 3D scene.'),
+    ('ded3949','Start with an empty scene and draw freehand outlines into solid objects.'),
+    ('a58f5c8','Position objects precisely with transform handles, snapping, and automatic floor placement tools.'),
+    ('e5769ad','Adjust scene lighting, cast shadows, and preview reflections on mirrored floor surfaces.'),
+    ('1bc0098','Rotate sharper texture maps to align patterns with each individual model surface.'),
+    ('41b9f3d','Keep texture proportions consistent as models grow by repeating patterns per unit.'),
+    ('b6a417f','Round sharp edges, create reflective glass, and give flat textures visible depth.'),
+    ('38e9950','Sculpt rounded shapes with brushes that mirror your edits across both sides.'),
+    ('d431c69','Choose skin tones and clothing fabrics from a library of 100 materials.'),
+    ('1bbc99e','Add photographic skin detail to characters for more realistic faces and hands.'),
+    ('1c4b821','Rig characters, pose their hands, style their hair, and animate facial expressions.'),
+    ('89f662e','Animate characters grabbing objects, carrying them across scenes, and letting them go.'),
+    ('8e648f5','Build detailed humans, simulate physics, animate cameras, and exchange GLB or FBX.'),
+    ('0f80539','Protect projects with safer autosaves, improved keyboard shortcuts, and reliable game saves.'),
 ]
 url='https://jacob-games-001.github.io/forge-arcade/'
 out=Path('studio-downloads')
@@ -52,12 +51,14 @@ def package(c,version,build,summary):
     assert {'LICENSE','studio.html','studio.js','engine/forge.js','gamemaker.js','studio-runtime.js','play-level.html'}<=blobs.keys()
     model='modeler.html' in blobs
     token=f'{version}-b{build}'
+    # Preserve the original browser storage keys for the renamed previews.
+    save_token=token.replace('1.2.0-Astra.', '1.2.0-alpha.')
     # Isolate local saves even in browsers that share storage between file URLs.
     for n in ('modeler.js','studio.js'):
         if n not in blobs: continue
         s=blobs[n].decode()
         for key in ['forge-modeler-v1','forge-studio-autosave','forge-studio-saves','forge-layout']:
-            s=s.replace("'"+key+"'", "'"+key+"-"+token+"'")
+            s=s.replace("'"+key+"'", "'"+key+"-"+save_token+"'")
         if n=='studio.js':
             # file:// cannot fetch neighboring scripts for the Export game action.
             old="await Promise.all([fetch('engine/forge.js').then((r) => r.text()), fetch('studio-runtime.js').then((r) => r.text())])"
@@ -98,11 +99,14 @@ See LICENSE for the included engine terms.
 '''.encode()
     return {f'Forge-Studio-{token}/{name}':blob for name,blob in blobs.items()}
 
+paid=[{'version': '1.2.0-Astra.3', 'build': 1, 'name': 'Forge-Studio-1.2.0-Astra.3-b1.zip', 'bytes': 4990835, 'summary': 'Explore 150 new 4K textures, expanding the Studio library to 250 materials.', 'tier': 'astra'}, {'version': '1.2.0-Astra.2', 'build': 1, 'name': 'Forge-Studio-1.2.0-Astra.2-b1.zip', 'bytes': 3639816, 'summary': 'Test steering, suspension, spinning wheels, and hinged doors on the Strata GT.', 'tier': 'astra'}, {'version': '1.2.0-Astra.1', 'build': 1, 'name': 'Forge-Studio-1.2.0-Astra.1-b1.zip', 'bytes': 2303180, 'summary': 'Layer scratches, fingerprints, rust, dirt, and wetness onto surfaces with adjustable intensity.', 'tier': 'astra'}, {'version': '1.0.0-rc.1', 'build': 1, 'name': 'Forge-Studio-1.0.0-rc.1-b1.zip', 'bytes': 1175946, 'summary': 'Render scenes, mask sculptures, rig characters, build worlds, and export WebM videos.', 'tier': 'v1'}]
 rows=[]
 counts=Counter()
 complete={}
 for c,summary in history:
+    assert len(summary.split()) == 12, summary
     version=re.search(rb"const VERSION = '([0-9.]+(?:-rc\.[0-9]+)?)'",git('show',c+':engine/forge.js')).group(1).decode()
+    assert version.startswith('0.') and int(version.split('.')[1])<=12
     counts[version]+=1
     build=counts[version]
     paths=package(c,version,build,summary)
@@ -112,6 +116,6 @@ for c,summary in history:
     complete.update(paths)
     rows.append(dict(version=version,build=build,name=name,bytes=len(data),summary=summary))
 bundle=pack(complete)
-(out/'Forge-Studio-all.zip').write_bytes(bundle)
-Path('studio-versions.js').write_text('// Generated by tools/build-studio-versions.py\nwindow.studioArchive = '+json.dumps(dict(allBytes=len(bundle),builds=rows[::-1]),indent=2)+';\n')
+(out/'Forge-Studio-free.zip').write_bytes(bundle)
+Path('studio-versions.js').write_text('// Generated by tools/build-studio-versions.py\nwindow.studioArchive = '+json.dumps(dict(allBytes=len(bundle),builds=paid+rows[::-1]),indent=2)+';\n')
 print(len(rows),'builds across',len(counts),'versions.',len(bundle),'bytes combined.')
