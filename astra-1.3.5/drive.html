@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forge Studio · 3D Modeler · 1.3.5 Astra build 1</title>
+<link rel="stylesheet" href="modeler.css">
+
+</head>
+<body>
+<header><strong><i>◆</i> FORGE <span>Studio</span></strong><small id="version"></small>
+
+<button id="homeStudio">Home</button><button id="templates">Templates</button><button id="new" title="New blank scene">New</button><button id="open">Open</button><button id="save">Save project</button>
+<button id="obj">Export OBJ</button><button id="shot">PNG</button>
+<div id="studioBar" class="row">
+<button id="autoTool">Car Builder</button><button id="routeTool">Road Builder</button><button id="tideTool">Water &amp; mirror</button><button id="effectsTool">Cloth &amp; fracture</button><button id="surfaceTool">Paint &amp; blend</button><button id="atmosTool">Lights &amp; particles</button><button id="vehicleTool">Vehicle</button><button id="finishTool">Materials</button><button id="curvesTool" title="Animation curves (C)">⌁ Curves</button><button id="filmTool" title="Cinematic camera (K)">Forge Render</button><button id="workspaceTool" title="Workspace and keyboard shortcuts">Layout</button>
+<button id="exchangeTool">Export 3D</button>
+</div>
+<input type="file" id="file" accept=".json,.forge,.obj" hidden>
+<div class="spacer"></div><button id="undo" title="Undo (Ctrl or Command Z)">↶</button><button id="redo" title="Redo">↷</button>
+<a href="studio.html">Level editor ↗</a><a class="btn" style="color:#8fe0d4;font-size:12px" href="https://jacob-games-001.github.io/forge-arcade/versions.html" target="_blank" rel="noopener">↓ Versions</a></header>
+<main>
+<aside id="left">
+<h2>Scene <span id="num"></span></h2>
+<button id="restoreLarge" hidden>Restore large project</button>
+<input id="name" aria-label="Project name" maxlength="60">
+<button id="import" title="Add parts from a .forge or .obj file">＋ Import model</button><div id="tree"></div>
+<div class="row"><button id="copy">Duplicate</button><button id="delete">Delete</button></div>
+</aside>
+<article>
+<div class="toolbar"><button id="custom">✎ Draw shape</button><select id="shape" aria-label="Primitive"><option>Cube</option><option>Sphere</option><option>Cylinder</option><option>Torus</option><option>Plane</option></select><button id="add">＋ Add</button>
+<select id="mode" aria-label="Edit mode"><option>Object</option><option>Vertex</option><option>Face</option><option>Sculpt</option></select>
+<button id="focus" title="Frame selection (F)">Focus</button><button id="all">Fit all</button>
+<button id="lights" aria-pressed="false">☀ Lighting</button><button id="wire">Wire</button><button id="grid" aria-pressed="true">Grid</button>
+</div>
+<div id="transformBar" class="row" role="group" aria-label="Object transform">
+<button id="characters">Character</button>
+<button id="sculpt" title="Sculpt the selected part">Sculpt</button>
+<button id="positionTool" title="Move (G)">✥ Move</button>
+<button id="rotationTool" title="Rotate (R)">⟳ Rotate</button>
+<button id="scaleTool" title="Scale (S)">⤢ Scale</button>
+<label title="Move by 0.1 units, rotate by 15 degrees or scale in 10% steps"><input type="checkbox" id="transformSnap"> Snap</label>
+</div>
+<div id="view"><canvas id="gl"></canvas><canvas id="overlay" tabindex="0" aria-label="Model viewport"></canvas>
+<div id="brushRing" hidden></div><div id="emptyScene"><button id="startDrawing">✎ Draw your own model</button><p>Sketch an outline and give it depth</p><button id="startBall">Sculpt a sphere</button></div>
+<div id="info"></div><div id="views"><button id="front">Front</button><button id="side">Side</button><button id="top">Top</button><button id="persp">Ortho</button></div>
+<div id="hint">Drag to orbit · Shift-drag to pan · Wheel to zoom · Click to select</div></div>
+<footer><div class="row"><button id="play">▶ Play</button><button id="key">◆ Set key</button><button id="unkey">Remove key</button><span id="frame"></span></div>
+<div class="track"><input type="range" id="timeline" min="0" max="120" step="1" value="0" aria-label="Frame"><div id="marks"></div></div></footer>
+</article>
+<aside id="right">
+<section id="studioPanel" hidden>
+<div class="row"><strong id="studioTitle"></strong><div class="spacer"></div><button id="studioDone">Done</button></div>
+<div id="autoPane" class="astraPane kit" hidden>
+<button class="kitAction" id="addGT">+ Build a GT</button>
+<p id="kitNote"></p>
+<div id="kitEdit">
+<div class="row"><button id="kitSport">Sprint</button><button id="kitRace">Track</button><button id="kitTour">Touring</button></div>
+<label>Paint <input id="kitPaint" type="color"></label>
+<div class="row" id="chips"></div>
+<h3>Body</h3>
+<div id="kitRanges"></div>
+<label>Wheels<select id="kitFinish"><option>Graphite</option><option>Silver</option><option>Bronze</option></select></label>
+<label>Headlights <input id="kitLight" type="color"></label>
+<label><input type="checkbox" id="kitWing"> Rear wing</label>
+<label id="kitRiseRow">Wing height <output></output><input type="range" id="kitRise" min="0" max="24" step="1"></label>
+</div>
+<div class="row"><button id="kitView">Car view</button><button id="goRoad">Road Builder →</button></div>
+</div>
+<div id="routePane" class="astraPane kit" hidden>
+<p>Draw one continuous line on the map. Start where the drive begins.</p>
+<canvas id="routeMap" width="660" height="420" aria-label="Draw a road here"></canvas>
+<div class="row"><button id="routeStraight">Straight</button><button id="routeCurve">S-bend</button><button id="routeLarge">Enlarge</button></div>
+<label>Lane width <output></output><input type="range" id="routeWidth" min="3" max="5" step=".1" value="3.6"></label>
+<label>Center lines<select id="routeLines"><option>Double yellow</option><option>Dashed white</option><option>None</option></select></label>
+<label><input id="routeRails" type="checkbox" checked> Guardrails</label>
+<button class="kitAction" id="routeMake">Build road</button>
+<p id="routeMessage" role="status"></p>
+<div class="row"><button id="routeWide">Overview</button><button id="routeClose">Car view</button></div>
+<div class="row"><button id="goAuto">Car Builder</button><button id="routeDrive">▶ Drive</button></div>
+</div>
+<div id="tidePane" class="astraPane" hidden>
+<div class="row"><button id="tidePlay">▶ Replay</button><button id="tideReset">Rewind</button></div>
+<p id="tideStatus"></p>
+<h3>Water</h3><button id="newWater">+ Wave tank</button>
+<label>Starting depth <output></output><input id="tidefill" type="range" min=".2" max="1.1" step=".05"></label>
+<label>Flow <output></output><input id="tideflow" type="range" min="0" max="2" step=".1"></label>
+<label>Waves <output></output><input id="tidewave" type="range" min="0" max="3" step=".1"></label>
+<p>Flow fills the tank for 3.6 seconds. Set it to zero to turn off the stream.</p>
+<h3>Reflection</h3><button id="newMirror">+ Live mirror</button>
+<label>Brightness <output></output><input id="tideplanar" type="range" min=".1" max="1" step=".01"></label>
+<p>One mirror per scene. Select it and use Move, Rotate or Scale to position it.</p></div><div id="effectsPane" class="astraPane" hidden>
+<div class="row"><button id="fxReplay" class="primary">▶ Replay</button><button id="fxReset">Rewind</button></div>
+<p id="fxSelected"></p>
+<h3>Fabric</h3>
+<div class="row"><button id="fxFlag">+ Flag</button><button id="fxCurtain">+ Curtain</button><button id="fxDrape">+ Drape</button></div>
+<label>Wind <output></output><input id="fxWind" type="range" min="-5" max="5" value="2" step=".1"></label>
+<label>Stiffness <output></output><input id="fxStiffness" type="range" min="0" max="1" value=".75" step=".05"></label>
+<p>Flags pin on the left, curtains at the top. Drape adds a free sheet over a stand. Start with zero wind for a still fold.</p>
+<h3>Impact fracture</h3>
+<div class="row"><button id="fxGlass">+ Glass</button><button id="fxConcrete">+ Concrete</button></div>
+<label>Break speed (m/s) <output></output><input id="fxLimit" type="range" min=".5" max="12" step=".5" value="3"></label>
+<label>Pieces <output></output><input id="fxCount" type="range" min="5" max="40" value="24"></label>
+<p>Raise a block with Move to hit harder. Lower the break speed for fragile materials.</p>
+</div>
+<div id="surfacePane" class="astraPane" hidden>
+<p id="workPart"></p>
+<div id="inkPanel">
+<div class="row"><button id="paintOn" aria-pressed="true">Paint</button><button id="rub">Erase</button><button id="orbitOnly">Orbit</button></div>
+<label>Brush color <input type="color" id="dye" value="#ff743e"></label>
+<div class="row" id="palette"></div>
+<div id="brushSettings"></div>
+<div class="row"><button id="wipe">Clear paint</button><small id="capacity"></small></div>
+<p>Drag on the selected surface. Hold Option or Alt to orbit. Undo reverses one stroke.</p>
+</div>
+<div id="mixPanel">
+<h3>Material blend</h3>
+<label>Base layer<select id="baseMap"></select></label>
+<label>Second layer<select id="topMap"></select></label>
+<div id="mixControls"></div>
+<div class="row"><button id="swapMaps">Swap layers</button><button id="solo">Compare</button></div>
+</div></div>
+<div id="atmosPane" class="astraPane" hidden>
+<div class="row"><button id="neon">Neon</button><button id="emberSet">Sunset</button><button id="noLights">Off</button></div>
+<div class="row"><button id="lamp0">Light A</button><button id="lamp1">Light B</button></div>
+<div class="row"><select id="lampType" aria-label="Light type" style="width:60%"><option value="off">Off</option><option value="point">Point</option><option value="spot">Spotlight</option></select><input id="lampTint" type="color" aria-label="Light color"></div>
+<div id="lampControls"></div>
+<button id="aimLamp">Aim at selected object</button>
+<h3>Particle emitter</h3>
+<select id="effect" aria-label="Particle effect"><option value="off">Off</option><option value="sparks">Sparks</option><option value="fire">Fire</option><option value="smoke">Smoke</option><option value="snow">Snow</option></select>
+<div id="spraySettings">
+<div class="row"><button id="runFX">Play</button><button id="placeFX">Move to selection</button></div>
+<div id="sprayControls"></div>
+<p>Use Play or scrub the timeline. Particle motion repeats every five seconds.</p>
+</div></div>
+<div id="vehiclePane" hidden>
+<h3>Vehicle rig</h3>
+<div class="row"><button id="driveDemo">Run demo</button><button id="driveReset">Park &amp; reset</button></div>
+<p id="driveNote">Press Play or scrub to see wheel motion. The car stays in place.</p>
+<div id="driveControls"></div>
+<div class="row"><button id="driveSet">◆ Key pose</button><button id="driveRemove">Remove key</button></div>
+<div id="driveKeys" class="row"></div>
+<details id="driveSetup"><summary>Part assignments &amp; pivots</summary>
+<p>Center the vehicle on Z = 0, facing +X. Assign every rigid part, including the body. Group a caliper separately so it steers without spinning.</p>
+<label id="driveName" for="driveRole"></label><select id="driveRole"></select>
+<div id="driveDimensions"></div><p>Measurements are in scene units. The wheel center height matches the tire radius.</p></details>
+<p>Demo and reset replace the vehicle keys. Undo restores them. With keys present, moving a slider keys the current frame.</p>
+</div>
+<div id="finishPane" hidden>
+<h3 id="finishSelection"></h3>
+<div id="finishControls">
+<div id="finishLooks"></div>
+<div id="finishSliders"></div>
+<div class="row"><button id="compareFinish">Show original</button><button id="clearFinish">Reset effects</button></div>
+<p>Effects apply to the selected part. Increase density for finer marks. Save a .forge project to keep these layers.</p>
+</div>
+</div>
+<div id="curvesPane" hidden>
+<h3>Timing curve</h3>
+<label>Track<select id="curveTrack"><option>Selection</option><option>Camera</option></select></label>
+<label>Key interval<select id="interval"></select></label>
+<p id="curveHelp"></p>
+<div id="curveBody"><canvas id="graph" width="520" height="408" aria-label="Drag the two curve handles"></canvas>
+<div class="row" id="curves"><button>Linear</button><button>Ease in</button><button>Ease out</button><button>Smooth</button></div>
+<p>Drag either dot. Horizontal distance is time and vertical distance is progress. Steeper sections move faster.</p></div>
+</div>
+<div id="filmPane" hidden>
+<a href="Studio-take.forge" download style="display:block;margin-top:12px">↓ Camera example · Open in Forge</a>
+<h3>Camera path</h3>
+<div class="row"><button id="cameraAdd">◆ Key view</button><button id="cameraRemove">Remove</button></div>
+<div id="cameraList" class="row"></div>
+<label><input type="checkbox" id="followCam" checked> Follow path on playback</label>
+<p>Orbit, pan or zoom and key two different frames. Scrub to preview. Edit timing under Curves.</p>
+<h3>Camera lens</h3>
+<label>Focus distance <output id="distanceText"></output><input type="range" id="focusDistance" min=".05" max="30" step=".05"></label>
+<button id="focusTarget">Focus at orbit center</button>
+<label>Lens aperture <output id="apertureText"></output><input type="range" id="aperture" min="0" max=".25" step=".005"></label>
+<label>Shutter in frames <output id="shutterText"></output><input type="range" id="shutter" min="0" max="2" step=".05"></label>
+<h3>Shot timing</h3>
+<label>From frame<input id="firstFrame" type="number" min="0" max="120" value="0"></label>
+<label>Through frame<input id="lastFrame" type="number" min="0" max="120" value="119"></label>
+<label>Move camera key to<input id="moveTo" type="number" min="0" max="120" value="60"></label>
+<button id="retime">Move current key</button>
+<p>Scrub to a camera key before moving it.</p>
+<button id="videoOut">Export WebM · 24 fps</button>
+<p>Silent video at viewport size, one sample per frame. Requires WebP encoding.</p>
+<label>Samples<select id="passes"><option>8</option><option selected>24</option><option>48</option></select></label>
+<h3>Light presets</h3>
+<div class="row"><button id="beauty">Studio light</button><button id="drama">Golden hour</button></div>
+<p>Sets lighting, floor reflections, soft shadows and ambient occlusion. Fine-tune under Lighting.</p>
+<button id="renderStill">Render PNG</button><p>Perspective render with depth of field and motion blur. Zero aperture keeps all distances sharp.</p>
+</div>
+<div id="workspacePane" hidden>
+<h3>Workspace</h3>
+<label><input type="checkbox" id="treeVisible"> Scene panel</label>
+<label>Scene width<input type="range" min="150" max="300" id="sceneWidth"></label>
+<label>Inspector width<input type="range" min="240" max="410" id="inspectorWidth"></label>
+<label>Viewport quality<select id="quality"><option value="auto">Full resolution</option><option value="720">720p</option><option value="480">480p</option></select></label>
+<button id="resetLayout">Reset layout</button>
+<h3>Keyboard</h3><div id="bindings"></div><p id="sceneStats"></p>
+</div>
+<div id="exchangePane" hidden>
+<h3>Interchange</h3>
+<label><input type="checkbox" id="includeMotion" checked> Bake animation into GLB</label>
+<button id="glbFile">Export GLB</button>
+<button id="fbxFile">Export FBX · current pose</button>
+<p>GLB includes material colors, transforms and baked mesh animation. FBX exports the visible frame as static geometry. Keep the .forge file to edit rigs and procedural materials.</p>
+</div>
+<p id="studioMessage"></p></section>
+
+<section id="rigPanel" hidden>
+<div class="row"><strong>Character</strong><div class="spacer"></div><button id="rigDone">Done</button></div>
+<button id="adult">＋ Add detailed human</button>
+<button id="walk">＋ Walking character</button><button id="actor">＋ Add rigged character</button>
+<button id="catchDemo">＋ Add catch animation</button>
+<a href="Pick-up-and-release.forge" download style="display:block;text-align:center;font-size:12px">↓ Grab example · Open in Forge</a>
+<div id="rigSetup"><p>Select your own mesh to fit a three-bone chain along its longest dimension. Adjust joints under Bones.</p><button id="bind">Rig selected mesh</button>
+<p>For one upright human mesh in a T-pose, face −Z and stretch the arms along X. Adjust the fit under Bones, then use Auto weights.</p>
+<button id="fitHuman">Fit humanoid · 15 bones</button></div>
+<div id="rigBody">
+<div id="rigTabs"></div>
+<select id="boneList" aria-label="Selected bone"></select>
+<div id="rigControls"></div>
+<div id="poseHelp"><label>IK chain length<select id="chain"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+<p>Drag a joint to reach. Select a forearm to move the wrist. Drag empty space to orbit.</p></div>
+<div id="weightsHelp" hidden>
+<label>Brush radius<input type="range" id="weightSize" min="4" max="90" value="25"></label>
+<label>Influence <output id="influence">100%</output><input id="weightValue" type="range" min="0" max="1" value="1" step=".01"></label>
+<label><input type="checkbox" id="through"> Paint through mesh</label><p>Blue is zero influence. Red is full influence. Hold Option to orbit.</p></div>
+<p>Set key, scrub the timeline, then pose again to animate.</p>
+</div>
+<div id="scatterBox"></div>
+</section>
+
+<section id="sculptPanel" hidden>
+<div class="row"><strong>Sculpt</strong><div class="spacer"></div><button id="finishSculpt">Done</button></div>
+<h3>Brush</h3><div id="brushes"></div>
+<label>Radius<output></output><input type="range" id="brushSize" min="8" max="180" value="58"></label>
+<label>Strength<output></output><input type="range" id="strength" min="1" max="100" value="48"></label>
+<h3>Mirror symmetry</h3>
+<div class="row" id="symmetry"><label><input id="symX" type="checkbox" checked> X</label><label><input id="symY" type="checkbox"> Y</label><label><input id="symZ" type="checkbox"> Z</label></div>
+<p>Mirror across the part’s local origin. Uncheck all axes to sculpt freely.</p>
+<h3>Mesh detail</h3><div id="detailCount"></div>
+<label><input type="checkbox" checked id="autoDetail"> Auto-subdivide coarse meshes</label>
+<label><input id="localDetail" type="checkbox"> Refine under brush</label>
+<button id="unmask">Clear mask</button>
+<p>Paint Mask to protect an area. Unmask restores it. Refine adds triangles at the start of each stroke on unmasked meshes.</p>
+<button id="refine">Subdivide once</button>
+<p>Drag on the surface to shape it. Hold Option or Alt to orbit. Use Undo to reverse the whole stroke.</p>
+</section>
+<section id="inspector"><h2>Inspector</h2>
+<div id="props">
+<details id="dynamicsBox"><summary>Physics</summary>
+<label>Motion<select id="physics"><option value="off">Animated only</option><option value="static">Solid obstacle</option><option value="dynamic">Gravity + collisions</option></select></label>
+<label id="bounceRow">Bounce<input id="bounce" type="range" min="0" max="1" step=".01"></label>
+<p>Play from frame 0. Box colliders follow the mesh bounds. Keys reset motion and releases inherit the hand’s velocity.</p></details>
+<input id="label" aria-label="Object name" maxlength="60">
+<h3>Transform</h3><div id="trs"></div>
+<div class="row" id="resetTools"><button id="ground" title="Rest the lowest point on the ground">Ground</button>
+<button id="positionReset" title="Place the pivot at the origin">Center</button>
+<button id="rotationReset">Reset rotation</button><button id="scaleReset">Reset scale</button></div>
+<h3>Material</h3>
+<div class="row"><input id="color" aria-label="Base color" type="color"><select id="preset" aria-label="Material preset"><option>Custom</option><option>Car paint</option><option>Chrome</option><option>Glass</option><option>Rubber</option><option>Neon</option><option>Clay</option></select></div>
+<button id="quickFinish">Advanced materials →</button>
+<h3>Texture · 4K</h3>
+<button id="new150">Explore 150 new textures →</button>
+<div class="row"><button id="browse">Browse 250 textures</button><button id="clearTexture" hidden>Clear</button></div>
+<div class="row characterMaps"><button id="showSkin">Skin · 15</button><button id="showClothing">Clothing · 10</button></div>
+<div id="repeatRow" hidden>
+<div class="row"><select id="mapping" aria-label="Texture mapping"><option value="Tile">Scale with object</option><option value="World">Tile per unit</option><option value="Stretch">Stretch to fit</option></select><button id="spinMap" title="Rotate texture 90 degrees">↻ 0°</button></div>
+<label>Repeat <input id="tiling" type="number" min=".05" max="64" step=".01"><output id="resolution"></output></label>
+<input type="range" min="-4.32" max="6" step=".01" id="tileSlider" aria-label="Texture repeat">
+<div id="reliefControl"></div>
+<button id="bake" title="Subdivide and permanently raise this mesh using the current relief. Undo to reverse.">Bake relief into mesh</button>
+</div>
+<div id="sliders"></div>
+<h3>Geometry</h3><div id="meshStats"></div>
+<div class="row bevelRow"><label>Radius<input id="bevelRadius" type="number" min=".001" step=".01" value=".06"></label>
+<label>Segments<input id="bevelSteps" type="number" min="1" max="8" step="1" value="4"></label>
+<button id="bevel">Bevel</button></div>
+<div class="row"><button id="divide">Subdivide</button><button id="smooth">Smooth</button></div>
+<div class="row"><button id="mirror">Mirror X</button><button id="weld" aria-pressed="true" title="Move coincident vertices together">Linked points</button></div>
+<div id="vertex" hidden></div>
+<div id="face" hidden><label>Depth <input type="number" id="depth" step=".05" value=".15"></label><button id="extrude">Extrude face</button></div>
+</div>
+</section>
+<section id="lighting" hidden>
+<div class="row"><h2>Lighting</h2><div class="spacer"></div><button id="returnProps">Done</button></div>
+<label>Environment<select id="light"><option>Studio</option><option>Sunset</option><option>Midnight</option></select></label>
+<div id="illumination"></div>
+<h3>Studio floor</h3>
+<label><input id="floorOn" type="checkbox"> Show floor</label>
+<div id="floorOptions"></div>
+<p>With gravity on, the floor stays at Y = 0. Otherwise it follows the lowest visible point. Orbit above it to see reflections.</p>
+<button id="resetLights">Reset lighting</button>
+</section>
+<p id="status" role="status"></p>
+<details><summary>Controls &amp; files</summary><p>Use Relief to shade texture height. Bake relief into mesh creates real vertices for OBJ export. Bevel closed solids before baking. Reflections capture nearby opaque objects on up to four parts, prioritizing the selection.</p><p>Click a mesh or select a part in Scene. G moves, R rotates and S scales. Escape cancels a drag. Snap uses 0.1 units, 15 degrees or 10% increments. Ground places the bottom of the part on the grid. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
+</aside>
+</main>
+<dialog id="welcome" aria-label="Forge Studio home">
+<div class="splash"><div class="brandmark">◆ &nbsp; FORGE STUDIO &nbsp; / &nbsp; 1.2 PREVIEW</div>
+<h1>Make a scene.</h1><p>Model, animate and render in one workspace.</p>
+<button id="resume">Continue editing →</button></div>
+<div class="launchGrid">
+<button id="fromFile">Open project<small>.forge or OBJ</small></button>
+<button id="fromShape">Sculpt<small>Shape a new sphere</small></button>
+<button id="fromMotion">Animate<small>Add a walking character</small></button>
+<a href="studio.html">Build a world<small>Terrain and weather ↗</small></a></div>
+<label><input type="checkbox" id="skipHome"> Skip this screen next time</label>
+</dialog>
+<dialog id="sketch" aria-label="Draw a custom shape">
+<div class="row"><strong>Draw a shape</strong><div class="spacer"></div><button id="strokeUndo">Undo</button><button id="erase">Clear</button><button id="cancelShape">Cancel</button></div>
+<p>Click to place corners or drag to draw freehand. Drag a point to move it. The dotted line closes the outline.</p>
+<canvas id="paper" width="720" height="420" aria-label="Outline drawing grid"></canvas>
+<p id="sketchNote" role="status"></p>
+<div class="row"><label><input id="snap" type="checkbox"> Snap to grid</label><label>View <select id="plane"><option>Front</option><option>Top</option><option>Side</option></select></label><label>Depth <input id="thickness" type="number" value="0.5" min="0.01" max="100" step="0.01"></label><div class="spacer"></div><button id="build">Make 3D</button></div>
+</dialog>
+<dialog id="starters" aria-label="Choose a starting point">
+<div class="row"><strong>What do you want to build?</strong><div class="spacer"></div><button id="back">Close</button></div>
+<div class="row"><button id="blank">＋ Blank scene</button><button id="chooseFile">Open project</button><label><input type="checkbox" id="append"> Add template to current scene</label></div>
+<div id="cards"></div>
+<p>Every part is editable. Use Save project to keep a separate copy before starting a new scene.</p>
+</dialog>
+<dialog id="library" aria-label="Texture library">
+<div class="row"><strong>4K textures</strong><small id="found"></small><div class="spacer"></div><button id="done">Close</button></div>
+<div class="row"><input id="searchTexture" type="search" placeholder="Find a finish…" aria-label="Search textures"><select id="category" aria-label="Texture category"><option>All</option><option value="new150">New 150</option></select></div>
+<div id="samples"></div>
+<p>Select a texture to apply it. Adjust the base color to tint it, or Clear to restore the original color.</p>
+</dialog>
+<div id="workNotice" hidden><strong id="workText">Preparing…</strong><button id="stopWork">Cancel</button></div><script src="engine/forge.js"></script><script src="exchange.js"></script><script src="anatomy.js"></script><script src="drive.js"></script><script src="gt-source.js"></script><script src="modeler.js"></script>
+
+<script>document.getElementById('vehicleTool').click()</script></body></html>

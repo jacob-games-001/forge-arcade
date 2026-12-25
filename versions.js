@@ -23,7 +23,7 @@
     </div>
     <div class="va-content">
       <div class="va-latest">
-        <div class="va-title">Free · v0.10 to v0.12</div>
+        <div class="va-title">Free · Astra v1.3.5</div>
         <p>${latest.summary}</p>
         <div class="va-actions"></div>
       </div>
@@ -47,8 +47,9 @@
       </footer>
     </div>`;
   root.querySelector('.va-actions').append(
+    Object.assign(document.createElement('a'),{href:'astra-1.3.5/modeler.html',textContent:'Open Astra v1.3.5 in browser',className:'va-primary'}),
     link(latest.name,'↓ Free ZIP · '+size(latest.bytes),true),
-    link('Forge-Studio-free.zip','↓ All '+free.length+' free builds · '+size(allBytes))
+    link('Forge-Studio-free.zip?v=135','↓ All '+free.length+' free builds · '+size(allBytes))
   );
   const filter=root.querySelector('select'),list=root.querySelector('.va-list');
   const status=root.querySelector('.va-status'),account=root.querySelector('.va-account');
