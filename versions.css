@@ -40,3 +40,5 @@ main#versionArchive{margin:5vh auto;max-height:none}
 
 #versionArchive .va-farewell{margin-top:20px;padding:18px 4px 2px;border-top:1px solid var(--edge)}
 #versionArchive .va-farewell strong{color:var(--mint);font-size:16px}
+
+#versionArchive .va-latest a.ultra{display:inline-block;margin-top:12px;max-width:100%;white-space:normal}
