@@ -1,9 +1,12 @@
 (()=>{
   'use strict';
-  const {builds,allBytes}=window.studioArchive;
+  const {builds,allBytes,editions={}}=window.studioArchive;
+  const usd=cents=>'$'+(cents/100).toFixed(2);
+  const visible=b=>!b.tier||editions[b.tier]&&!editions[b.tier].retired;
+  const current=builds.filter(visible);
   const trigger=document.getElementById('studioDownloads');
   const root=trigger?document.createElement('dialog'):document.getElementById('versionArchive');
-  const free=builds.filter(b=>!b.tier),latest=free[0],versions=new Set(builds.map(b=>b.version));
+  const free=builds.filter(b=>!b.tier),latest=free[0],versions=new Set(current.map(b=>b.version));
   const size=n=>n<1e6?Math.ceil(n/1000)+' KB':(n/1e6).toFixed(1)+' MB';
   const link=(file,label,primary=false)=>{
     const a=document.createElement('a');
@@ -26,12 +29,14 @@
       </div>
       <div class="va-offers">
         <strong>One-time purchases · USD</strong>
-        <p>v1.0 RC1 costs $14.99. One $29.99 purchase unlocks every v1.2 Astra build. Each edition is sold separately.</p>
+        <p>Each new paid version starts at $29.99. Earlier paid editions drop by $5 per release, down to $4.99. Updates to the same version don’t change prices.</p>
+        <p class="va-costs"></p>
+        <p>Keep access to every build you buy.</p>
         <p class="va-status" role="status"></p>
         <div class="va-account"></div>
       </div>
       <p class="va-guide">Extract the ZIP and open <b>index.html</b> in your browser on Mac or Windows. Keep the folder together. Save a copy of your project before using an older build.</p>
-      <div class="va-tools"><b>${versions.size} versions · ${builds.length} builds</b>
+      <div class="va-tools"><b>${versions.size} versions · ${current.length} builds</b>
         <select aria-label="Filter Studio builds"><option value="all">All builds</option><option value="free">Free</option><option value="paid">Paid</option></select>
       </div>
       <div class="va-list"></div>
@@ -49,10 +54,12 @@
   const status=root.querySelector('.va-status'),account=root.querySelector('.va-account');
   const A=window.ForgeAccount;
   const owned=new Set();
-  const labels={v1:'v1.0 RC1',astra:'v1.2 Astra'};
-  const prices={v1:'$14.99',astra:'$29.99'};
+  const labels=Object.fromEntries(Object.entries(editions).map(([key,e])=>[key,e.label]));
+  root.querySelector('.va-costs').textContent=Object.entries(editions)
+    .filter(([,e])=>!e.retired).reverse()
+    .map(([key,e])=>e.label+(key==='astra'?' (all builds)':'')+' · '+usd(e.cents)).join('   /   ');
   let owner,ready=false,busy=false;
-  const returned=location.hash.slice(1).match(/^paid=(v1|astra)$/)?.[1];
+  const returned=location.hash.slice(1).match(/^paid=([a-z][a-z0-9]{1,39})$/)?.[1];
   function message(text){status.textContent=text}
   function go(url,label){
     const a=document.createElement('a');a.href=url;a.textContent=label;return a;
@@ -60,7 +67,7 @@
   function control(b){
     const tier=b.tier;
     if(!tier)return link(b.name,'↓ Free · '+size(b.bytes));
-    const price=prices[tier],paid=owned.has(tier);
+    const price=usd(editions[tier].cents),paid=owned.has(tier);
     if(trigger||location.protocol==='file:')return go(location.protocol==='file:'?'https://jacob-games-001.github.io/forge-arcade/versions.html':'versions.html',price+' · View');
     if(!owner)return go('account.html?next=versions.html',price+' · Sign in');
     const btn=document.createElement('button');
@@ -72,7 +79,7 @@
       busy=true;render();
       message(paid?'Preparing ZIP…':'Checking availability…');
       try{
-        const result=await A.studio(owner,paid?'studio-download':'studio-buy',b.name);
+        const result=await A.studio(owner,paid?'studio-download':'studio-buy',b.name,editions[tier].cents);
         if(paid){
           if(result.size!==b.bytes)throw Error();
           const url=URL.createObjectURL(result),a=go(url,'Download');
@@ -81,7 +88,7 @@
           message('Download requested. Extract the ZIP and open index.html.');
         }else if(typeof result==='string'){location.assign(result)}
         else{owned.add(tier);message('Already owned. Choose a download below.')}
-      }catch{message('Studio could not connect. If you paid, refresh this page. Do not pay twice.')}
+      }catch(err){if(err.message==='Studio price changed'){ready=false;message('This offer has changed. Reload for current prices.');return}message('Studio could not connect. If you paid, refresh this page. Do not pay twice.')}
       finally{busy=false;render()}
     };
     return btn;
@@ -109,13 +116,15 @@
   function render(){
     list.replaceChildren();
     for(const b of builds){
+      if(!visible(b)&&!owned.has(b.tier))continue;
       if(({free:!!b.tier,paid:!b.tier})[filter.value])continue;
       const row=document.createElement('article');
       row.className='va-row';
       row.setAttribute('aria-label',`Version ${b.version}, build ${b.build}`);
-      row.innerHTML=`<div><b>${b.tier==='astra'?'v1.2 Astra.'+b.version.split('.').pop():b.tier==='v1'?'v1.0 RC1':'v'+b.version}</b><span>Build ${b.build}</span><p>${b.summary}</p></div>`;
+      row.innerHTML=`<div><b>${b.tier==='astra'?'v1.2 Astra.'+b.version.split('.').pop():b.tier?labels[b.tier]:'v'+b.version}</b><span>Build ${b.build}</span><p></p></div>`;
       const a=control(b);
       a.setAttribute('aria-label',`${a.textContent} Forge Studio ${b.version} build ${b.build} ZIP`);
+      row.querySelector('p').textContent=b.summary;
       row.append(a);list.append(row);
     }
   }

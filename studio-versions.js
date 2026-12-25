@@ -62,5 +62,17 @@ window.studioArchive = {
       "bytes": 672211,
       "summary": "Rig characters, pose their hands, style their hair, and animate facial expressions."
     }
-  ]
+  ],
+  "editions": {
+    "v1": {
+      "label": "v1.0 RC1",
+      "cents": 1499,
+      "retired": false
+    },
+    "astra": {
+      "label": "v1.2 Astra",
+      "cents": 2999,
+      "retired": false
+    }
+  }
 };

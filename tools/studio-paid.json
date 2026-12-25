@@ -1,0 +1,42 @@
+[
+  {
+    "tier": "v1",
+    "label": "v1.0 RC1",
+    "builds": [
+      {
+        "version": "1.0.0-rc.1",
+        "build": 1,
+        "name": "Forge-Studio-1.0.0-rc.1-b1.zip",
+        "bytes": 1175946,
+        "summary": "Render scenes, mask sculptures, rig characters, build worlds, and export WebM videos."
+      }
+    ]
+  },
+  {
+    "tier": "astra",
+    "label": "v1.2 Astra",
+    "builds": [
+      {
+        "version": "1.2.0-Astra.3",
+        "build": 1,
+        "name": "Forge-Studio-1.2.0-Astra.3-b1.zip",
+        "bytes": 4990835,
+        "summary": "Explore 150 new 4K textures, expanding the Studio library to 250 materials."
+      },
+      {
+        "version": "1.2.0-Astra.2",
+        "build": 1,
+        "name": "Forge-Studio-1.2.0-Astra.2-b1.zip",
+        "bytes": 3639816,
+        "summary": "Test steering, suspension, spinning wheels, and hinged doors on the Strata GT."
+      },
+      {
+        "version": "1.2.0-Astra.1",
+        "build": 1,
+        "name": "Forge-Studio-1.2.0-Astra.1-b1.zip",
+        "bytes": 2303180,
+        "summary": "Layer scratches, fingerprints, rust, dirt, and wetness onto surfaces with adjustable intensity."
+      }
+    ]
+  }
+]

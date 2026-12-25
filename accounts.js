@@ -122,6 +122,7 @@
         headers: {'Content-Type':'application/json'}, body: JSON.stringify({...details, action, secret}),
         signal: AbortSignal.timeout(15000)
       });
+      if (r.status===409&&action==='studio-buy')throw Error('Studio price changed');
       if (!r.ok) throw Error('Wallet unavailable');
       const result = action==='studio-download' ? await r.blob() : await r.json();
       const fresh = currentWallet(owner);
@@ -244,9 +245,9 @@
         if(!['lounge','rank','drop'].includes(action))throw Error('Unknown lounge action');
         return withWallet(()=>updateWallet(owner,action,details));
       },
-      studio(owner,action,file){
+      studio(owner,action,file,cents){
         if(!['studio-list','studio-buy','studio-download'].includes(action))throw Error('Unknown action');
-        return withWallet(()=>updateWallet(owner,action,{file,adult:action==='studio-buy'}));
+        return withWallet(()=>updateWallet(owner,action,{file,cents,adult:action==='studio-buy'}));
       },
       joinPlus(owner){return withWallet(()=>updateWallet(owner,'join',{adult:true}));},
       previewPlus(owner){return withWallet(()=>updateWallet(owner,'preview',{}));},
