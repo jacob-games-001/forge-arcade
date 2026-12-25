@@ -25,6 +25,7 @@ history = [
     ('89f662e','Grabbing, carrying and releasing objects'),
     ('8e648f5','Detailed humans, physics, curves, cameras, GLB and FBX'),
     ('0f80539','Safer autosave, protected editor shortcuts and more reliable saved games'),
+    ('4c823a9','Release candidate · Forge Render, sculpt masks, humanoid rigging, WebM export and World builder'),
 ]
 url='https://jacob-games-001.github.io/forge-arcade/'
 out=Path('studio-downloads')
@@ -101,7 +102,7 @@ rows=[]
 counts=Counter()
 complete={}
 for c,summary in history:
-    version=re.search(rb"const VERSION = '([0-9.]+)'",git('show',c+':engine/forge.js')).group(1).decode()
+    version=re.search(rb"const VERSION = '([0-9.]+(?:-rc\.[0-9]+)?)'",git('show',c+':engine/forge.js')).group(1).decode()
     counts[version]+=1
     build=counts[version]
     paths=package(c,version,build,summary)
