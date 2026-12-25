@@ -10,10 +10,10 @@
 <body>
 <header><strong><i>◆</i> FORGE <span>Studio</span></strong><small id="version"></small>
 <a href="versions.html" id="studioDownloads">↓ Versions</a>
-<button id="templates">Templates</button><button id="new" title="New blank scene">New</button><button id="open">Open</button><button id="save">Save project</button>
+<button id="homeStudio">Home</button><button id="templates">Templates</button><button id="new" title="New blank scene">New</button><button id="open">Open</button><button id="save">Save project</button>
 <button id="obj">Export OBJ</button><button id="shot">PNG</button>
 <div id="studioBar" class="row">
-<button id="curvesTool" title="Animation curves (C)">⌁ Curves</button><button id="filmTool" title="Cinematic camera (K)">Camera</button><button id="workspaceTool" title="Workspace and keyboard shortcuts">Layout</button>
+<button id="curvesTool" title="Animation curves (C)">⌁ Curves</button><button id="filmTool" title="Cinematic camera (K)">Forge Render</button><button id="workspaceTool" title="Workspace and keyboard shortcuts">Layout</button>
 <button id="exchangeTool">Export 3D</button>
 </div>
 <input type="file" id="file" accept=".json,.forge,.obj" hidden>
@@ -67,12 +67,23 @@
 <div id="cameraList" class="row"></div>
 <label><input type="checkbox" id="followCam" checked> Follow path on playback</label>
 <p>Orbit, pan or zoom and key two different frames. Scrub to preview. Edit timing under Curves.</p>
-<h3>Cinematic PNG</h3>
+<h3>Camera lens</h3>
 <label>Focus distance <output id="distanceText"></output><input type="range" id="focusDistance" min=".05" max="30" step=".05"></label>
 <button id="focusTarget">Focus at orbit center</button>
 <label>Lens aperture <output id="apertureText"></output><input type="range" id="aperture" min="0" max=".25" step=".005"></label>
 <label>Shutter in frames <output id="shutterText"></output><input type="range" id="shutter" min="0" max="2" step=".05"></label>
+<h3>Shot timing</h3>
+<label>From frame<input id="firstFrame" type="number" min="0" max="120" value="0"></label>
+<label>Through frame<input id="lastFrame" type="number" min="0" max="120" value="119"></label>
+<label>Move camera key to<input id="moveTo" type="number" min="0" max="120" value="60"></label>
+<button id="retime">Move current key</button>
+<p>Scrub to a camera key before moving it.</p>
+<button id="videoOut">Export WebM · 24 fps</button>
+<p>Silent video at viewport size, one sample per frame. Requires WebP encoding.</p>
 <label>Samples<select id="passes"><option>8</option><option selected>24</option><option>48</option></select></label>
+<h3>Light presets</h3>
+<div class="row"><button id="beauty">Studio light</button><button id="drama">Golden hour</button></div>
+<p>Sets lighting, floor reflections, soft shadows and ambient occlusion. Fine-tune under Lighting.</p>
 <button id="renderStill">Render PNG</button><p>Perspective render with depth of field and motion blur. Zero aperture keeps all distances sharp.</p>
 </div>
 <div id="workspacePane" hidden>
@@ -96,10 +107,12 @@
 <section id="rigPanel" hidden>
 <div class="row"><strong>Character</strong><div class="spacer"></div><button id="rigDone">Done</button></div>
 <button id="adult">＋ Add detailed human</button>
-<button id="actor">＋ Add rigged character</button>
+<button id="walk">＋ Walking character</button><button id="actor">＋ Add rigged character</button>
 <button id="catchDemo">＋ Add catch animation</button>
 <a href="Pick-up-and-release.forge" download style="display:block;text-align:center;font-size:12px">↓ Grab example · Open in Forge</a>
-<div id="rigSetup"><p>Select your own mesh to fit a three-bone chain along its longest dimension. Adjust joints under Bones.</p><button id="bind">Rig selected mesh</button></div>
+<div id="rigSetup"><p>Select your own mesh to fit a three-bone chain along its longest dimension. Adjust joints under Bones.</p><button id="bind">Rig selected mesh</button>
+<p>For one upright human mesh in a T-pose, face −Z and stretch the arms along X. Adjust the fit under Bones, then use Auto weights.</p>
+<button id="fitHuman">Fit humanoid · 15 bones</button></div>
 <div id="rigBody">
 <div id="rigTabs"></div>
 <select id="boneList" aria-label="Selected bone"></select>
@@ -125,6 +138,9 @@
 <p>Mirror across the part’s local origin. Uncheck all axes to sculpt freely.</p>
 <h3>Mesh detail</h3><div id="detailCount"></div>
 <label><input type="checkbox" checked id="autoDetail"> Auto-subdivide coarse meshes</label>
+<label><input id="localDetail" type="checkbox"> Refine under brush</label>
+<button id="unmask">Clear mask</button>
+<p>Paint Mask to protect an area. Unmask restores it. Refine adds triangles at the start of each stroke on unmasked meshes.</p>
 <button id="refine">Subdivide once</button>
 <p>Drag on the surface to shape it. Hold Option or Alt to orbit. Use Undo to reverse the whole stroke.</p>
 </section>
@@ -176,6 +192,17 @@
 <details><summary>Controls &amp; files</summary><p>Use Relief to shade texture height. Bake relief into mesh creates real vertices for OBJ export. Bevel closed solids before baking. Reflections capture nearby opaque objects on up to four parts, prioritizing the selection.</p><p>Click a mesh or select a part in Scene. G moves, R rotates and S scales. Escape cancels a drag. Snap uses 0.1 units, 15 degrees or 10% increments. Ground places the bottom of the part on the grid. Drag the colored handles to move it. In Vertex mode, select a point and drag an axis or enter coordinates. In Face mode, click a triangle to extrude it. Smooth joins coincident vertices. Linked points moves matching corners together while keeping sharp edges. Mirror X flips the mesh around its local origin.</p><p>Set a key, move the playhead, change a transform, then set another key. Playback uses 24 fps. Save a project to retain materials and keyframes. OBJ imports and exports geometry only. Opening an OBJ adds it to the scene.</p></details>
 </aside>
 </main>
+<dialog id="welcome" aria-label="Forge Studio home">
+<div class="splash"><div class="brandmark">◆ &nbsp; FORGE STUDIO &nbsp; / &nbsp; 1.0 RC1</div>
+<h1>Make a scene.</h1><p>Model, animate and render in one workspace.</p>
+<button id="resume">Continue editing →</button></div>
+<div class="launchGrid">
+<button id="fromFile">Open project<small>.forge or OBJ</small></button>
+<button id="fromShape">Sculpt<small>Shape a new sphere</small></button>
+<button id="fromMotion">Animate<small>Add a walking character</small></button>
+<a href="studio.html">Build a world<small>Terrain and weather ↗</small></a></div>
+<label><input type="checkbox" id="skipHome"> Skip this screen next time</label>
+</dialog>
 <dialog id="sketch" aria-label="Draw a custom shape">
 <div class="row"><strong>Draw a shape</strong><div class="spacer"></div><button id="strokeUndo">Undo</button><button id="erase">Clear</button><button id="cancelShape">Cancel</button></div>
 <p>Click to place corners or drag to draw freehand. Drag a point to move it. The dotted line closes the outline.</p>

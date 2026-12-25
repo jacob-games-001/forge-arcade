@@ -31,6 +31,7 @@
   function cleanLevel(l) {
     if (!l || !Array.isArray(l.parts)) return newLevel();
     l.parts = l.parts.filter((p) => p && Array.isArray(p.pos) && Array.isArray(p.size)).map((p) => part(Object.assign({}, p, { id: p.id || uid() })));
+    l.world=RT.readWorld(l.world);
     l.name = String(l.name || 'My game').slice(0, 40);
     l.sky = ['day', 'sunset', 'night'].includes(l.sky) ? l.sky : 'day';
     return l;
@@ -80,7 +81,10 @@
     RT.styleEntity(e, p);
     e.name = p.name;
   }
+  let previewWorld;
   function rebuild() {
+    previewWorld?.stop();
+    previewWorld=RT.buildWorld(scene,level.world,document.querySelector('.vpwrap'));
     for (const e of ents.values()) e.destroy();
     ents.clear();
     for (const p of level.parts) syncPart(p);
@@ -359,6 +363,7 @@
   // the editor camera flies with W A S D (Q / E for down / up)
   engine.onUpdate = editorUpdate;
   function editorUpdate(dt) {
+    previewWorld?.update(dt);
     input.consumeMouse();
     if (!$('modal').hidden || document.querySelector('dialog[open]') || typing()) return;
     const f = cam.forward(), r = Vec3.normalize(Vec3.cross(f, [0, 1, 0]));
@@ -375,6 +380,7 @@
   function startPlay() {
     if (mode === 'play') return;
     if (!level.parts.some((p) => p.type === 'spawn')) log('No spawn location: players will start above the middle. Add one from GAMEPLAY.', 'warn');
+    previewWorld?.stop();previewWorld=null;
     mode = 'play';
     editCam = { pos: [...cam.position], yaw: cam.yaw, pitch: cam.pitch };
     for (const e of ents.values()) e.destroy();
@@ -413,6 +419,66 @@
   const closeModal = () => { $('modal').hidden = true; };
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeModal(); });
   function afterLoad() { selId = null; rebuild(); drawAll(); changed(); $('skySel').value = level.sky; }
+  $('worldTool').onclick=()=>{
+    if(mode!=='edit')return;
+    const draft=RT.readWorld(level.world)||{cells:Array(225).fill(0),weather:'clear'};
+    const cells=draft.cells,history=[];
+    modal(`<h2>World builder</h2>
+      <p>Drag to paint the 60 × 60 area around the origin. Each step raises terrain by half a unit. The star marks spawn.</p>
+      <div class="worldControls"><select id="terrainBrush" aria-label="Brush"><option>Raise</option><option>Lower</option><option>Water</option><option>Tree</option><option>Erase</option></select>
+      <select id="weather" aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select>
+      <button class="btn ghost" id="forest">Lake preset</button><button class="btn ghost" id="undoPaint">Undo stroke</button></div>
+      <canvas id="heightMap" width="450" height="450" aria-label="Terrain map"></canvas>
+      <div class="btns"><button class="btn ghost" id="cancelWorld">Cancel</button><button class="btn" id="applyWorld">Apply world</button></div>`);
+    $('weather').value=draft.weather;
+    const canvas=$('heightMap'),ctx=canvas.getContext('2d');
+    const spawn=level.parts.find(p=>p.type==='spawn');
+    const cell=p=>Math.round(p/4)+7;
+    const safe=new Set();
+    for(const p of level.parts.filter(p=>p.type==='spawn')){
+      for(let i=0;i<225;i++)if(Math.abs(i%15-cell(p.pos[0]))<=1&&Math.abs(Math.floor(i/15)-cell(p.pos[2]))<=1)safe.add(i);
+    }
+    function draw(){
+      ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+      cells.forEach((v,i)=>{
+        const x=i%15*30,y=Math.floor(i/15)*30,h=v&63;
+        ctx.fillStyle=v&64?'#318bab':h?'hsl(101 32% '+(28+h*2.4)+'%)':safe.has(i)?'#353d49':'#222c38';
+        ctx.fillRect(x,y,29,29);ctx.fillStyle='#f6ffff';
+        const label=spawn&&cell(spawn.pos[0])===i%15&&cell(spawn.pos[2])===Math.floor(i/15)?'★':v&128?'▲':v&64?'≈':h||'';
+        ctx.fillText(label,x+14,y+15);
+      });
+      $('undoPaint').disabled=!history.length;
+    }
+    const remember=()=>{history.push(cells.slice());if(history.length>60)history.shift()};
+    $('undoPaint').onclick=()=>{if(history.length)cells.splice(0,225,...history.pop());draw()};
+    $('forest').onclick=()=>{
+      remember();
+      for(let i=0;i<225;i++){
+        const x=i%15-7,z=Math.floor(i/15)-7,r=Math.hypot(x-2,z+4);
+        const height=Math.max(1,Math.round(.32*Math.hypot(x,z)+Math.sin(x*.7)+Math.cos(z)));
+        cells[i]=safe.has(i)?0:r<2.6?64:height+((i*43%17)<4?128:0);
+      }
+      draw();
+    };
+    const touched=new Set();
+    function paint(e){
+      const rect=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-rect.left)*15/rect.width),z=Math.floor((e.clientY-rect.top)*15/rect.height);
+      if(x<0||x>=15||z<0||z>=15)return;
+      const i=z*15+x,v=cells[i],h=v&63,brush=$('terrainBrush').value;
+      if(touched.has(i)||safe.has(i)&&brush!=='Erase')return;
+      touched.add(i);
+      cells[i]=({Raise:(v&192)+Math.min(16,h+1),Lower:(v&192)+Math.max(0,h-1),Tree:h+128,Water:h+64,Erase:0})[brush];
+      draw();
+    }
+    canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);remember();touched.clear();paint(e)};
+    canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))paint(e)};
+    $('cancelWorld').onclick=closeModal;
+    $('applyWorld').onclick=()=>{
+      pushUndo();draft.weather=$('weather').value;level.world=draft;
+      closeModal();afterLoad();log('World updated. Play to explore it.','ok');
+    };
+    draw();
+  };
   function saveAs() {
     const all = saves(); if (!all) return; all[level.name] = level;
     try { localStorage.setItem('forge-studio-saves', JSON.stringify(all)); log('💾 Saved "' + level.name + '" on this device.', 'ok'); } catch (e) { log('Could not save: storage is full.', 'warn'); }
@@ -442,7 +508,7 @@
     };
   }
   async function encodeLevel(l) {
-    const slim = { v: 1, name: l.name, sky: l.sky, parts: l.parts.map((p) => { const o = { n: p.name, s: p.shape[0], p: p.pos, z: p.size, c: p.color.slice(1), m: p.material[0], t: p.type }; if (!p.collide) o.x = 0; if (p.move.some((v) => v)) { o.mv = p.move; o.mt = p.moveTime; } if (p.spin) o.sp = p.spinSpeed; return o; }) };
+    const slim = { v: 1, name: l.name, sky: l.sky, world:l.world, parts: l.parts.map((p) => { const o = { n: p.name, s: p.shape[0], p: p.pos, z: p.size, c: p.color.slice(1), m: p.material[0], t: p.type }; if (!p.collide) o.x = 0; if (p.move.some((v) => v)) { o.mv = p.move; o.mt = p.moveTime; } if (p.spin) o.sp = p.spinSpeed; return o; }) };
     const bytes = new TextEncoder().encode(JSON.stringify(slim));
     const cs = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
     const buf = new Uint8Array(await new Response(cs).arrayBuffer());
@@ -454,7 +520,7 @@
     const ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
     const slim = JSON.parse(await new Response(ds).text());
     const SH = { b: 'block', s: 'sphere', c: 'cylinder' }, MT = { p: 'plastic', n: 'neon', c: 'checker', g: 'glass' };
-    return { v: 1, name: slim.name, sky: slim.sky, parts: (slim.parts || []).map((o) => ({ name: o.n, shape: SH[o.s] || 'block', pos: o.p, size: o.z, color: '#' + o.c, material: MT[o.m] || 'plastic', type: o.t, collide: o.x !== 0, move: o.mv || [0, 0, 0], moveTime: o.mt || 4, spin: !!o.sp, spinSpeed: o.sp || 1.5 })) };
+    return { v: 1, name: slim.name, sky: slim.sky, world:slim.world, parts: (slim.parts || []).map((o) => ({ name: o.n, shape: SH[o.s] || 'block', pos: o.p, size: o.z, color: '#' + o.c, material: MT[o.m] || 'plastic', type: o.t, collide: o.x !== 0, move: o.mv || [0, 0, 0], moveTime: o.mt || 4, spin: !!o.sp, spinSpeed: o.sp || 1.5 })) };
   }
   window.ForgeStudioCodec = { encodeLevel, decodeLevel };
   async function share() {

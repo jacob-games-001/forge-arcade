@@ -49,6 +49,63 @@
   class Spin extends Component { constructor(speed) { super(); this.speed = speed; } update(dt) { this.entity.rotation[1] += this.speed * dt; } }
   class Bob extends Component { start() { this.y = this.entity.position[1]; this.t = Math.random() * 6; } update(dt) { this.t += dt; this.entity.position[1] = this.y + Math.sin(this.t * 2.5) * 0.25; this.entity.rotation[1] += dt * 2; } }
 
+  // A tile is 4 world units. Lower six bits hold the height, then water or tree.
+  function readWorld(raw) {
+    if (!raw || !Array.isArray(raw.cells) || raw.cells.length !== 225) return null;
+    return {weather:['rain','snow'].includes(raw.weather)?raw.weather:'clear',
+      cells:raw.cells.map(v=>Number.isInteger(v)&&v>=0&&v<=144&&(v&63)<=16?v:0)};
+  }
+  function buildWorld(scene,raw,container) {
+    const data=readWorld(raw),made=[],lakes=[];
+    if(!data)return {update(){},stop(){}};
+    function put(name,mesh,position,scale,tint,solid=false){
+      const e=scene.spawn({name,mesh,position,scale,color:lin(tint),solid});
+      made.push(e);return e;
+    }
+    data.cells.forEach((v,i)=>{
+      if(!v)return;
+      const x=(i%15-7)*4,z=(Math.floor(i/15)-7)*4,h=(v&63)*.5;
+      if(h)put('Terrain',Mesh.shared.box,[x,h/2,z],[4,h,4],
+        data.weather==='snow'?'#e4eff3':h>5?'#8e897d':h>2?'#718948':'#83a958',true);
+      if(v&64){
+        const lake=put('Water',Mesh.shared.box,[x,h+.06,z],[4,.12,4],'#249cbd');
+        Object.assign(lake,{opacity:.75,roughness:.09,metalness:.32,clearcoat:.86});
+        lakes.push([lake,h,i]);
+      }
+      if(v&128){
+        const s=.82+(i*71%29)*.016;
+        put('Trunk',cylinderMesh(),[x,h+s,z],[.45,2*s,.45],'#704831',true);
+        put('Crown',Mesh.shared.sphere,[x,h+2.9*s,z],[2.9*s,3.7*s,2.9*s],data.weather==='snow'?'#c7dada':i%2?'#357755':'#2b6344');
+      }
+    });
+    const snow=data.weather==='snow';
+    let canvas,ctx,drops=[],time=0;
+    if(data.weather!=='clear'){
+      canvas=document.createElement('canvas');canvas.className='worldWeather';
+      canvas.style.cssText='position:'+(container?'absolute':'fixed')+';inset:0;width:100%;height:100%;pointer-events:none;z-index:2';
+      (container||document.body).append(canvas);ctx=canvas.getContext('2d');
+      drops=Array.from({length:snow?130:210},()=>[Math.random(),Math.random(),.45+Math.random()*.55]);
+    }
+    return {
+      update(dt){
+        time+=dt;
+        for(const [water,y,i] of lakes)water.position[1]=y+.065+.022*Math.sin(time*2+i*.75);
+        if(!canvas)return;
+        const w=canvas.clientWidth,h=canvas.clientHeight;
+        if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+        ctx.clearRect(0,0,w,h);ctx.strokeStyle=snow?'#ffffffce':'#b0dafb99';ctx.lineWidth=snow?2:1;
+        ctx.beginPath();
+        for(const d of drops){
+          const s=d[2];d[1]=(d[1]+dt*s*(snow ? .18 : 1.32))%1;
+          d[0]=(d[0]+dt*s*(snow ? .024 : .13))%1;
+          const x=w*d[0]+(snow?Math.sin(time+d[1]*6)*12:0),y=d[1]*h;
+          ctx.moveTo(x,y);ctx.lineTo(x+(snow?0:3*s),y+(snow?3:19)*s);
+        }
+        ctx.stroke();
+      },
+      stop(){canvas?.remove();for(const e of made)e.destroy()}
+    };
+  }
   // Build the level into the engine's scene and run it. Returns { stop() }.
   function start(eng, level, opts) {
     opts = opts || {};
@@ -86,6 +143,7 @@
       <span class="fs-title"></span><small class="fs-stats"></small>`;
     hud.querySelector('.fs-title').textContent = level.name || 'My game';
     const root = opts.container || document.body, inside = !!opts.container;
+    const world=buildWorld(scene,level.world,opts.container);
     root.appendChild(hud);
     const toastEl = document.createElement('div'); toastEl.className = 'fs-toast'; toastEl.style.opacity = 0; root.appendChild(toastEl);
     if (inside) { hud.style.position = 'absolute'; toastEl.style.position = 'absolute'; }
@@ -96,6 +154,7 @@
     const near = (a, b, pad) => { const A = a.bounds(), B = b.bounds(); for (let k = 0; k < 3; k++) { A.min[k] -= pad; A.max[k] += pad; } return Physics.overlap(A, B); };
     const prevUpdate = eng.onUpdate;
     eng.onUpdate = (dt) => {
+      world.update(dt);
       if (won) return;
       time += dt;
       for (const k of kills) if (near(player, k, 0.06)) { Audio.tone({ freq: 220, to: 80, duration: 0.25, type: 'sawtooth', volume: 0.4 }); ctl.respawn(); toast('Ouch! 💥'); }
@@ -131,7 +190,7 @@
     return {
       player, controller: ctl, restart,
       stop() {
-        eng.onUpdate = prevUpdate;
+        world.stop();eng.onUpdate = prevUpdate;
         for (const e of made) e.destroy();
         for (const c of coins) c.destroy();
         hud.remove(); toastEl.remove(); if (winEl) winEl.remove();
@@ -139,5 +198,5 @@
       },
     };
   }
-  window.ForgeStudioRuntime = { start, styleEntity, applySky, meshFor, lin, SKIES };
+  window.ForgeStudioRuntime = { start, buildWorld, readWorld, styleEntity, applySky, meshFor, lin, SKIES };
 })();

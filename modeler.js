@@ -170,11 +170,11 @@ function starter(type){
  return p;
 }
 
-const lightingDefaults={azimuth:119,elevation:48,power:1.1,fill:.88,rim:.38,shadow:.8,softness:1.45,reflection:.42,floor:true};
+const lightingDefaults={azimuth:119,elevation:48,power:1.1,fill:.88,rim:.38,ao:0,shadow:.8,softness:1.45,reflection:.42,floor:true};
 const channels=[
  ['azimuth','Direction',0,360,1],['elevation','Height',5,89,1],
  ['power','Key light',0,3,.05],['fill','Ambient fill',0,2,.01],['rim','Rim light',0,2,.01],
- ['shadow','Shadow strength',0,1,.01],['softness','Shadow softness',0,3,.05],
+ ['ao','Contact shading (AO)',0,1,.05],['shadow','Shadow strength',0,1,.01],['softness','Shadow softness',0,3,.05],
  ['reflection','Floor reflection',0,1,.01]
 ];
 const skies={Studio:[[.036,.047,.071],[.42,.46,.56],[1.18,1.12,1.04]],Sunset:[[.13,.066,.08],[.53,.32,.37],[1.42,.75,.4]],Midnight:[[.007,.012,.035],[.15,.23,.4],[.33,.65,1.44]]};
@@ -763,6 +763,34 @@ $('catchDemo').onclick=()=>{
      insert(a);frame=0;tab='Hands';joint=rig.bones.findIndex(b=>b.name==='Right forearm');
     });yaw=pi-.47;pitch=.11;focus();$('play').click();
   };
+// Fit a Y-up, X-spread rest skeleton in the mesh's local coordinates.
+$('fitHuman').onclick=()=>change(()=>{
+ const o=active();
+ if(!o||o.rig||o.holds)throw Error('Choose an unrigged mesh without grips.');
+ const ps=o.geometry.points,min=[Infinity,Infinity,Infinity],max=min.map(()=>-Infinity);
+ for(const p of ps)p.forEach((v,i)=>{min[i]=Math.min(v,min[i]);max[i]=Math.max(v,max[i])});
+ const span=V.sub(max,min);
+ if(Math.min(span[0],span[1])<.001)throw Error('Use a Y-up mesh with arms extended across X.');
+ const pt=(x,y,z=0)=>[x+.5,y,z+.5].map((v,i)=>min[i]+v*span[i]);
+ const bones=[];
+ const bone=(name,parent,a,b)=>bones.push({name,parent,a,b})-1;
+ const hips=bone('Hips',-1,pt(0,.5),pt(0,.58));
+ const spine=bone('Spine',hips,pt(0,.58),pt(0,.81));
+ bone('Head',spine,pt(0,.81),pt(0,.98));
+ for(const s of [-1,1]){
+  const side=s===1?'Right ':'Left ';
+  const arm=bone(side+'upper arm',spine,pt(s*.105,.81),pt(s*.275,.81));
+  const fore=bone(side+'forearm',arm,pt(s*.275,.81),pt(s*.43,.81));
+  bone(side+'palm',fore,pt(s*.43,.81),pt(s*.5,.81));
+  const thigh=bone(side+'thigh',hips,pt(s*.058,.5),pt(s*.062,.27,-.045));
+  const shin=bone(side+'shin',thigh,pt(s*.062,.27,-.045),pt(s*.065,.045));
+  bone(side+'foot',shin,pt(s*.065,.045),pt(s*.065,.025,-.42));
+ }
+ delete o.physics;
+ o.rig={bones,weights:Rig.bind(ps,bones),pose:Array(bones.length*3+3).fill(0)};
+ for(const k of o.keys)k.pose=o.rig.pose.slice();
+ joint=4;tab='Pose';
+});
 $('bind').onclick=()=>change(fitRig);
 $('boneList').onchange=e=>{joint=+e.target.value;update();draw()};
 $('weightValue').oninput=e=>$('influence').value=Math.round(e.target.value*100)+'%';
@@ -772,7 +800,7 @@ function rigPanel(o){
  if(!show)return;
  $('inspector').hidden=true;
  const r=o?.rig,panel=$('rigControls'),list=$('boneList');
- $('rigSetup').hidden=!!r;$('bind').disabled=!o;$('rigBody').hidden=!r;
+ $('rigSetup').hidden=!!r;$('fitHuman').disabled=$('bind').disabled=!o;$('rigBody').hidden=!r;
  $('scatterBox').replaceChildren();
  function slider(name,value,min,max,step,set,parent=panel){
   const label=el('label',name),out=el('output'),input=el('input');
@@ -870,7 +898,7 @@ function rigPanel(o){
 function validate(p){
  if(!p||p.format!=='forge-model-1'||!Array.isArray(p.objects)||p.objects.length>500||!Object.hasOwn(skies,p.light)||typeof p.name!=='string')throw Error('Choose a Forge model project or OBJ.');
  if(p.lighting!==undefined){
-  const l=p.lighting;
+  const l=p.lighting;if(l&&typeof l==='object')l.ao??=0;
   if(!l||typeof l.floor!=='boolean'||channels.some(([k,,min,max])=>!Number.isFinite(l[k])||l[k]<min||l[k]>max))throw Error('Invalid lighting settings.');
  }
  const vector=v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6);
@@ -887,7 +915,10 @@ function validate(p){
      o.previousSurface!=null&&Object.keys(material).some(k=>!Number.isFinite(o.previousSurface[k])||o.previousSurface[k]<0||o.previousSurface[k]>1)||
      o.originalColor!=null&&(!vector(o.originalColor)||o.originalColor.some(x=>x<0||x>1)))throw Error('Invalid texture settings.');
   if(o.physics&&(!['dynamic','static'].includes(o.physics)||o.rig)||o.bounce!=null&&!(Number.isFinite(o.bounce)&&o.bounce>=0&&o.bounce<=1))throw Error('Invalid physics settings.');
-  Model.validate(o.geometry);total+=o.geometry.points.length;
+  Model.validate(o.geometry);
+  const mask=o.geometry.mask;
+  if(mask!=null&&(!Array.isArray(mask)||mask.length!==o.geometry.points.length||mask.some(v=>v!==0&&v!==1)))throw Error('Clear the sculpt mask before editing topology.');
+  total+=o.geometry.points.length;
   if(total>250000||typeof o.name!=='string'||!vector(o.color)||o.color.some(x=>x<0||x>1)||typeof o.visible!=='boolean'||!Array.isArray(o.keys)||o.keys.length>121||Object.keys(material).some(k=>!(Number.isFinite(o[k])&&o[k]>=0&&o[k]<=1)))throw Error('Invalid material, animation or scene size.');
   for(const t of [o,...o.keys])if(!props.every(k=>vector(t[k]))||t.scale.some(n=>n<.001))throw Error('Invalid transform.');
   if(o.scatter!=null&&(!Number.isFinite(o.scatter)||o.scatter<0||o.scatter>1))throw Error('Invalid scattering.');
@@ -1023,7 +1054,7 @@ function draw(){
  renderer.textureFocus=active()?.texture||0;
  renderer.reflectionFocus=objects[index];
  renderer.render(scene);textureStatus();
- if(grid&&$('lighting').hidden){
+ if(grid&&!busy&&$('lighting').hidden){
   const step=10**Math.floor(Math.log10(radius/3)),cx=Math.round(target[0]/step),cz=Math.round(target[2]/step);
   for(let i=-16;i<=16;i++)for(let j=-16;j<16;j++){
    const x=(cx+i)*step,z=(cz+j)*step,u=(cx+j)*step,v=(cz+i)*step;
@@ -1037,12 +1068,12 @@ function draw(){
  if(!$('lighting').hidden){
   $('hint').textContent='Lighting preview · Drag to orbit · Wheel to zoom';return;
  }
- if(!o||!o.visible||playing)return;
+ if(!o||!o.visible||playing||busy)return;
  const m=objects[index].worldMatrix(),g=o.geometry,mode=$('mode').value;
  const grip=held(o,frame);
  if(grip){$('hint').textContent='Held by '+doc.objects[grip.owner].name+' · Edit in Character → Hands';return}
  if(!$('rigPanel').hidden){showRig(objects[index]);$('hint').textContent=tab==='Weights'?'Drag to paint · Option-drag to orbit':'Character · Drag joints in Pose · Wheel to zoom';return}
- if(mode==='Sculpt'&&!wire)return;
+ if(mode==='Sculpt'){showMask(o,m);if(!wire)return}
  projected=g.points.map(p=>project(point(m,p)));
  if(wire||mode!=='Object'){
   ctx.beginPath();
@@ -1501,7 +1532,7 @@ $('startBall').onclick=()=>{
 $('sculpt').onclick=()=>setSculpt(!sculpting());
 $('finishSculpt').onclick=()=>setSculpt(false);
 $('refine').onclick=()=>$('divide').click();
-for(const name of ['Draw','Push','Grab','Smooth','Flatten','Inflate']){
+for(const name of ['Draw','Clay','Push','Grab','Smooth','Flatten','Inflate','Mask','Unmask']){
  const b=el('button',name);b.dataset.tool=name;
  b.onclick=()=>{
   for(const other of $('brushes').children)other.setAttribute('aria-pressed',other===b);
@@ -1554,14 +1585,59 @@ function brushHit(d,x,y){
  const units=factor*(ortho?1:best);
  return {center:V.add(origin,V.scale(ray,best)),normal,units,r:d.size*units};
 }
+// Bisect shared edges intersecting the dab. Split every incident triangle,
+// including boundary neighbors, to avoid cracks between detail levels.
+function refineDab(g,d,budget){
+ const {points,faces}=g,mid=new Map(),next=points.slice(),out=[];
+ const centers=d.signs.map(sign=>d.first.center.map((v,k)=>v*sign[k]));
+ const limit=Math.min(65535,budget,points.length+4096);
+ const split=(i,j)=>{
+  const id=Math.min(i,j)*65536+Math.max(i,j);
+  if(mid.has(id))return mid.get(id);
+  let m=-1;
+  if(next.length<limit){
+   const a=points[i],b=points[j],p=V.lerp(a,b,.5);
+   const len2=a.reduce((n,v,k)=>n+((v-b[k])*d.scale[k])**2,0);
+   if(len2>(d.first.r*.12)**2&&centers.some(c=>p.reduce((n,v,k)=>n+(v*d.scale[k]-c[k])**2,0)<d.first.r**2*1.8))
+    m=next.push(p)-1;
+  }
+  mid.set(id,m);return m;
+ };
+ for(let i=0;i<faces.length;i+=3){
+  const a=faces[i],b=faces[i+1],c=faces[i+2],ab=split(a,b),bc=split(b,c),ca=split(c,a);
+  const count=(ab>=0)+(bc>=0)+(ca>=0);
+  if(count===3)out.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca);
+  else if(count===0)out.push(a,b,c);
+  else{
+   const v=[a,b,c],m=[ab,bc,ca],k=m.findIndex((n,t)=>n>=0&&m[(t+2)%3]<0);
+   const x=v[k],y=v[(k+1)%3],z=v[(k+2)%3],u=m[k],w=m[(k+1)%3];
+   out.push(x,u,z);
+   if(w<0)out.push(u,y,z);else out.push(u,y,w,u,w,z);
+  }
+ }
+ if(out.length>600000||next.length===points.length)return g;
+ return {points:next,faces:out};
+}
+$('unmask').onclick=()=>change(()=>{delete active().geometry.mask});
+function showMask(o,m){
+ const g=o.geometry;if(!g.mask)return;
+ ctx.fillStyle='#57d6ffb0';let shown=0;
+ for(let i=0;i<g.mask.length;i++)if(g.mask[i]){
+  const p=project(point(m,g.points[i]));
+  if(p){ctx.fillRect(p[0]-2,p[1]-2,4,4);shown++}
+ }
+ $('hint').textContent=shown+' masked vertices · Paint Unmask or clear mask';
+}
+
 function prepareSculpt(d){
  const o=active();let g=o.geometry;
  const spare=250000-doc.objects.reduce((sum,p)=>sum+p.geometry.points.length,0)+g.points.length;
- if($('autoDetail').checked){
+ if(!g.mask&&$('autoDetail').checked){
   while(g.points.length<1800&&g.faces.length<12000){
    const next=Model.subdivide(g);if(next.points.length>spare)break;g=next;
   }
  }
+ if(!g.mask&&$('localDetail').checked&&d.brush!=='Unmask')g=refineDab(g,d,spare);
  if(g!==o.geometry){o.geometry=g;const e=objects[index];renderer.disposeMesh(e.mesh);e.mesh=Model.mesh(g)}
  // Keep split normals on hard edges but move coincident positions as one.
  const groups=new Map();
@@ -1608,6 +1684,15 @@ function sculptDab(d,hit,x,y){
    max=Math.max(max,weight);sum+=weight;
   }
   if(!sum)continue;
+  if(d.brush==='Mask'||d.brush==='Unmask'){
+   if(max>.025){
+    g.mask??=Array(g.points.length).fill(0);
+    for(const j of v.indices)g.mask[j]=Number(d.brush==='Mask');
+    d.changed=true;
+   }
+   continue;
+  }
+  if(g.mask?.[i])continue;
   let move=[dx/sum,dy/sum,dz/sum],gain=d.strength*max;
   if(d.brush==='Smooth'){
    if(!v.neighbors.size)continue;
@@ -1617,6 +1702,11 @@ function sculptDab(d,hit,x,y){
     for(let k=0;k<3;k++)mean[k]+=q[k]*d.scale[k]/v.neighbors.size;
    }
    move=V.sub(mean,[a,b,c]);gain*=.9;
+  }else if(d.brush==='Clay'){
+   // Build toward an offset plane, keeping the tops of overlapping dabs flat.
+   const plane=mirrors.reduce((a,m)=>V.dot(m.n,move)>V.dot(a.n,move)?m:a);
+   const height=V.dot(plane.n,V.sub([a,b,c],plane.center));
+   move=plane.n;gain*=Math.max(0,.22*hit.r-height);
   }else if(grab)gain*=1.6;
   else if(d.brush!=='Flatten'){
    if(d.brush==='Inflate'){
@@ -1629,6 +1719,7 @@ function sculptDab(d,hit,x,y){
   const q=V.add([a,b,c],V.scale(move,gain)).map((n,k)=>clamp(n/d.scale[k],-100000,100000));
   changes.push([v,q]);
  }
+ if(g.mask&&!g.mask.some(Boolean))delete g.mask;
  if(d.symAxes){
   const changed=new Map(changes);
   for(const [v,q] of changes){
@@ -1668,7 +1759,10 @@ function sculptStroke(d,x,y){
 }
 function refreshSculpt(){
  const e=objects[index],g=active().geometry;
- renderer.disposeMesh(e.mesh);e.mesh=Model.mesh(g);draw();
+ if(!['Mask','Unmask'].includes($('brushes').dataset.tool)){
+  renderer.disposeMesh(e.mesh);e.mesh=Model.mesh(g);
+ }
+ draw();
 }
 function startSculpt(x,y,id){
  if(active()?.rig){note('Remove the rig before changing topology.');return false}
@@ -2013,7 +2107,7 @@ $('obj').onclick=()=>{
 document.addEventListener('keydown',e=>{
  if(busy){if(e.key==='Escape')stopWork=true;return}
  if(drag&&e.key==='Escape'){cancelTransform();e.preventDefault();return}
- if(sketch.open||chooser.open||library.open||drag||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ if($('welcome').open||sketch.open||chooser.open||library.open||drag||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(!mod&&k==='tab'&&!e.shiftKey&&['BODY','CANVAS'].includes(e.target.tagName)){e.preventDefault();document.body.classList.toggle('clean');return}
  if(!mod&&k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();$('play').click();return}
@@ -2022,7 +2116,7 @@ document.addEventListener('keydown',e=>{
 });
 $('physics').onchange=()=>change(()=>{if($('physics').value==='off')delete active().physics;else active().physics=$('physics').value});
 $('bounce').onchange=()=>change(()=>active().bounce=+$('bounce').value);
-const panels={curves:'Animation curves',film:'Camera',workspace:'Layout',exchange:'Export 3D'};
+const panels={curves:'Animation curves',film:'Forge Render',workspace:'Layout',exchange:'Export 3D'};
 let pane='',busy=false,stopWork=false,interval=-1;
 function openPane(id){
  pause();pane=id;
@@ -2206,4 +2300,95 @@ $('fbxFile').onclick=()=>exportScene('fbx');
 if(!doc.objects.length){target=[0,0,0];radius=4}
 rebuild();focus(true);new ResizeObserver(draw).observe(overlay);
 
+// Frame-by-frame VP8 encoding keeps the timeline independent of GPU speed.
+function webMovie(width,height,frames){
+ const bytes=(n,count)=>Uint8Array.from({length:count},(_,i)=>Math.floor(n/256**(count-i-1))&255);
+ const txt=s=>new TextEncoder().encode(s);
+ const element=(tag,...data)=>{
+  const body=new Blob(data);
+  if(body.size>=0xfffffff)throw Error('Shorten this clip or lower viewport quality.');
+  return new Blob([bytes(tag,Math.ceil(tag.toString(16).length/2)),bytes(0x10000000+body.size,4),body]);
+ };
+ const num=(tag,v)=>element(tag,bytes(v,4));
+ const header=element(0x1a45dfa3,num(0x4286,1),num(0x42f7,1),num(0x42f2,4),num(0x42f3,8),
+  element(0x4282,txt('webm')),num(0x4287,2),num(0x4285,2));
+ const duration=new DataView(new ArrayBuffer(8));duration.setFloat64(0,1000*frames.length/24);
+ const info=element(0x1549a966,num(0x2ad7b1,1000000),element(0x4489,duration),
+  element(0x4d80,txt('Forge')),element(0x5741,txt('Forge Studio')));
+ const video=element(0xe0,num(0xb0,width),num(0xba,height));
+ const track=element(0x1654ae6b,element(0xae,num(0xd7,1),num(0x73c5,1),num(0x83,1),
+  num(0x23e383,41666667),element(0x86,txt('V_VP8')),video));
+ const blocks=frames.map((data,i)=>element(0xa3,bytes(129,1),bytes(Math.round(i*1000/24),2),bytes(128,1),data));
+ return new Blob([header,element(0x18538067,info,track,element(0x1f43b675,num(0xe7,0),...blocks))],{type:'video/webm'});
+}
+$('videoOut').onclick=()=>work(async report=>{
+ const lo=$('firstFrame').valueAsNumber,hi=$('lastFrame').valueAsNumber;
+ if(![lo,hi].every(Number.isInteger)||lo<0||hi>120||lo>hi)throw Error('Select a frame range between 0 and 120.');
+ const frames=[],out=el('canvas'),g=out.getContext('2d',{alpha:false}),src=$('gl');
+ sim=null;
+ for(frame=lo;frame<=hi;frame++){
+  await report('Forge Render · Frame '+(frame-lo+1)+' of '+(hi-lo+1));
+  viewAt(frame);draw();
+  if(frame===lo){out.width=src.width;out.height=src.height}
+  g.drawImage(src,0,0,out.width,out.height);
+  const blob=await new Promise(done=>out.toBlob(done,'image/webp',.94));
+  if(blob?.type!=='image/webp')throw Error('WebP encoding unavailable. Try Chrome for video export.');
+  const data=new DataView(await blob.arrayBuffer());let chunk;
+  for(let p=12;p+8<=data.byteLength;){
+   const size=data.getUint32(p+4,true);
+   if(data.getUint32(p)===0x56503820){chunk=blob.slice(p+8,p+8+size);break}
+   p+=8+size+(size%2);
+  }
+  if(!chunk)throw Error('Browser did not provide VP8 frames.');
+  frames.push(chunk);
+ }
+ if(!stopWork)download(webMovie(out.width,out.height,frames),'webm');
+});
+$('retime').onclick=()=>change(()=>{
+ const to=$('moveTo').valueAsNumber,k=doc.camera?.find(k=>k.frame===frame);
+ if(!k)throw Error('Select an existing camera key first.');
+ if(!Number.isInteger(to)||to<0||to>120||doc.camera.some(t=>t.frame===to))throw Error('Choose an empty frame from 0 to 120.');
+ k.frame=frame=to;doc.camera.sort((a,b)=>a.frame-b.frame);viewAt(frame,true);
+});
+for(const id of ['beauty','drama'])$(id).onclick=()=>change(()=>{
+ doc.light=id==='drama'?'Sunset':'Studio';
+ doc.lighting={...lightingDefaults,ao:.85,softness:2.5,reflection:.55,
+  ...(id==='drama'?{azimuth:248,elevation:21,rim:.84,fill:.58,power:1.65}:{})};
+});
+$('walk').onclick=()=>{
+ change(()=>{
+  const o=actor();o.name='Walk cycle';o.rig.cape=false;
+  if(objects.length)o.position[0]=bounds(objects.map((_,i)=>i))[1][0]+1;
+  for(let f=0;f<=120;f+=3){
+   const t=f*pi/12,pose=o.rig.pose.slice(),position=o.position.slice();
+   position[1]+=.046*(1-Math.cos(2*t));
+   o.rig.bones.forEach(({name},i)=>{
+    const side=name.startsWith('Left')?1:-1,phase=side*Math.cos(t),bend=Math.max(0,side*Math.sin(t));
+    if(name.endsWith('thigh'))pose[3*i]=24*phase+12*bend;
+    if(name.endsWith('shin'))pose[3*i]=-6-45*bend;
+    if(name.endsWith('foot'))pose[3*i]=-24*phase+6+24*bend;
+    if(name.endsWith('upper arm'))pose[3*i]=-19*phase;
+    if(name.endsWith('forearm'))pose[3*i]=14-7*phase;
+    if(name==='Spine')pose[3*i+1]=6*Math.cos(t);
+   });
+   o.keys.push({frame:f,position,rotation:o.rotation.slice(),scale:o.scale.slice(),pose});
+  }
+  insert(o);frame=0;joint=1;tab='Pose';
+ });
+ yaw=pi-.8;pitch=.08;focus();openRig(false);$('play').click();
+};
+const home=$('welcome');
+$('homeStudio').onclick=()=>{pause();home.showModal()};
+$('resume').onclick=()=>home.close();
+$('fromShape').onclick=()=>{
+ home.close();
+ if(doc.objects.length){
+  const o=object('Sculpt sphere',Mesh.shared.box,'#d29775',target.slice());
+  o.geometry=makeBall();change(()=>insert(o));setSculpt(true);focus();
+ }else $('startBall').click();
+};
+for(const [id,action] of [['fromMotion','walk'],['fromFile','open']])$(id).onclick=()=>{home.close();$(action).click()};
+$('skipHome').onchange=()=>{try{localStorage.setItem('forge-skip-home',String($('skipHome').checked))}catch{}};
+try{$('skipHome').checked=localStorage.getItem('forge-skip-home')==='true'}catch{}
+if(!doc.objects.length&&!$('skipHome').checked&&!window.solarSample)home.showModal();
 })();
