@@ -3,6 +3,14 @@ window.studioArchive = {
   "allBytes": 3744543,
   "builds": [
     {
+      "version": "1.1 Lite",
+      "build": 2,
+      "name": "Forge-Studio-1.1-Lite-b2.zip",
+      "bytes": 1386764,
+      "summary": "Inflate sketches into rounded solids and carve custom grooves directly into models.",
+      "tier": "lite"
+    },
+    {
       "version": "1.0 Lite",
       "build": 1,
       "name": "Forge-Studio-1.0-Lite-b1.zip",
@@ -83,7 +91,7 @@ window.studioArchive = {
       "retired": false
     },
     "lite": {
-      "label": "v1.0 Lite",
+      "label": "v1 Lite",
       "cents": 799,
       "retired": false
     }

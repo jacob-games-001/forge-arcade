@@ -29,7 +29,7 @@
       </div>
       <div class="va-offers">
         <strong>One-time purchases · USD</strong>
-        <p>Lite has a separate one-time price. New Astra versions start at $29.99 and lower earlier full editions by $5, down to $4.99. Updates to the same version don’t change prices.</p>
+        <p>One Lite purchase includes v1.0 and v1.1. Existing owners can sign in to download the update for free. New Astra versions start at $29.99 and lower earlier full editions by $5, down to $4.99. Updates to the same version don’t change prices.</p>
         <p class="va-costs"></p>
         <p>Keep access to every build you buy.</p>
         <p class="va-status" role="status"></p>
@@ -121,7 +121,7 @@
       const row=document.createElement('article');
       row.className='va-row';
       row.setAttribute('aria-label',`Version ${b.version}, build ${b.build}`);
-      row.innerHTML=`<div><b>${b.tier==='astra'?'v1.2 Astra.'+b.version.split('.').pop():b.tier?labels[b.tier]:'v'+b.version}</b><span>Build ${b.build}</span><p></p></div>`;
+      row.innerHTML=`<div><b>${b.tier==='astra'?'v1.2 Astra.'+b.version.split('.').pop():b.tier==='lite'?'v'+b.version:b.tier?labels[b.tier]:'v'+b.version}</b><span>Build ${b.build}</span><p></p></div>`;
       const a=control(b);
       a.setAttribute('aria-label',`${a.textContent} Forge Studio ${b.version} build ${b.build} ZIP`);
       row.querySelector('p').textContent=b.summary;

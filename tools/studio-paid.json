@@ -41,8 +41,15 @@
   },
   {
     "tier": "lite",
-    "label": "v1.0 Lite",
+    "label": "v1 Lite",
     "builds": [
+      {
+        "version": "1.1 Lite",
+        "build": 2,
+        "name": "Forge-Studio-1.1-Lite-b2.zip",
+        "bytes": 1386764,
+        "summary": "Inflate sketches into rounded solids and carve custom grooves directly into models."
+      },
       {
         "version": "1.0 Lite",
         "build": 1,
