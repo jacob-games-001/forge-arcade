@@ -23,6 +23,7 @@
         <div class="va-title">Latest · v${latest.version}</div>
         <p>${latest.summary}</p>
         <div class="va-actions"></div>
+        <p>Current builds are free. Planned price for v1.0.0 · <strong>$29.99 USD</strong> one time.</p>
       </div>
       <p class="va-guide">Extract the ZIP and open <b>index.html</b> in your browser on Mac or Windows. Keep the folder together. Save a copy of your project before using an older build.</p>
       <div class="va-tools"><b>${versions.size} versions · ${builds.length} builds</b>
