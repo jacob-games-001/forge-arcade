@@ -1,0 +1,84 @@
+:root{--accent:#b7a5ff;--bg:#181921;--line:#353540;--muted:#adb0c2;color-scheme:dark}
+body{background:#101116;color:#edeef6;font:13px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+header,#left,#right,footer,.toolbar,#transformBar{background:#191a22}
+header{padding:10px 15px;gap:6px;background:#12131a}
+header strong{display:flex;align-items:center;gap:6px;font-size:14px}
+header strong i{display:inline-block;width:23px;height:23px;border-radius:50%;background:radial-gradient(circle at 64% 36%,#12131a 51%,transparent 55%),linear-gradient(145deg,#fff2ca,#f0ab80 32%,#9680fb 78%);box-shadow:0 1px 12px #c797ff40;margin-right:4px}
+header strong span{color:#c7baff;font-weight:650;letter-spacing:.02em}
+header small{font-size:11px}
+header a[href^="https"]{display:none}
+button,select,input,a{background:#252732;border-color:#383b4a;border-radius:7px;font-size:12px;padding:6px 9px}
+button:hover,select:hover,a:hover{background:#363749}
+button[aria-pressed=true],#tree div.active,#transformBar button[aria-pressed=true],#key{background:#373051;color:#d9d1ff;border-color:#6d609b}
+#tree div.active button{color:#e0d8ff}
+#save,#add,#whole,#createGen,#videoOut{background:#baaaff;color:#20183a;border-color:transparent;font-weight:680}
+#ribbon{display:flex;align-items:center;flex-wrap:wrap;background:#1b1c25;border-bottom:1px solid var(--line);padding:6px 12px;gap:8px}
+#tabs,#commands{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+#tabs button{color:#afb1c4;font-weight:580;background:none;border:1px solid transparent}
+#tabs button[aria-pressed=true]{background:#373051;color:#e3dbff}
+#tabs #findTool{color:#bab2d8;border:1px solid #403d50;margin-left:6px;font-weight:400}
+#commands{padding-left:10px;border-left:1px solid #464657}
+#commands button{font-size:12px;color:#e5e1ff;background:#2a2a39;border:1px solid #424154}
+#commands button:hover,#tabs button:hover{background:#403955}
+#commands button[aria-pressed=true]{border-color:#9481df;color:#d5caff}
+#left,#right{padding:14px}#left{gap:9px}#right h3,h2,h3{color:#bdbbd3;font-size:11px}
+#left h2{display:flex;justify-content:space-between;margin-bottom:1px}
+#right input[type=number]{max-width:80px}#right select{max-width:100%}
+#right details{border-top:1px solid #343543;padding:11px 0;margin:0}
+#props>details>summary{color:#d9d7e6;letter-spacing:.04em;font-weight:600;font-size:12px}
+#props>details[open]>summary{margin-bottom:10px}
+#stackRows>div{padding:8px 0;border-top:1px solid var(--line)}
+#stackRows select{width:100%;margin-top:5px}
+#studioPanel>div:first-child{position:sticky;top:-14px;background:#191a22;padding-block:10px;z-index:3}
+#view{background:#1d1f2e}
+#transformBar,.toolbar{padding:6px 10px;gap:5px}
+#transformBar{padding-top:0;border-bottom:1px solid var(--line)}
+#emptyScene{width:min(410px,85%);padding:24px;background:#171822e8;border:1px solid #494459;border-radius:18px;box-shadow:0 14px 50px #0003}
+#emptyScene button{font-weight:600;margin:4px;color:#e2dcff;border:1px solid #575068;background:#323047}
+#emptyScene #startDrawing{color:#211833;background:#c4b5ff}
+#emptyScene p{margin:5px auto 12px;color:#bdbacc}
+#toolBox{width:min(420px,90vw);border-radius:16px;background:#1b1c26;border:1px solid #535166;padding:16px}
+#toolBox input,#toolBox button{width:100%;padding:11px;text-align:left;margin-bottom:5px}
+#toolBox div{max-height:55vh;overflow:auto}#toolBox::backdrop{background:#050612aa}
+#tree div[hidden],#studioBar[hidden]{display:none!important}
+@media(max-width:1100px){#ribbon{display:block}#commands{margin-top:5px;border:0;padding-left:0}header{padding:6px}#tabs button{padding:5px 7px}}
+@media(min-width:781px) and (max-width:1000px){body:not(.clean):not(.noTree) main{grid-template-columns:155px minmax(0,1fr) 237px}}
+#emptyScene{width:min(410px,94%);padding:24px 23px;display:grid;grid-template-columns:1fr 1fr;gap:8px;top:49%;background:radial-gradient(ellipse at top right,#392c56,transparent 62%),#171824f7}
+#emptyScene[hidden]{display:none}
+#emptyScene small,#emptyScene h1,#emptyScene #sampleHouse,#emptyScene #startDrawing{grid-column:1/-1}
+#emptyScene small{color:#c0b4f0;font-size:10px;font-weight:650;letter-spacing:.19em;margin:0}
+#emptyScene h1{font-size:24px;letter-spacing:-.04em;margin:0 0 10px}
+#emptyScene button{margin:0;padding:11px 5px;width:100%;font-size:13px}
+#emptyScene #sampleHouse{background:transparent;border:0;color:#cbbdff;font-weight:500;padding-bottom:0}
+#buildPane label,#paramPane label{display:flex;align-items:center;justify-content:space-between;gap:7px;margin:10px 0}
+#buildPane label:has([type=checkbox]){justify-content:start}
+#buildPane select,#paramPane select{max-width:62%}
+#right #studioPanel .row:first-child #studioDone{width:auto}
+#filterScene{width:100%}
+@media(max-height:740px){#emptyScene{padding:13px;gap:5px}#emptyScene button{padding:6px 3px}#emptyScene h1{font-size:19px;margin:0}#emptyScene small{display:none}}
+
+#tree div{align-items:center;min-height:27px;border-radius:5px}
+#tree input{margin:0 3px;width:14px;height:14px;flex:none;cursor:pointer}
+#tree div button{padding:5px 3px}
+#tree .folder{background:#142239;margin-top:4px;font-weight:600}
+#tree .nested{margin-left:8px;border-left:1px solid #244569;padding-left:3px}
+#tree .marked{background:#103255}
+#tree>div.marked button{color:#d1ecff}
+#batchXYZ{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#batchXYZ input,#folderName,#viewName,#moveSet,#saveView,#matchSet{width:100%}
+#batchPane .row,#viewsPane .row,#saveView{margin-top:8px}
+#batchPane p,#viewsPane p{line-height:1.5;color:#a2b7d4}
+#savedViews button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis}
+#landMap{display:block;position:static;width:100%;height:auto;margin:10px 0;border-radius:12px;border:1px solid #315674;cursor:crosshair;touch-action:none}
+#paintTools{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#paintTools button{padding:6px 2px}
+#mapTip,#wildPane p,#repeatPane p{font-size:12px;color:#a5bfd5;line-height:1.4}
+#makeWild,#patternMake,#groundWild,#emptyScene #startWild{width:100%;background:linear-gradient(105deg,#1166dc,#068cba);font-weight:650;color:white;padding:10px;border-color:#3699ff;margin:8px 0}
+#emptyScene #startWild{grid-column:1/-1;margin:0}
+#biome{flex:1}#wildPane label,#repeatPane label{margin-block:10px}
+
+#tree .folder,#tree .marked{background:#373051}#tree .nested{border-color:#65588e}
+#viewTrack,#makeWild,#patternMake,#groundWild{background:#baaaff;color:#20183a;border-color:transparent;width:100%;margin-top:8px}
+#viewsPane p,#batchPane p,#wildPane p,#repeatPane p{color:var(--muted)}
+#landMap{border-color:var(--line)}#wildPane .row select{min-width:0;flex:1}
+#paintTools button{font-size:12px}

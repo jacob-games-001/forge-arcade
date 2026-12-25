@@ -1,0 +1,34 @@
+body.workshop #right,body:not(.workshop) #lab,body.clean #lab{display:none!important}
+#lab{padding:16px;border-left:1px solid var(--line);background:#191b26;overflow:auto}
+#lab button,#lab select,#lab input{width:100%;margin:4px 0;box-sizing:border-box}
+#lab button,#lab select{padding:10px;font-weight:600}
+#lab .primary,#labLaunch{background:var(--accent);color:#111822;font-weight:700}
+#lab label{display:block;margin:15px 0;color:#daddeb;font-size:12px}
+#lab output{float:right;color:var(--accent);font-variant-numeric:tabular-nums}
+#lab input{accent-color:var(--accent);padding:0}
+#lab p{color:#b6bdcc;line-height:1.55;font-size:12px}
+#lab .tag{font-size:10px;color:var(--accent);letter-spacing:2px;font-weight:750;margin:6px 0 12px}
+#labFeedback{color:#ffcf8e;line-height:1.5;margin:10px 0}
+#lab #labClose{width:auto;float:right;font-size:11px;padding:3px 6px;margin:0}
+body.nova{--accent:#70e7ca;--line:#2a3741;--bg:#131c23}
+.nova header,.nova #ribbon,.nova #left,.nova #right,.nova #lab,.nova footer{background:#111a21}
+.nova header strong span,.nova #lab h3,.nova #tree div.active button{color:var(--accent)}
+.nova header strong i{background:linear-gradient(130deg,#aeffea,#29bfb8);clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)}
+.nova button,.nova input,.nova select{background:#202c36;border-color:#34434c}
+.nova button:hover{background:#354653}
+.nova #save,.nova #add,.nova #key{background:var(--accent);color:#082620}
+.nova #tree div.active,.nova button[aria-pressed=true]{background:#173d3b;border-color:#358f80;color:#b6ffef}
+@media(min-width:1100px){.nova:not(.clean):not(.noTree) main{grid-template-columns:210px minmax(0,1fr) 288px}.nova #ribbon{padding:10px 14px}}
+
+#lab .node{padding:9px 10px;margin:9px 0;border-radius:8px;background:#20313c;border-left:3px solid #72e3cb}
+#lab .node label{margin:5px 0}
+#lab .node button{width:auto;padding:4px 7px;float:right}
+#lab .node select{padding:4px;font-size:11px}
+#lab .node b{line-height:30px;color:#bff4e7}
+#rayView{background:#101922;color:white;padding:14px;border:1px solid #344755;border-radius:14px;max-width:94vw}
+#rayView::backdrop{background:#070d14cb}
+#rayView canvas{display:block;max-width:86vw;max-height:72vh;margin:12px auto;border-radius:6px}
+#rayView button{margin-left:10px;float:right}
+#rayView canvas{position:static;width:auto;height:auto;object-fit:contain;clear:both;margin:20px auto 0}
+#rayView span{display:inline-block;line-height:30px;color:#a4ecdd;font-weight:600}
+#rayView button:disabled{opacity:.55}

@@ -13,22 +13,31 @@
     </div>
     <div class="va-content">
       <div class="va-latest">
-        <div class="va-title">Eclipse 2.3</div>
+        <div class="va-eyebrow">PUBLIC BETA 1</div>
+        <div class="va-title">Forge Studio Nova 3.9</div>
+        <p>Build with geometry nodes, try new surface finishes and render a scene from four angles. Explore 529 materials, including 64 Ultra 12K and 15 Ultra 16K previews.</p>
+        <div class="va-actions"><a class="va-primary" href="nova/modeler.html">Open Nova 3.9</a></div>
+        <div class="va-actions"><a href="nova/lantern.html">Explore Lantern Hill</a><a href="nova/ultra16.html">Try 16K materials</a></div>
+        <p>For full resolution, download the editor and the optional pack listed on your material. Browser previews use smaller maps. Ray tracing uses mesh colors.</p>
+        <div class="va-actions"><a href="https://github.com/jacob-games-001/forge-arcade/releases/tag/nova-3.9.0-beta.1">Texture packs &amp; instructions ↗</a></div>
+      </div>
+      <details style="margin-top:14px"><summary style="cursor:pointer;color:#92e0cf">Eclipse 2.3 and its Ultra pack</summary>
+       <div class="va-latest">
         <p>Draw a textured path, build a house or sculpt a landscape. Start in a desktop browser with WebGL 2. No sign-in or payment required.</p>
         <div class="va-actions"><a href="eclipse/modeler.html" class="va-primary">Open Eclipse 2.3</a></div>
         <p>The compact edition includes previews of all 14 Ultra materials. Get the full pack for original 12K color maps and offline access to all three Eclipse versions.</p>
         <a class="ultra">Download Eclipse Ultra · 1.09 GB</a>
       </div>
-      <p class="va-guide">On Mac or Windows, extract the whole ZIP and open <b>index.html</b>. Keep the folder together. Back up your project before opening it in an older version.</p>
+      </details><p class="va-guide">On Mac or Windows, extract the whole ZIP and open <b>index.html</b>. Keep the folder together. Back up your project before opening it in an older version.</p>
       <div class="va-tools"><b aria-live="polite"></b>
-        <select aria-label="Filter Studio builds"><option value="">All editions</option><option>Eclipse</option><option>Astra</option><option>Lite</option></select>
+        <select aria-label="Filter Studio builds"><option value="">All editions</option><option>Nova</option><option>Eclipse</option><option>Astra</option><option>Lite</option></select>
       </div>
       <div class="va-list"></div>
       ${trigger?'<a href="versions.html">All downloads ↗</a>':'<footer class="va-farewell">Studio v1.0 and earlier are retired. You can keep using any copies you already downloaded.</footer>'}
     </div>`;
   function download(b){
     const a=document.createElement('a');
-    a.href=(b===latest?'studio-downloads/':release)+b.name;
+    a.href=b.url||((b.version==='2.3.0 Eclipse'?'studio-downloads/':release)+b.name);
     a.download=b.name;
     a.textContent='↓ ZIP · '+(b.bytes/1e6).toFixed(1)+' MB';
     a.setAttribute('aria-label','Download free '+b.version+' ZIP');

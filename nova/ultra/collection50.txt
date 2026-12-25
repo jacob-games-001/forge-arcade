@@ -1,0 +1,54 @@
+Nova • Ultra 12K • 50 materials
+Color originals and 2K displacement maps by ambientCG, CC0 1.0
+https://docs.ambientcg.com/license/
+
+465  Ivory guide strips  12288 × 3072  https://ambientcg.com/view?id=TactilePaving007
+466  Parquet · 042  12288 × 6144  https://ambientcg.com/view?id=WoodFloor042
+467  Rock garden trail  12288 × 6144  https://ambientcg.com/view?id=Pathway001
+468  Parquet · 044  12288 × 6144  https://ambientcg.com/view?id=WoodFloor044
+469  Mossy orange brick  12288 × 6144  https://ambientcg.com/view?id=Bricks079
+470  Pale cliff  12288 × 6144  https://ambientcg.com/view?id=Rock027
+471  Light concrete render  12288 × 6144  https://ambientcg.com/view?id=Concrete034
+472  Factory red brick  12288 × 6144  https://ambientcg.com/view?id=Bricks085
+473  Sunset brick  12288 × 6144  https://ambientcg.com/view?id=Bricks086
+474  Modern brickwork  12288 × 6144  https://ambientcg.com/view?id=Bricks072
+475  Medieval sandstone  12288 × 6144  https://ambientcg.com/view?id=Bricks083
+476  Weathered brickwork  12288 × 6144  https://ambientcg.com/view?id=Bricks078
+477  Honey sandstone  12288 × 6144  https://ambientcg.com/view?id=Bricks084
+478  Taupe masonry  12288 × 6144  https://ambientcg.com/view?id=Bricks098
+479  Arched cobbles  12288 × 6144  https://ambientcg.com/view?id=PavingStones150
+480  Square pavers  12288 × 6144  https://ambientcg.com/view?id=PavingStones111
+481  Gravel footpath  12288 × 6144  https://ambientcg.com/view?id=Pathway003
+482  Muddy trail  12288 × 6144  https://ambientcg.com/view?id=Pathway002
+483  Pale timber  12288 × 6144  https://ambientcg.com/view?id=Wood047
+484  Wood chip mulch  12288 × 6144  https://ambientcg.com/view?id=WoodChips002
+485  Grey herringbone  12288 × 6144  https://ambientcg.com/view?id=PavingStones110
+486  Clean interior timber  12288 × 6144  https://ambientcg.com/view?id=Wood095
+487  White plaster  12288 × 6144  https://ambientcg.com/view?id=PaintedPlaster017
+488  Old street paving  12288 × 6144  https://ambientcg.com/view?id=PavingStones069
+489  Brown gravel soil  12288 × 6144  https://ambientcg.com/view?id=Ground081
+490  Parquet · 069  12288 × 12288  https://ambientcg.com/view?id=WoodFloor069
+491  Parquet · 068  12288 × 12288  https://ambientcg.com/view?id=WoodFloor068
+492  Parquet · 071  12288 × 12288  https://ambientcg.com/view?id=WoodFloor071
+493  Parquet · 070  12288 × 12288  https://ambientcg.com/view?id=WoodFloor070
+494  Gravel bed · 011  12288 × 12288  https://ambientcg.com/view?id=Gravel011
+495  Light rock face  12288 × 12288  https://ambientcg.com/view?id=Rock026
+496  Loose pebbles  12288 × 12288  https://ambientcg.com/view?id=Rocks022
+497  Parquet · 033  12288 × 12288  https://ambientcg.com/view?id=WoodFloor033
+498  Terracotta herringbone  12288 × 12288  https://ambientcg.com/view?id=PavingStones114
+499  Orange brick wall  12288 × 12288  https://ambientcg.com/view?id=Bricks051
+500  Smooth pavers  12288 × 12288  https://ambientcg.com/view?id=PavingStones116
+501  Parquet · 030  12288 × 12288  https://ambientcg.com/view?id=WoodFloor030
+502  Parquet · 031  12288 × 12288  https://ambientcg.com/view?id=WoodFloor031
+503  Dark brown paving  12288 × 12288  https://ambientcg.com/view?id=PavingStones129
+504  Red interlock  12288 × 12288  https://ambientcg.com/view?id=PavingStones045
+505  Parquet · 032  12288 × 12288  https://ambientcg.com/view?id=WoodFloor032
+506  Medieval paving · 055  12288 × 12288  https://ambientcg.com/view?id=PavingStones055
+507  Leaf strewn gravel  12288 × 12288  https://ambientcg.com/view?id=Gravel042
+508  Rough cast concrete  12288 × 12288  https://ambientcg.com/view?id=Concrete037
+509  Grey cobblestones  12288 × 12288  https://ambientcg.com/view?id=PavingStones046
+510  Historic cobbles  12288 × 12288  https://ambientcg.com/view?id=PavingStones070
+511  Bonded brick  12288 × 12288  https://ambientcg.com/view?id=Bricks074
+512  Pebble gravel  12288 × 12288  https://ambientcg.com/view?id=Gravel013
+513  Dirt and pebbles  12288 × 12288  https://ambientcg.com/view?id=Ground039
+514  Riverbed gravel  12288 × 12288  https://ambientcg.com/view?id=Gravel035
