@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Forge Studio · 3D Modeler</title>
 <link rel="stylesheet" href="modeler.css">
+<link rel="stylesheet" href="versions.css">
 </head>
 <body>
 <header><strong><i>◆</i> FORGE <span>Studio</span></strong><small id="version"></small>
+<a href="versions.html" id="studioDownloads">↓ Versions</a>
 <button id="templates">Templates</button><button id="new" title="New blank scene">New</button><button id="open">Open</button><button id="save">Save project</button>
 <button id="obj">Export OBJ</button><button id="shot">PNG</button>
 <div id="studioBar" class="row">
@@ -194,4 +196,5 @@
 <p>Select a texture to apply it. Adjust the base color to tint it, or Clear to restore the original color.</p>
 </dialog>
 <div id="workNotice" hidden><strong id="workText">Preparing…</strong><button id="stopWork">Cancel</button></div><script src="engine/forge.js"></script><script src="exchange.js"></script><script src="anatomy.js"></script><script src="modeler.js"></script>
+<script src="studio-versions.js"></script><script src="versions.js"></script>
 </body></html>
