@@ -1,4 +1,4 @@
-# Forge Engine API reference (v0.10.1)
+# Forge Engine API reference (v0.11.0)
 
 Everything lives in one global, `Forge`, created by `engine/forge.js`.
 
@@ -425,7 +425,7 @@ Open **Character → Add catch animation** for a five-second example. Pause play
 - **Rig selected mesh** fits a chain to a custom mesh. Finish sculpting and subdivision first. In Bones, adjust the root and joint positions and append child bones to any parent. Auto weights binds vertices to the two closest bones and replaces manual weights.
 - **Weights** paints the selected bone’s influence. A second bone supplies the remainder. Red indicates full influence and blue indicates zero. Use Option or Alt to orbit. Undo reverses a stroke.
 - **Set key** records the current pose and transform. Once the first key exists, editing a pose on a different frame creates a new key. Styling, weights and the skeleton stay constant across frames. Save a .forge project for editing. OBJ captures the visible pose and accessory geometry at one frame.
-- The built-in figure has a fixed skeleton, procedural hair strands, brows, lashes, expression shapes and an optional ball attached to the palm. The catch example scripts the ball trajectory. Cloth physics uses a pinned cape with gravity, distance constraints and wind. There is no collision solver for arbitrary garments or props.
+- The built-in figure has a fixed skeleton, procedural hair strands, brows, lashes, expression shapes and an optional ball attached to the palm. The catch example scripts the ball trajectory. Cloth physics uses a pinned cape with gravity, distance constraints and wind. For optional box contacts and garment collisions, see Studio 0.11 below.
 
 ### Forge.Character
 
@@ -436,3 +436,14 @@ Use `Character.sample(object, frame)` to get the interpolated pose. Each bone ha
 Choose a rigged character, open **Character → Hands**, pick either hand and a visible unrigged object, then click **Grab**. A cube or sphere can also be created here. The prop snaps to the palm on that frame, with automatic finger curl. Disable **Fit large props to palm** to retain its full size. Set pose keys to animate the arm. On a later frame choose **Release**. The prop stays at the release transform and interpolates toward any later object key. The teal timeline bar shows each grip. Click its entry in Hands to jump to the pickup or × to remove that interval.
 
 The prop’s holds array records half-open intervals by character index, hand, start and optional end. Each hand can carry one object at a time. The grip uses mesh bounds and the palm pose, without collision or gravity simulation. Save .forge for editable animation or export OBJ for the current pose. Download the grab example from Character and load it with Open to inspect both hands.
+
+## Studio 0.11
+
+Open **Studio-take.forge** and press Play for a camera move with an animated figure and simulated skirt. The Camera panel includes the example download. The existing stylized character and older projects remain available.
+
+- **Character → Add detailed human** creates a clothed human with anatomical landmarks and articulated hands. The fitted character, weights and wardrobe use a modified [MakeHuman base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj) under [CC0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md). Select **Style** for hair, cape, skirt, fabric and wind. Pinned fabric uses distance constraints and simplified torso, hip and leg colliders. It can intersect during extreme poses. The shirt and trousers follow the skeleton.
+- **Inspector → Physics** controls unrigged scene meshes. Enable gravity on a prop and set platforms to Solid obstacle. Playback uses four steps per frame with world-aligned box contacts and a floor at Y = 0. Up to 100 colliders can participate. Keys reset motion. A grabbed prop follows its hand and inherits velocity on release. The simulation does not calculate angular impulses, mesh contacts or cloth self-collision.
+- **Curves** edits timing between consecutive keys on the selection or camera. Choose the interval and drag the orange Bézier handles. Timing applies to all channels in the interval. The white point indicates playhead progress.
+- **Camera** stores the perspective orbit view at each keyed frame. Key two views, then scrub or play. Set focus distance in scene units, aperture radius and shutter width in frames. Render PNG accumulates lens and time samples at the viewport resolution. The regular viewport shows the camera move without the lens effects.
+- **Export 3D** writes binary GLB or FBX. GLB can bake the five-second timeline, camera, physics, 24 fps transforms and mesh morphs every two frames plus object keyframes. The binary payload limit is 144 MiB. FBX 7.4 captures visible world-space geometry and colors at the selected frame. Both formats approximate procedural textures with average colors. Keep a .forge project for editable bones, lighting, texture detail and simulation settings.
+- **Layout** adjusts panel widths, scene visibility, resolution and letter shortcuts. Use Tab from the viewport to toggle both side panels. Space plays or pauses. Lower the viewport resolution for large scenes. If normal autosave runs out of space, Restore large project reopens the latest oversized project saved in IndexedDB in this browser. Use Save project for a permanent copy.

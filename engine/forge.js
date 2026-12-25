@@ -849,6 +849,18 @@
       return item?.full?4096:item?.size??0;
     }
 
+    deform(entity,g){
+      const mesh=entity.mesh;
+      if(mesh.vertices.length!==g.points.length*6||mesh.indices.length!==g.faces.length){
+        this.disposeMesh(mesh);entity.mesh=Model.mesh(g);return;
+      }
+      Model.fillVertices(mesh.vertices,g);
+      const gpu=this.buffers.get(mesh);
+      if(gpu){
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER,gpu.vbo);
+        this.gl.bufferSubData(this.gl.ARRAY_BUFFER,0,mesh.vertices);
+      }
+    }
     disposeMesh(mesh) {
       const gpu=this.buffers.get(mesh);
       if (!gpu) return;
@@ -1052,6 +1064,7 @@
         return;
       }
       const box=this._studioBounds(parts);
+      if(fx.ground===0)box.y=-.0004*box.size;
       if(fx.shadow>0){
         const matrix=this._shadowPass(parts,box,Vec3.normalize(scene.light.direction));
         if(matrix){
@@ -1100,6 +1113,10 @@
       const proj = cam.ortho
         ? Mat4.orthographic(-cam.ortho * aspect, cam.ortho * aspect, -cam.ortho, cam.ortho, cam.near, cam.far)
         : Mat4.perspective(cam.fov, aspect, cam.near, cam.far);
+      if(cam.lens&&!cam.ortho){
+        proj[8]-=cam.lens[0]*proj[0]/cam.lens[2];
+        proj[9]-=cam.lens[1]*proj[5]/cam.lens[2];
+      }
       const viewProj = Mat4.multiply(proj, cam.viewMatrix());
 
       const fog = scene.fogColor;
@@ -2236,13 +2253,32 @@
     },
     mesh(g){
       this.validate(g);
-      const v=[],normals=g.points.map(()=>[0,0,0]);
-      for(let i=0;i<g.faces.length;i+=3){
-        const n=this.normal(g,i);
-        for(let j=i;j<i+3;j++){const k=g.faces[j];normals[k]=Vec3.add(normals[k],n)}
+      const mesh=new Mesh(6*g.points.length,g.faces);
+      this.fillVertices(mesh.vertices,g);
+      return mesh;
+    },
+    fillVertices(v,{points,faces}){
+      v.fill(0);
+      for(let i=0;i<faces.length;i+=3){
+        const a=points[faces[i]],b=points[faces[i+1]],c=points[faces[i+2]];
+        const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=c[0]-a[0],w=c[1]-a[1],t=c[2]-a[2];
+        for(let j=i;j<i+3;j++){
+          const k=faces[j]*6;v[k+3]+=y*t-z*w;v[k+4]+=z*u-x*t;v[k+5]+=x*w-y*u;
+        }
       }
-      g.points.forEach((p,i)=>v.push(...p,...Vec3.normalize(normals[i])));
-      return new Mesh(v,g.faces);
+      for(let i=0;i<points.length;i++){
+        const k=6*i,n=Math.hypot(v[k+3],v[k+4],v[k+5])||1;
+        for(let j=0;j<3;j++){v[k+j]=points[i][j];v[k+3+j]/=n}
+      }
+    },
+    ease(key,t){
+      if(!key.curve)return t;
+      const [x,y,u,v]=key.curve;
+      const bez=(a,b,s)=>3*s*(1-s)*((1-s)*a+s*b)+s*s*s;
+      if(t<=0||t>=1)return t;
+      let lo=0,hi=1;
+      for(let i=0;i<18;i++){const m=(lo+hi)/2;if(bez(x,u,m)<t)lo=m;else hi=m}
+      return bez(y,v,(lo+hi)/2);
     },
     // Offset each face toward the solid, then bridge adjacent faces with arcs.
     bevel(g,radius=.06,steps=4){
@@ -2400,7 +2436,7 @@
       const b=keys.findIndex(k=>k.frame>=frame);
       if(b<0)return keys[keys.length-1];
       if(!b)return keys[0];
-      const from=keys[b-1],to=keys[b],t=(frame-from.frame)/(to.frame-from.frame);
+      const from=keys[b-1],to=keys[b],t=Model.ease(from,(frame-from.frame)/(to.frame-from.frame));
       const result={};
       for(const prop of ['position','rotation','scale'])result[prop]=Vec3.lerp(from[prop],to[prop],t);
       return result;
@@ -2471,7 +2507,7 @@
       const keys=o.keys||[],i=keys.findIndex(k=>k.frame>=f);
       if(!keys.length)return o.rig.pose.slice();
       const a=keys[i<0?keys.length-1:Math.max(0,i-1)],b=keys[i]||a;
-      const t=(f-a.frame)/(b.frame-a.frame||1);
+      const t=Model.ease(a,(f-a.frame)/(b.frame-a.frame||1));
       return a.pose.map((v,j)=>v+(b.pose[j]-v)*t);
     }
     function validate(o){
@@ -2492,7 +2528,7 @@
         if(!seen.has(id)){links.push([a,b,distance(rest[a],rest[b])]);seen.add(id)}
       }
       let x=rest.map(p=>p.slice()),prev=x;
-      return (anchors,wind,time)=>{
+      return (anchors,wind,time,collide)=>{
         const last=x;
         x=x.map((p,i)=>pins[i]?anchors[i]:add(add(p,scale(sub(p,prev[i]),.965)),
           [.001*wind*Math.sin(time*.17+p[1]*4),-.004,.002*wind*(1+.65*Math.sin(p[0]*9+time*.23))]));
@@ -2503,6 +2539,7 @@
           if(!pins[a])x[a]=add(x[a],delta);
           if(!pins[b])x[b]=sub(x[b],delta);
         }
+        if(collide)x.forEach((p,i)=>{if(!pins[i])collide(p,i)});
         return x;
       };
     }
@@ -2511,7 +2548,7 @@
       const rig=actor.rig,pose=sample(actor,frame),tr=Model.sample(actor,frame);
       const index=rig.bones.findIndex(b=>b.name===hold.side+' palm');
       const palm=solve(rig,pose)[index],joint=rig.bones[index];
-      const offset=add(joint.b,[0,.007,-.053-hold.depth]);
+      const offset=add(joint.b,rig.detailed?[(hold.side==='Right'?-1:1)*(.037+hold.depth),-.013,-.012]:[0,.007,-.053-hold.depth]);
       const local=palm.move(offset);
       const root=Mat4.fromTRS(tr.position,tr.rotation,[1,1,1]);
       const axes=[0,4,8].map(i=>Array.from(root.slice(i,i+3)));
@@ -2535,14 +2572,18 @@
         if(name.startsWith(hold.side+' ')&&/ [123]$/.test(name)){
           const thumb=name.includes('thumb');
           const delta=bend*(thumb?.45:name.endsWith('3')?.82:1);
-          pose[3*i]=Math.min(100,pose[3*i]+amount*delta);
+          if(rig.detailed){
+            const sign=hold.side==='Right'?1:-1;
+            pose[3*i+1]+=amount*delta*sign*(thumb?-1:.72);
+            pose[3*i+2]-=amount*delta*sign*(thumb?-.5:.65);
+          }else pose[3*i]=Math.min(100,pose[3*i]+amount*delta);
           if(thumb&&name.endsWith('1'))pose[3*i+2]+=(hold.side==='Right'?1:-1)*amount*27;
         }
       });
     }
     return {grasp,curl,solve,reach,bind,skin,sample,validate,cloth};
   })();
-  const VERSION = '0.10.1';
+  const VERSION = '0.11.0';
 
   global.Forge = {
     VERSION, Character, Vec3, Mat4, Mesh, Model, Textures, Renderer, Component, Entity, Camera, Scene, Physics, Input, Audio, Engine,

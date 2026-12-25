@@ -3,19 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Forge Modeler · Forge Engine</title>
+<title>Forge Studio · 3D Modeler</title>
 <link rel="stylesheet" href="modeler.css">
 </head>
 <body>
-<header><strong><i>◆</i> FORGE <span>Modeler</span></strong><small id="version"></small>
+<header><strong><i>◆</i> FORGE <span>Studio</span></strong><small id="version"></small>
 <button id="templates">Templates</button><button id="new" title="New blank scene">New</button><button id="open">Open</button><button id="save">Save project</button>
 <button id="obj">Export OBJ</button><button id="shot">PNG</button>
+<div id="studioBar" class="row">
+<button id="curvesTool" title="Animation curves (C)">⌁ Curves</button><button id="filmTool" title="Cinematic camera (K)">Camera</button><button id="workspaceTool" title="Workspace and keyboard shortcuts">Layout</button>
+<button id="exchangeTool">Export 3D</button>
+</div>
 <input type="file" id="file" accept=".json,.forge,.obj" hidden>
 <div class="spacer"></div><button id="undo" title="Undo (Ctrl or Command Z)">↶</button><button id="redo" title="Redo">↷</button>
 <a href="studio.html">Level editor ↗</a></header>
 <main>
 <aside id="left">
 <h2>Scene <span id="num"></span></h2>
+<button id="restoreLarge" hidden>Restore large project</button>
 <input id="name" aria-label="Project name" maxlength="60">
 <button id="import" title="Add parts from a .forge or .obj file">＋ Import model</button><div id="tree"></div>
 <div class="row"><button id="copy">Duplicate</button><button id="delete">Delete</button></div>
@@ -42,8 +47,53 @@
 <div class="track"><input type="range" id="timeline" min="0" max="120" step="1" value="0" aria-label="Frame"><div id="marks"></div></div></footer>
 </article>
 <aside id="right">
+<section id="studioPanel" hidden>
+<div class="row"><strong id="studioTitle"></strong><div class="spacer"></div><button id="studioDone">Done</button></div>
+<div id="curvesPane" hidden>
+<h3>Timing curve</h3>
+<label>Track<select id="curveTrack"><option>Selection</option><option>Camera</option></select></label>
+<label>Key interval<select id="interval"></select></label>
+<p id="curveHelp"></p>
+<div id="curveBody"><canvas id="graph" width="520" height="408" aria-label="Drag the two curve handles"></canvas>
+<div class="row" id="curves"><button>Linear</button><button>Ease in</button><button>Ease out</button><button>Smooth</button></div>
+<p>Drag either dot. Horizontal distance is time and vertical distance is progress. Steeper sections move faster.</p></div>
+</div>
+<div id="filmPane" hidden>
+<a href="Studio-take.forge" download style="display:block;margin-top:12px">↓ Camera example · Open in Forge</a>
+<h3>Camera path</h3>
+<div class="row"><button id="cameraAdd">◆ Key view</button><button id="cameraRemove">Remove</button></div>
+<div id="cameraList" class="row"></div>
+<label><input type="checkbox" id="followCam" checked> Follow path on playback</label>
+<p>Orbit, pan or zoom and key two different frames. Scrub to preview. Edit timing under Curves.</p>
+<h3>Cinematic PNG</h3>
+<label>Focus distance <output id="distanceText"></output><input type="range" id="focusDistance" min=".05" max="30" step=".05"></label>
+<button id="focusTarget">Focus at orbit center</button>
+<label>Lens aperture <output id="apertureText"></output><input type="range" id="aperture" min="0" max=".25" step=".005"></label>
+<label>Shutter in frames <output id="shutterText"></output><input type="range" id="shutter" min="0" max="2" step=".05"></label>
+<label>Samples<select id="passes"><option>8</option><option selected>24</option><option>48</option></select></label>
+<button id="renderStill">Render PNG</button><p>Perspective render with depth of field and motion blur. Zero aperture keeps all distances sharp.</p>
+</div>
+<div id="workspacePane" hidden>
+<h3>Workspace</h3>
+<label><input type="checkbox" id="treeVisible"> Scene panel</label>
+<label>Scene width<input type="range" min="150" max="300" id="sceneWidth"></label>
+<label>Inspector width<input type="range" min="240" max="410" id="inspectorWidth"></label>
+<label>Viewport quality<select id="quality"><option value="auto">Full resolution</option><option value="720">720p</option><option value="480">480p</option></select></label>
+<button id="resetLayout">Reset layout</button>
+<h3>Keyboard</h3><div id="bindings"></div><p id="sceneStats"></p>
+</div>
+<div id="exchangePane" hidden>
+<h3>Interchange</h3>
+<label><input type="checkbox" id="includeMotion" checked> Bake animation into GLB</label>
+<button id="glbFile">Export GLB</button>
+<button id="fbxFile">Export FBX · current pose</button>
+<p>GLB includes material colors, transforms and baked mesh animation. FBX exports the visible frame as static geometry. Keep the .forge file to edit rigs and procedural materials.</p>
+</div>
+<p id="studioMessage"></p></section>
+
 <section id="rigPanel" hidden>
 <div class="row"><strong>Character</strong><div class="spacer"></div><button id="rigDone">Done</button></div>
+<button id="adult">＋ Add detailed human</button>
 <button id="actor">＋ Add rigged character</button>
 <button id="catchDemo">＋ Add catch animation</button>
 <a href="Pick-up-and-release.forge" download style="display:block;text-align:center;font-size:12px">↓ Grab example · Open in Forge</a>
@@ -78,6 +128,10 @@
 </section>
 <section id="inspector"><h2>Inspector</h2>
 <div id="props">
+<details id="dynamicsBox"><summary>Physics</summary>
+<label>Motion<select id="physics"><option value="off">Animated only</option><option value="static">Solid obstacle</option><option value="dynamic">Gravity + collisions</option></select></label>
+<label id="bounceRow">Bounce<input id="bounce" type="range" min="0" max="1" step=".01"></label>
+<p>Play from frame 0. Box colliders follow the mesh bounds. Keys reset motion and releases inherit the hand’s velocity.</p></details>
 <input id="label" aria-label="Object name" maxlength="60">
 <h3>Transform</h3><div id="trs"></div>
 <div class="row" id="resetTools"><button id="ground" title="Rest the lowest point on the ground">Ground</button>
@@ -113,7 +167,7 @@
 <h3>Studio floor</h3>
 <label><input id="floorOn" type="checkbox"> Show floor</label>
 <div id="floorOptions"></div>
-<p>The floor follows the lowest visible point. Orbit above it to see reflections.</p>
+<p>With gravity on, the floor stays at Y = 0. Otherwise it follows the lowest visible point. Orbit above it to see reflections.</p>
 <button id="resetLights">Reset lighting</button>
 </section>
 <p id="status" role="status"></p>
@@ -139,5 +193,5 @@
 <div id="samples"></div>
 <p>Select a texture to apply it. Adjust the base color to tint it, or Clear to restore the original color.</p>
 </dialog>
-<script src="engine/forge.js"></script><script src="modeler.js"></script>
+<div id="workNotice" hidden><strong id="workText">Preparing…</strong><button id="stopWork">Cancel</button></div><script src="engine/forge.js"></script><script src="exchange.js"></script><script src="anatomy.js"></script><script src="modeler.js"></script>
 </body></html>

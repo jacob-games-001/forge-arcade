@@ -116,3 +116,16 @@ label{display:block;margin-top:10px;font-size:12px;color:#cad0dc}label output,#f
 #grabBox .row{margin-top:8px;flex-wrap:nowrap}
 #grabBox .row button:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #marks .grabMark{transform:none;height:4px;min-width:3px;top:-3px;border-radius:3px;background:#86ded1;pointer-events:none}
+#adult,#dynamicsBox select,#studioPanel select,#studioPanel>div>button{display:block;width:100%;margin:8px 0}
+#adult,#cameraAdd,#glbFile,#renderStill{background:#92ddcf;color:#14231f;font-weight:650}
+#studioPanel{padding-bottom:20px}#studioPanel p,#dynamicsBox p{font-size:12px;color:#abb9ca}
+#studioPanel h3{margin-top:18px}#graph{position:static;height:auto;aspect-ratio:520/408;margin-block:12px;background:#10151d;border:1px solid #394251;border-radius:8px;cursor:crosshair}
+#curves{display:grid;grid-template-columns:1fr 1fr}#studioBar{gap:4px}#studioBar button{font-size:12px}
+#bindings label{display:flex;justify-content:space-between;align-items:center}#bindings input{width:56px;text-align:center;text-transform:uppercase}
+#cameraList{margin-top:10px}#studioBar button[aria-pressed=true],#cameraList button[aria-pressed=true]{color:#95e6d5;background:#153732;border-color:#42827b}
+#workNotice{position:fixed;z-index:50;inset:0;background:#0b0e16bc;display:grid;place-content:center;text-align:center;gap:12px}
+#workNotice button{justify-self:center}
+@media(min-width:781px){main{grid-template-columns:var(--sceneWidth,205px) minmax(0,1fr) var(--inspectorWidth,268px)}
+body.noTree main{grid-template-columns:minmax(0,1fr) var(--inspectorWidth,268px)}
+body.noTree #left,body.clean #right,body.clean #left{display:none}body.clean main{grid-template-columns:minmax(0,1fr)}
+body.clean #view{min-height:0}}
