@@ -13,6 +13,14 @@
     </div>
     <div class="va-content">
       <div class="va-latest">
+        <div class="va-eyebrow">LATEST RELEASE</div>
+        <div class="va-title">Forge Studio Zenith 7.1</div>
+        <p>Build a scene with animated water, reflected scenery and volumetric light. Choose Zenith → Water &amp; light → Try Sunlit Pier, then press Play.</p>
+        <div class="va-actions"><a class="va-primary" href="zenith/">Open Zenith 7.1</a></div>
+        <p>Use a desktop browser with WebGL 2. The 540 materials include Honey Oak, Brushed Steel and Midnight Marble at up to 4K. The 32K masters are separate.</p>
+        <div class="va-actions"><a href="https://github.com/jacob-games-001/forge-arcade/releases/tag/studio-zenith-7.1">Release notes ↗</a></div>
+      </div>
+      <div class="va-latest">
         <div class="va-eyebrow">PUBLIC BETA 1</div>
         <div class="va-title">Forge Studio Nova 3.9</div>
         <p>Build with geometry nodes, try new surface finishes and render a scene from four angles. Explore 529 materials, including 64 Ultra 12K and 15 Ultra 16K previews.</p>
@@ -30,7 +38,7 @@
       </div>
       </details><p class="va-guide">On Mac or Windows, extract the whole ZIP and open <b>index.html</b>. Keep the folder together. Back up your project before opening it in an older version.</p>
       <div class="va-tools"><b aria-live="polite"></b>
-        <select aria-label="Filter Studio builds"><option value="">All editions</option><option>Nova</option><option>Eclipse</option><option>Astra</option><option>Lite</option></select>
+        <select aria-label="Filter Studio builds"><option value="">All editions</option><option>Zenith</option><option>Nova</option><option>Eclipse</option><option>Astra</option><option>Lite</option></select>
       </div>
       <div class="va-list"></div>
       ${trigger?'<a href="versions.html">All downloads ↗</a>':'<footer class="va-farewell">Studio v1.0 and earlier are retired. You can keep using any copies you already downloaded.</footer>'}
