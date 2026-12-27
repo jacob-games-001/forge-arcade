@@ -14,6 +14,15 @@
     <div class="va-content">
       <div class="va-latest">
         <div class="va-eyebrow">LATEST RELEASE</div>
+        <div class="va-title">Forge Studio Zenith 7.2</div>
+        <p>Use Modeling+ to cut a mesh, wrap it around another surface, sculpt at several detail levels or animate shape keys.</p>
+        <div class="va-actions"><a class="va-primary" href="zenith-7.2/">Open Zenith 7.2</a></div>
+        <p>Explore Alder Run, a forest stream in 46 editable parts. Press Play to follow the camera upstream.</p>
+        <video preload="none" controls playsinline aria-label="Alder Run trailer" poster="zenith-7.2/alder.jpg" src="zenith-7.2/Alder-Run.mp4" style="width:100%;max-width:680px;display:block;border-radius:10px;aspect-ratio:16/9;background:#101825"></video>
+        <div class="va-actions"><a href="zenith-7.2/#alder">Open Alder Run</a><a href="https://github.com/jacob-games-001/forge-arcade/releases/tag/studio-zenith-7.2">Release notes ↗</a></div>
+      </div>
+      <div class="va-latest">
+        <div class="va-eyebrow">PREVIOUS RELEASE</div>
         <div class="va-title">Forge Studio Zenith 7.1</div>
         <p>Build a scene with animated water, reflected scenery and volumetric light. Choose Zenith → Water &amp; light → Try Sunlit Pier, then press Play.</p>
         <div class="va-actions"><a class="va-primary" href="zenith/">Open Zenith 7.1</a></div>
