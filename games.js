@@ -5,6 +5,17 @@
 // Videos use type: 'video' and live in videos/<id>/ (video.mp4 + cover.jpg).
 window.FORGE_GAMES = [
   {
+    id: 'skybreak',
+    title: 'Skybreak',
+    creator: 'Forge Arcade',
+    description: 'Scramble in an F-15 or F-35 over the Kairo Islands. Fight through waves of jets, fly free or take on three offshore targets and an enemy interceptor in Bomb Run. Use a mouse and keyboard or fly with touch controls. Choose fullscreen for the best view.',
+    genre: 'Jet combat · Flight simulator',
+    realistic: true,
+    cover: 'cover.png',
+    added: '2026-12-28',
+    version: '1.4.2',
+  },
+  {
     id: 'island',
     type: 'mac',
     title: 'The Island',
